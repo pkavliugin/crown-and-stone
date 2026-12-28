@@ -102,11 +102,17 @@ export function makeMaterial(o: MatOpt = {}): THREE.MeshStandardMaterial { const
 export function makeDepth(o: MatOpt): THREE.MeshDepthMaterial { const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.BasicDepthPacking }); if (o.leaf) m.side = THREE.DoubleSide; patch(m, o, true); return m; }
 
 let leafTex: THREE.Texture | null = null;
-/** Веточка с листьями: r хранит светотень, a хранит форму. */
+/** Веточки с листьями: r хранит светотень, a хранит форму. По клеткам 4×2: дуб и кусты, сосна, берёза, ясень, эвкалипт. */
 function leafTexture(): THREE.Texture {
-  if (leafTex) return leafTex; const S = 128, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d')!; let k = 7; const rnd = () => ((k = (k * 16807) % 2147483647) / 2147483647);
-  for (let i = 0; i < 80; i++) { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * S * 0.4, l = S * (0.075 + rnd() * 0.05), v = Math.round(90 + (i / 80) * 165); x.save(); x.translate(S / 2 + Math.cos(a) * r, S / 2 + Math.sin(a) * r); x.rotate(a + (rnd() - 0.5) * 1.6); x.fillStyle = `rgb(${v},${v},${v})`; x.beginPath(); x.moveTo(-l, 0); x.quadraticCurveTo(0, -l * 0.62, l, 0); x.quadraticCurveTo(0, l * 0.62, -l, 0); x.fill(); x.restore(); }
-  const t = new THREE.CanvasTexture(c); t.anisotropy = 4; t.colorSpace = THREE.NoColorSpace; return (leafTex = t);
+  if (leafTex) return leafTex; const S = 128, c = document.createElement('canvas'); c.width = S * 4; c.height = S * 2; const x = c.getContext('2d')!; let k = 7; const rnd = () => ((k = (k * 16807) % 2147483647) / 2147483647);
+  const blade = (px: number, py: number, a: number, l: number, w: number, v: number) => { x.save(); x.translate(px, py); x.rotate(a); x.fillStyle = `rgb(${v},${v},${v})`; x.beginPath(); x.moveTo(-l, 0); x.quadraticCurveTo(0, -l * w, l, 0); x.quadraticCurveTo(0, l * w, -l, 0); x.fill(); x.restore(); };
+  const cell = (i: number, n: number, draw: (px: number, py: number, a: number, v: number) => void) => { x.save(); x.beginPath(); x.rect((i % 4) * S, (i >> 2) * S, S, S); x.clip(); x.translate(((i % 4) + 0.5) * S, ((i >> 2) + 0.5) * S); for (let j = 0; j < n; j++) { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * S * 0.4; draw(Math.cos(a) * r, Math.sin(a) * r, a, Math.round(90 + (j / n) * 165)); } x.restore(); };
+  cell(0, 80, (px, py, a, v) => blade(px, py, a + (rnd() - 0.5) * 1.6, S * (0.075 + rnd() * 0.05), 0.62, v));
+  cell(1, 22, (px, py, a, v) => { for (let q = 0; q < 10; q++) blade(px * 0.85 + Math.cos(q * 0.628 + a) * S * 0.06, py * 0.85 + Math.sin(q * 0.628 + a) * S * 0.06, q * 0.628 + a, S * 0.07, 0.27, v); });
+  cell(2, 105, (px, py, a, v) => blade(px, py, a + (rnd() - 0.5) * 2.4, S * (0.045 + rnd() * 0.025), 0.95, v));
+  cell(3, 13, (px, py, a, v) => { px *= 0.75; py *= 0.75; const X = Math.cos(a), Y = Math.sin(a); for (let q = -3; q <= 3; q++) for (const s of [-1, 1]) blade(px + X * q * S * 0.045 - Y * s * S * 0.05, py + Y * q * S * 0.045 + X * s * S * 0.05, a + s * 1.1, S * 0.052, 0.6, v); blade(px + X * S * 0.18, py + Y * S * 0.18, a, S * 0.055, 0.6, v); });
+  cell(4, 58, (px, py, a, v) => blade(px * 0.9, py * 0.9, a + (rnd() - 0.5) * 1.2, S * (0.1 + rnd() * 0.04), 0.3, v));
+  const t = new THREE.CanvasTexture(c); t.flipY = false; t.anisotropy = 4; t.colorSpace = THREE.NoColorSpace; return (leafTex = t);
 }
 
 /** Набор одинаковых предметов: матрицы и оттенки обновляются только для видимых. */
