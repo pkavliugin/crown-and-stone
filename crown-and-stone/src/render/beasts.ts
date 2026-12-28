@@ -57,7 +57,12 @@ function dist(p: Prim, x: number, y: number, z: number): number {
 function field(P: Prim[], k: number, grow = 0) { return (x: number, y: number, z: number) => { let s = 0; for (const p of P) s += Math.exp(-dist(p, x, y, z) / (k * p.soft)); return (s > 1e-30 ? -Math.log(s) * k : 1) - grow; }; }
 /** Поверхность поля f = 0 методом surface nets: одна вершина на клетку, грани между соседями. */
 function skin(f: (x: number, y: number, z: number) => number, lo: V3, hi: V3, c: number): { pos: number[]; nor: number[]; idx: number[] } {
-  const nx = Math.ceil((hi[0] - lo[0]) / c) + 1, ny = Math.ceil((hi[1] - lo[1]) / c) + 1, nz = Math.ceil((hi[2] - lo[2]) / c) + 1, v = new Float32Array(nx * ny * nz), at = (i: number, j: number, k: number) => (k * ny + j) * nx + i; for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) v[at(i, j, k)] = f(lo[0] + i * c, lo[1] + j * c, lo[2] + k * c);
+  const nx = Math.ceil((hi[0] - lo[0]) / c) + 1, ny = Math.ceil((hi[1] - lo[1]) / c) + 1, nz = Math.ceil((hi[2] - lo[2]) / c) + 1, v = new Float32Array(nx * ny * nz), at = (i: number, j: number, k: number) => (k * ny + j) * nx + i; 
+  // куб 4×4×4 вдали от поверхности целиком снаружи или внутри: хватает одного замера, и лепка идёт в разы быстрее
+  for (let K = 0; K < nz; K += 4) for (let J = 0; J < ny; J += 4) for (let I = 0; I < nx; I += 4) {
+    const m = f(lo[0] + (I + 1.5) * c, lo[1] + (J + 1.5) * c, lo[2] + (K + 1.5) * c), far = Math.abs(m) > c * 4.5;
+    for (let k = K; k < Math.min(nz, K + 4); k++) for (let j = J; j < Math.min(ny, J + 4); j++) for (let i = I; i < Math.min(nx, I + 4); i++) v[at(i, j, k)] = far ? m : f(lo[0] + i * c, lo[1] + j * c, lo[2] + k * c);
+  }
   const id = new Int32Array(v.length).fill(-1), pos: number[] = [], nor: number[] = [], idx: number[] = [], E = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
   for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
     const q = [0, 1, 2, 3, 4, 5, 6, 7].map((o) => v[at(i + (o & 1), j + ((o >> 1) & 1), k + (o >> 2))]); let X = 0, Y = 0, Z = 0, n = 0; for (const [a, b] of E) { if (q[a] < 0 === q[b] < 0) continue; const t = q[a] / (q[a] - q[b]); X += (a & 1) + ((b & 1) - (a & 1)) * t; Y += ((a >> 1) & 1) + (((b >> 1) & 1) - ((a >> 1) & 1)) * t; Z += (a >> 2) + ((b >> 2) - (a >> 2)) * t; n++; } if (!n) continue;

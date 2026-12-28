@@ -207,7 +207,7 @@ export class View {
   }
   /** Звери, которые живут на дворе, стоят в загоне. */
   private drawPens(T: number) {
-    for (const b of this.w.buildings) if (b.pen.length && this.shows(b) && this.inView(b.x, b.z, 4)) b.pen.forEach((id, i) => { const q = this.ub.get(id)!, x = b.x - 1.2 + (i % 4) * 0.8, z = b.z + (i < 4 ? 0.65 : 1.35), [f0, f1, mix] = this.frameOf(q.model, 'idle', T + i * 0.7); q.add(x, this.terrain.h(b.x, b.z) + 0.04, z, Math.sin(b.id + i * 2.1) * 0.6, f0, f1, mix, TAMED, TC(b.owner), 0); });
+    for (const b of this.w.buildings) if (b.pen.length && this.shows(b) && this.inView(b.x, b.z, 4)) b.pen.forEach((id, i) => { const q = this.ub.get(id)!, x = b.x + [-1.2, 0.4, -0.4, 1.2][i % 4], z = b.z + (i < 4 ? 0.2 : 1.1), [f0, f1, mix] = this.frameOf(q.model, 'idle', T + i * 0.7); q.add(x, this.terrain.h(b.x, b.z) + 0.04, z, Math.sin(b.id + i * 2.1) * 0.3, f0, f1, mix, TAMED, TC(b.owner), 0); });
   }
   /** Повозка: телега и возница впереди. */
   private drawCart(u: Unit, x: number, z: number, T: number, dt: number) {
