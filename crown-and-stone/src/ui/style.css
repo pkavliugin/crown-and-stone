@@ -119,6 +119,7 @@ h2, h3 { font-family: var(--title); font-weight: 800; color: var(--text); }
 .cb img { width: 100%; height: 100%; display: block; filter: drop-shadow(0 2px 2px #0006); }
 .cb > svg { width: 50%; height: 50%; fill: var(--text); margin: 25% auto 0; display: block; filter: drop-shadow(0 2px 1px #0006); }
 .cb kbd { position: absolute; left: 3px; top: 3px; min-width: 17px; padding: 0 4px; border-radius: 4px; font: 700 12px/16px 'Alegreya Sans'; text-align: center; color: var(--text); background: #0b1222cc; }
+.cb kbd:empty { display: none; }
 .cb.off { background: #26324c; box-shadow: inset 0 0 0 1.5px #0b101c, inset 0 2px 0 #ffffff14; }
 .cb.off img, .cb.off > svg { filter: grayscale(0.85); opacity: 0.5; }
 .cb.poor { background: #4a2a35; }
