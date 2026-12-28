@@ -7,7 +7,7 @@ import { Choice, el, showMenu } from './ui/menu';
 import { MISSIONS } from './sim/campaign';
 
 const BASE = 'assets/'; const ui = document.getElementById('ui')!; let canvas = document.getElementById('view') as HTMLCanvasElement; const sound = new Sound(); let assets: Promise<Assets> | null = null; let progress = 0;
-if (!document.getElementById('pack-bin')) document.documentElement.style.setProperty('--hero', `url("${new URL(assetUrl(BASE, 'hero.jpg'), location.href).href}")`);
+if (!document.getElementById('pack-bin')) for (const [k, f] of [['--hero', 'hero.jpg'], ['--hero-tall', 'hero-tall.jpg']]) document.documentElement.style.setProperty(k, `url("${new URL(assetUrl(BASE, f), location.href).href}")`);
 const load = () => (assets ??= Assets.load(BASE, (k) => (progress = k)).catch((e) => { assets = null; throw e; }));
 
 /** Понятное сообщение вместо чёрного экрана; строка внизу нужна, чтобы прислать её разработчику. */
@@ -27,5 +27,5 @@ async function play(c: Choice) {
 }
 const click = () => { sound.unlock(); sound.play('click'); };
 function campaign(pick?: number) { showCampaign(ui, (c) => void play(c), menu, click, pick); }
-function menu() { showMenu(ui, (c) => void play(c), click, () => campaign()); load().catch(() => {}); }
+function menu() { const ready = load(); ready.catch(() => {}); showMenu(ui, (c) => void play(c), click, () => campaign(), ready); }
 const q = new URLSearchParams(location.search); if (import.meta.env.DEV && q.has('dev')) void import('./dev').then((m) => m.dev(canvas, BASE, q)); else menu();

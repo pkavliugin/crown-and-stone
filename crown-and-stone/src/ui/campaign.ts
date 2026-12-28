@@ -4,7 +4,7 @@ import { Choice as Fork, Goal, Line, MISSIONS, Who } from '../sim/campaign';
 import { suggestQuality } from '../gpu';
 import { store } from '../store';
 import { MAP_H, MAP_W, campaignMap, curve } from '../render/campaign-map';
-import { Choice, el } from './menu';
+import { Choice, el, showDesk } from './menu';
 
 /** Гербы говорящих: цвет и знак на щите. */
 const PEOPLE: Record<Who, { name: string; c: string; d: string }> = {
@@ -45,11 +45,11 @@ const ROUTE: Stop[] = [
 ];
 const LINE = curve(ROUTE.map((p) => [p.x, p.y] as const)).map((p) => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join('L');
 /** Поверх нарисованной карты: дорога и названия краёв. */
-const OVERLAY = `<svg viewBox="0 0 ${MAP_W} ${MAP_H}" aria-hidden="true"><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M${LINE}" stroke="#2a1a0c" stroke-opacity=".5" stroke-width="6.5" stroke-dasharray="7 9"/><path d="M${LINE}" stroke="#fff0c9" stroke-width="3.6" stroke-dasharray="7 9"/></g><g class="lands" text-anchor="middle"><text x="176" y="424">Брод</text><text x="462" y="222">Озёра</text><text x="700" y="440">Пески</text><text x="738" y="290">Перевалы</text></g></svg>`;
+const OVERLAY = `<svg viewBox="0 0 ${MAP_W} ${MAP_H}" aria-hidden="true"><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M${LINE}" stroke="#f3e4bf" stroke-opacity=".75" stroke-width="6"/><path d="M${LINE}" stroke="#a8301f" stroke-width="2.8" stroke-dasharray="8 6.5"/></g><g class="lands" text-anchor="middle"><text x="176" y="424">Брод</text><text x="462" y="222">Озёра</text><text x="700" y="440">Пески</text><text x="738" y="290">Перевалы</text></g></svg>`;
 
 export function showCampaign(ui: HTMLElement, go: (c: Choice) => void, back: () => void, sound: () => void, pick?: number) {
   const saved = JSON.parse(store.get('cs-opt2') ?? '{}') as Partial<Choice>; const p = progress(); let diff: Difficulty = saved.difficulty && DIFF[saved.difficulty] ? saved.difficulty : 'easy'; const next = MISSIONS.findIndex((m) => !p.stars[m.id]); let cur = pick ?? (next < 0 ? MISSIONS.length - 1 : next); if (!isOpen(cur)) cur = 0;
-  const root = el('div', 'camp'), head = el('header', '', '<h1>Наследство Каменного Брода</h1>'), home = el('button', 'btn', 'В меню'); home.onclick = () => { sound(); root.remove(); back(); }; head.append(home); const map = el('div', 'cmap', OVERLAY), page = el('section', 'page panel'); root.append(head, map, page); ui.append(root); setTimeout(() => map.isConnected && map.prepend(campaignMap(ROUTE)), 30); /* сначала показать экран, потом рисовать */
+  const root = el('div', 'camp'), head = el('header', '', '<h1>Наследство Каменного Брода</h1>'), home = el('button', 'btn', 'В меню'); home.onclick = () => { sound(); root.remove(); back(); }; head.append(home); const map = el('div', 'cmap', OVERLAY), page = el('section', 'page vellum'); root.append(head, map, page); showDesk(root); ui.append(root); setTimeout(() => map.isConnected && map.prepend(campaignMap(ROUTE)), 30); /* сначала показать экран, потом рисовать */
   const pins = ROUTE.map((s, i) => { const m = MISSIONS[i], open = isOpen(i), b = el('button', `pin${m && p.stars[m.id] ? ' won' : ''}${m ? '' : ' soon'}`, `<b>${i + 1}</b><span>${s.title}${m && p.stars[m.id] ? starRow(p.stars[m.id]) : ''}</span>`); b.style.left = (s.x / 900) * 100 + '%'; b.style.top = (s.y / 540) * 100 + '%'; b.disabled = !open; b.title = m ? (open ? s.title : 'Сначала пройдите предыдущую миссию') : 'Эта миссия ещё в работе'; b.onclick = () => { sound(); cur = i; draw(); }; map.append(b); return b; });
   const draw = () => {
     const m = MISSIONS[cur], st = missionStart(cur); pins.forEach((b, i) => b.classList.toggle('on', i === cur)); page.scrollTop = 0;
