@@ -5,6 +5,10 @@ type Diff = (typeof DIFF)[keyof typeof DIFF];
 /** Компьютерный правитель. Пользуется теми же приказами, что и человек. */
 export class Ai {
   private clock = 0; private wave = 0; private lastWave = 0; private nextAttack: number; private attackers = new Set<number>(); private threat: { x: number; z: number; at: number } | null = null; private target = -1; private failed = new Map<string, number>(); /** Здание, на которое королевство сейчас копит. */ private goal: BuildingId | null = null;
+  /** false: правитель только обороняется и не ходит в походы. */
+  raids = true;
+  /** Больше стольких бойцов он не набирает. */
+  limit = Infinity;
   constructor(private w: World, readonly p: number, private d: Diff) { this.nextAttack = d.firstAttack + p * 25; this.clock = p * 0.3; }
   onAttacked(x: number, z: number) { const c = this.w.castle(this.p); if (c && Math.hypot(c.x - x, c.z - z) < 30) this.threat = { x, z, at: this.w.time }; }
   private mine(t: BuildingId, done = false) { return this.w.buildings.filter((b) => b.owner === this.p && b.type === t && (!done || b.done)); }
@@ -44,14 +48,14 @@ export class Ai {
     if (pending.length >= (me.age > 1 ? 3 : 2)) return; const has = (id: BuildingId) => this.mine(id).length; const nw = workers.length; const free = me.popCap - me.pop; const mt = w.map.info.biome;
     const berries = w.findNode(this.p, castle.x, castle.z, 'food', 18); const farms = has('farm'); const farmWant = Math.min(this.d.workers * 0.4, Math.max(0, nw * 0.4 - (berries ? 4 : 0)));
     // город растёт по очереди: порт, академия, стойбище, ратуша у дальних залежей
-    const can = (id: BuildingId) => !has(id) && (this.failed.get(id) ?? 0) <= t; this.goal = me.age < 2 || !has('stables') ? null : (['port', 'academy', 'nomads', 'townhall'] as BuildingId[]).find((id) => can(id) && (id !== 'townhall' || (me.age >= 3 && t > 600))) ?? null;
+    const can = (id: BuildingId) => !has(id) && !w.locked(this.p, id) && (this.failed.get(id) ?? 0) <= t; this.goal = me.age < 2 || !has('stables') ? null : (['port', 'academy', 'nomads', 'townhall'] as BuildingId[]).find((id) => can(id) && (id !== 'townhall' || (me.age >= 3 && t > 600))) ?? null;
     const plan: [boolean, BuildingId][] = [
       [free < 5 && me.popCap < 120 && !pending.some((b) => b.type === 'house'), 'house'], [!has('lumbermill') && nw >= 7, 'lumbermill'], [!has('windmill') && nw >= 9, 'windmill'], [!has('barracks') && nw >= 12, 'barracks'], [!has('mine') && nw >= 10, 'mine'],
       [has('windmill') > 0 && farms < farmWant && !pending.some((b) => b.type === 'farm'), 'farm'], [!has('granary') && farms >= 4, 'granary'], [!has('archery') && nw >= 15 && has('barracks') > 0, 'archery'], [has('tower') < 1 && t > 240, 'tower'],
       [me.age >= 2 && !has('blacksmith') && t > 300, 'blacksmith'], [me.age >= 2 && !has('stables'), 'stables'], [me.age >= 2 && !has('market') && me.res.wood > 250, 'market'], [this.goal !== null, this.goal ?? 'house'], [me.age >= 2 && !has('tavern') && me.res.wood > 250, 'tavern'], [me.age >= 2 && has('tower') < 3 && me.res.stone > 260, 'tower'],
       [me.age >= 3 && !has('workshop'), 'workshop'], [me.age >= 2 && has('barracks') < 2 && me.res.wood > 450, 'barracks'], [me.age >= 2 && !has('church') && me.res.stone > 300, 'church'], [has('lumbermill') < 2 && nw > 22, 'lumbermill'], [has('mine') < 2 && nw > 24, 'mine'], [me.age >= 3 && has('stables') < 2 && me.res.wood > 500, 'stables'],
     ]; void mt;
-    for (const [cond, id] of plan) { if (!cond || me.age < BUILDINGS[id].age || (this.failed.get(id) ?? 0) > t) continue; if (!w.canAfford(this.p, BUILDINGS[id].cost)) { if (id === 'house' || id === 'barracks' || id === 'mine') return; continue; }
+    for (const [cond, id] of plan) { if (!cond || w.locked(this.p, id) || me.age < BUILDINGS[id].age || (this.failed.get(id) ?? 0) > t) continue; if (!w.canAfford(this.p, BUILDINGS[id].cost)) { if (id === 'house' || id === 'barracks' || id === 'mine') return; continue; }
       const s = this.spot(id, castle); if (!s) { this.failed.set(id, t + (id === 'port' || id === 'townhall' ? 150 : 25)); continue; } const u = this.builder(workers, s.x, s.z); if (!u) return; const b = w.place(this.p, id, s.x, s.z, [u]); if (b && ['barracks', 'castle', 'stables', 'archery', 'workshop'].includes(id)) { const v = this.builder(workers, s.x, s.z, u); if (v) w.give(v, { t: 'build', id: b.id }); } return; }
   }
   private builder(workers: Unit[], x: number, z: number, not?: Unit) { let best: Unit | undefined, bd = 1e9; for (const u of workers) { if (u === not || u.order?.t === 'build') continue; const d = Math.hypot(u.x - x, u.z - z) + (u.carry > 6 ? 6 : 0); if (d < bd) { bd = d; best = u; } } return best; }
@@ -83,12 +87,12 @@ export class Ai {
     const w = this.w, me = w.players[this.p]; if (me.age < 2 || w.time < 420 || this.saving() || (this.threat && w.time - this.threat.at < 15)) return; if (w.buildings.some((b) => b.owner === this.p && b.up)) return;
     const spare = this.goal ? 300 : 120; for (const t of ['barracks', 'stables', 'archery', 'tower', 'mine', 'lumbermill', 'windmill', 'market', 'castle', 'nomads', 'port', 'granary', 'workshop', 'blacksmith', 'farm', 'tavern', 'house'] as BuildingId[]) for (const b of this.mine(t, true)) { const u = w.upgradeOf(b); if (!u || w.whyNotUpgrade(b)) continue; if (Object.entries(u.cost).every(([r, k]) => me.res[r as Res] >= k + spare)) { w.upgrade(b); return; } }
   }
-  private saving() { const me = this.w.players[this.p]; return (me.age === 1 && me.pop >= 16) || (me.age === 2 && me.pop >= 34); }
+  private saving() { const me = this.w.players[this.p]; const next = me.age === 1 ? 'age2' : 'age3'; return !this.w.locked(this.p, next) && ((me.age === 1 && me.pop >= 16) || (me.age === 2 && me.pop >= 34)); }
   private train(nw: number, castle: Building) {
     const w = this.w, me = w.players[this.p]; if (nw + castle.queue.length < this.d.workers && castle.queue.length < 2 && !(this.saving() && nw > 14 && me.res.food < 450 && me.age === 1)) w.train(castle, 'worker');
     const hall = this.mine('townhall', true)[0]; if (hall && nw + castle.queue.length < this.d.workers && !hall.queue.length && !this.saving()) w.train(hall, 'worker');
     const danger = this.threat && w.time - this.threat.at < 15; if (this.saving() && !danger && me.pop - nw > 6 && !w.techBusy(this.p, 'age2') && !w.techBusy(this.p, 'age3')) return;
-    const armyCap = (this.d.army > 60 ? 3 : 10) + w.time / this.d.army; if (!danger && me.pop - nw > armyCap) return;
+    const armyCap = Math.min(this.limit, (this.d.army > 60 ? 3 : 10) + w.time / this.d.army); if (!danger && me.pop - nw > armyCap) return;
     if (this.goal && !danger && me.pop - nw >= Math.min(12, armyCap * 0.7) && !w.canAfford(this.p, BUILDINGS[this.goal].cost)) return; // войска хватает, копим на город
     const opts: [BuildingId, UnitId][] = [['workshop', 'catapult'], ['stables', 'cavalry'], ['nomads', 'horsearcher'], ['barracks', 'swordsman'], ['archery', 'archer'], ['barracks', 'spearman']]; const cats = w.units.filter((u) => u.owner === this.p && u.type === 'catapult').length;
     for (const [b, u] of opts) { if (u === 'catapult' && cats >= 4) continue; if (u === 'spearman' && me.age > 1 && w.rng.next() < 0.6) continue; if (u === 'horsearcher' && w.rng.next() < 0.5) continue; for (const q of this.mine(b, true)) if (q.queue.length < 2) { w.train(q, u); } }
@@ -98,7 +102,7 @@ export class Ai {
     const home = army.filter((u) => !this.attackers.has(u.id));
     if (this.threat && t - this.threat.at < 8) { const f = home.filter((u) => !u.target && u.def.cls !== 'siege'); if (f.length) w.orderMove(f, this.threat.x, this.threat.z, true); return; }
     const idle = home.filter((u) => !u.order && !u.target && Math.hypot(u.x - rx, u.z - rz) > 9); if (idle.length) w.orderMove(idle, rx, rz, true);
-    const size = this.d.wave + this.wave * this.d.waveGrow; if (t > this.nextAttack && home.length >= Math.min(size, 45)) {
+    const size = this.d.wave + this.wave * this.d.waveGrow; if (this.raids && t > this.nextAttack && home.length >= Math.min(size, 45)) {
       const foes = w.players.filter((q) => q.id !== this.p && !q.defeated && w.castle(q.id)); if (!foes.length) return; foes.sort((a, b) => { const A = w.castle(a.id)!, B = w.castle(b.id)!; return Math.hypot(A.x - castle.x, A.z - castle.z) - Math.hypot(B.x - castle.x, B.z - castle.z); }); this.target = foes[w.rng.next() < 0.65 ? 0 : Math.min(foes.length - 1, 1)].id;
       const e = w.castle(this.target)!; home.forEach((u) => this.attackers.add(u.id)); w.orderMove(home, e.x, e.z + 5, true); this.wave++; this.lastWave = t; this.nextAttack = t + this.d.pause;
     }
