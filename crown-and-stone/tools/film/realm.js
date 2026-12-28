@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { LOOK } from '/src/render/terrain';
 import { Batch, G } from '/src/render/materials';
+import { isRim } from './stage.js';
 import { fbm, vnoise, hash2 } from '/src/sim/rng';
 
 /** Гладкая кривая через точки. */
@@ -63,7 +64,7 @@ function view(v, w) {
   v.zone = () => v.scene.traverse((o) => [].concat(o.material ?? []).forEach(wrap)); v.zone(); const render = v.render.bind(v); v.render = (...a) => { v.zone(); render(...a); };
   G.uSnow.value = 0; for (const m of v.terrain.grassMeshes) m.removeFromParent();
   // море до горизонта; местность за краем карты не нужна
-  for (const o of [...v.terrain.group.children]) if (o !== v.terrain.mesh && !(o.isMesh && o.material.isShaderMaterial && o.renderOrder === 1)) o.removeFromParent();
+  for (const o of [...v.terrain.group.children]) if (isRim(o)) o.removeFromParent();
   v.terrain.group.traverse((o) => { if (o.isMesh && o.material.isShaderMaterial && o.renderOrder === 1) { const u = o.material.uniforms; o.material.depthWrite = true; o.material.fragmentShader = o.material.fragmentShader.replace('mix(.62,.94,', 'mix(.62,1.,'); u.cA.value.setRGB(0.1, 0.4, 0.42); u.cB.value.setRGB(0.012, 0.085, 0.15); o.geometry = new THREE.PlaneGeometry(1300, 1300).rotateX(-Math.PI / 2).translate(n / 2, 0, n / 2); } });
   // породы деревьев по краям
   for (const [k, b] of v.nodeB) { const q = new Batch(b.mesh.geometry, b.mesh.material, b.mesh.customDepthMaterial ?? null, 4000); b.mesh.removeFromParent(); v.scene.add(q.mesh); v.nodeB.set(k, q); }
