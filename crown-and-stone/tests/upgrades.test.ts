@@ -27,7 +27,7 @@ describe('улучшение зданий', () => {
     const w = make(), a = put(w, 'tower'), b = put(w, 'tower'); w.raise(a); w.learn(w.players[0], 'masonry'); w.raise(b); expect(Math.abs(a.maxHp - b.maxHp)).toBeLessThan(2);
   });
   it('лесопилка, рынок, амбар и таверна дают больше', () => {
-    const w = make(); const m = put(w, 'market'), t = put(w, 'tavern'); w.recount(); expect(w.price(0, false)).toBe(60); expect(w.players[0].mood).toBe(0.15); w.raise(m); w.raise(m); w.raise(t); /* уровень III и «Торговая гильдия» */ expect(w.price(0, false)).toBe(80); expect(w.price(0, true)).toBe(100); expect(w.players[0].mood).toBe(0.2);
+    const w = make(); const m = put(w, 'market'), t = put(w, 'tavern'); w.recount(); expect(w.price(0, false)).toBe(60); expect(w.players[0].moodGoal).toBe(65); w.raise(m); w.raise(m); w.raise(t); /* уровень III и «Торговая гильдия» */ expect(w.price(0, false)).toBe(80); expect(w.price(0, true)).toBe(100); expect(w.players[0].moodGoal).toBe(70);
     const g = w.players[0].res.gold; run(w, 10.5); expect(w.players[0].res.gold - g).toBe(33); const f = put(w, 'farm'), gr = w.addBuilding('granary', 0, f.cx, f.cz, true); w.recount(); expect(f.rich).toBe(1.2); w.raise(gr); expect(f.rich).toBe(1.3);
   });
   it('в миссиях, где улучшения ещё закрыты, их нет', () => { const w = new World({ map: 'valley', seed: 2, opponents: 0, difficulty: 'easy', mission: { id: 'ashes', stars: 0, flags: {} } }); w.players[0].age = 3; expect(w.upgradeOf(w.castle(0)!)).toBeUndefined(); });

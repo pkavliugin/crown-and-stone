@@ -51,7 +51,7 @@ describe('здания открываются постепенно', () => {
     for (const d of Object.values(BUILDINGS)) for (const q of d.needs ?? []) expect(BUILDINGS[q].age, d.id).toBeLessThanOrEqual(d.age);
   });
   it('стройка объявляет, что открылось, и потеря здания ничего не закрывает', () => {
-    const w = make(1), s = spot(w, 'house'), b = w.place(0, 'house', s.x, s.z, w.units.filter((u) => u.owner === 0))!; const seen: string[] = []; for (let i = 0; i < 600; i++) { w.tick(); for (const e of w.events) if (e.t === 'opened' && e.owner === 0) seen.push(...e.ids); w.events.length = 0; } expect(b.done).toBe(true); expect(seen).toEqual(['barracks']); w.demolish(b); expect(w.whyNotBuild(0, 'barracks')).toBeNull();
+    const w = make(1), s = spot(w, 'house'), b = w.place(0, 'house', s.x, s.z, w.units.filter((u) => u.owner === 0))!; const seen: string[] = []; for (let i = 0; i < 600; i++) { w.tick(); for (const e of w.events) if (e.t === 'opened' && e.owner === 0) seen.push(...e.ids); w.events.length = 0; } expect(b.done).toBe(true); expect(seen).toEqual(['fountain', 'barracks']); w.demolish(b); expect(w.whyNotBuild(0, 'barracks')).toBeNull();
   });
   it('в кампании закрытая сюжетом постройка не держит остальные', () => { const w = new World({ map: 'dunes', seed: 1, opponents: 2, difficulty: 'easy', mission: { id: 'thirst', stars: 0, flags: {} } }); expect(w.missing(0, 'church')).not.toContain('kennel'); const v = new World({ map: 'lakes', seed: 1, opponents: 1, difficulty: 'easy', mission: { id: 'castle', stars: 0, flags: {} } }); expect(v.whyNotBuild(0, 'market')).toBe('Откроется позже'); expect(v.missing(0, 'nomads')).not.toContain('granary'); });
 });

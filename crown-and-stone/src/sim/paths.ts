@@ -5,11 +5,11 @@ import { levelDef } from './levels';
 export type PathId =
   | 'vault' | 'oil' | 'forester' | 'joinery' | 'deep' | 'smelter' | 'bakery' | 'apiary' | 'caravans' | 'guild' | 'inn' | 'bards' | 'pilgrims' | 'blessing'
   | 'temper' | 'levy' | 'keeneye' | 'longbow' | 'trotters' | 'barding' | 'steppe' | 'hotiron' | 'heavyshot' | 'farsight' | 'forge' | 'edge' | 'library' | 'council'
-  | 'nets' | 'tradehouse' | 'taxes' | 'watch' | 'slits' | 'reachfar' | 'pens' | 'alpha' | 'saltmeat' | 'farfields';
+  | 'garden' | 'stalls' | 'masons' | 'hostel' | 'parade' | 'trophies' | 'nets' | 'tradehouse' | 'taxes' | 'watch' | 'slits' | 'reachfar' | 'pens' | 'alpha' | 'saltmeat' | 'farfields';
 
 /** Прибавки к числам воина, которого обучили в этом здании. hp считается долей, building это прибавка к урону по зданиям. */
 export interface Trait { hp?: number; atk?: number; range?: number; speed?: number; armor?: number; building?: number }
-type Num = 'pop' | 'atk' | 'range' | 'arrows' | 'cooldown' | 'sight' | 'work' | 'tax' | 'beds' | 'fang' | 'coin' | 'meal' | 'load' | 'spikes' | 'cut' | 'reach';
+type Num = 'pop' | 'atk' | 'range' | 'arrows' | 'cooldown' | 'sight' | 'work' | 'tax' | 'beds' | 'fang' | 'coin' | 'meal' | 'load' | 'spikes' | 'cut' | 'reach' | 'mood' | 'craft' | 'drill';
 export interface Path { id: PathId; name: string; desc: string; /** Картинка кнопки. */ img: string; /** Прибавляется к описанию самого здания. */ add?: Partial<Record<Num, number>>; unit?: Trait }
 
 const P = (id: PathId, name: string, img: string, desc: string, more: Pick<Path, 'add' | 'unit'> = {}): Path => ({ id, name, img, desc, ...more });
@@ -39,6 +39,9 @@ export const PATHS: Partial<Record<BuildingId, [Path, Path]>> = {
   townhall: [P('taxes', 'Сбор податей', 'r:gold', 'Ратуша приносит 8 золота каждые 10 секунд.', { add: { coin: 8 } }), P('watch', 'Городская стража', 'u:archer', 'Лучники на балконе обстреливают врагов, по две стрелы за залп.', { add: { atk: 12, range: 9, arrows: 2, cooldown: 1.6 } })],
   tower: [P('slits', 'Бойницы', 'u:archer', 'На одну стрелу больше в каждом залпе.', { add: { arrows: 1 } }), P('reachfar', 'Дальнобойные луки', 'b:outpost', 'Башня стреляет на полторы клетки дальше и видит на 3 клетки дальше.', { add: { range: 1.5, sight: 3 } })],
   kennel: [P('pens', 'Просторные вольеры', 'b:kennel', 'На дворе живут ещё два зверя.', { add: { beds: 2 } }), P('alpha', 'Вожак стаи', 'u:wolf', 'Все приручённые звери бьют сильнее: ещё +2 к урону.', { add: { fang: 2 } })],
+  fountain: [P('garden', 'Цветник', 'n:berries', 'Вокруг фонтана разбивают сад: настроение ещё +4.', { add: { mood: 0.04 } }), P('stalls', 'Лавки у фонтана', 'r:gold', 'Торговцы у фонтана приносят 6 золота каждые 10 секунд.', { add: { coin: 6 } })],
+  masters: [P('masons', 'Артель каменщиков', 'r:stone', 'Стройка и улучшение зданий идут ещё на 10% быстрее.', { add: { craft: 0.1 } }), P('hostel', 'Дом подмастерьев', 'b:house', 'Ещё 6 мест для населения.', { add: { pop: 6 } })],
+  column: [P('parade', 'Парады', 'u:swordsman', 'Воины обучаются ещё на 10% быстрее.', { add: { drill: 0.1 } }), P('trophies', 'Трофеи', 'r:gold', 'Колонна приносит 10 золота каждые 10 секунд.', { add: { coin: 10 } })],
   granary: [P('saltmeat', 'Солонина', 'r:food', 'Амбар сам приносит 8 еды каждые 10 секунд.', { add: { meal: 8 } }), P('farfields', 'Дальние поля', 'b:farm', 'Амбар помогает полям, до которых на 3 клетки дальше.', { add: { reach: 3 } })],
 };
 const byId = new Map(Object.values(PATHS).flat().map((p) => [p!.id, p!]));

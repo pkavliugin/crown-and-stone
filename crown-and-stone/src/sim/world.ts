@@ -9,6 +9,7 @@ import { Rng } from './rng';
 import { Ai } from './ai';
 import { CANNON, CAPTURE, CHALICE, FIRE, FindId, HEROES, HeroId, LORE, LORE_YIELD, Lore, LoreId, RELICS, RelicId, SEAL, SITES, SKILL, SiteId, isHero, isSite, loreFor, siteSpots } from './finds';
 import { BEASTS, BeastId, GIFT, LEASH, TAME, WILD_ATK, YARD, dens, isBeast, isScout } from './beasts';
+import { CALM, MONUMENTS, MOOD_STEP, TAX, TAXES, TAX_AGE, TAX_EVERY, clampMood, labour } from './mood';
 import { Line, Mission, MissionStart, missionDef } from './campaign';
 
 export const DT = 1 / 20;
@@ -53,7 +54,8 @@ export interface Projectile { id: number; type: Shot; x0: number; y0: number; z0
 /** Чем стреляют: стрела, камень катапульты, пушечное ядро, камень из пращи. */
 export type Shot = 'arrow' | 'boulder' | 'ball' | 'stone';
 export interface Player {
-  id: number; res: Record<Res, number>; pop: number; popCap: number; age: number; techs: Set<TechId>; defeated: boolean; ai: Ai | null; gatherMul: number; /** Прибавка к скорости труда от лучшей таверны. */ mood: number;
+  id: number; res: Record<Res, number>; pop: number; popCap: number; age: number; techs: Set<TechId>; defeated: boolean; ai: Ai | null; gatherMul: number; /** Настроение жителей от 0 до 100 и куда оно движется. */ mood: number; moodGoal: number; /** Ступень налога из TAXES и сколько золота уже собрано к следующей сдаче. */ tax: number; purse: number;
+  /** Прибавки от памятников: к скорости стройки и обучения воинов. */ craft: number; drill: number;
   /** Сколько золота заработано за партию, без учёта трат. */
   earned: number;
   /** Прибавка к урону приручённых зверей. */ fang: number;
@@ -98,7 +100,7 @@ export class World {
     const count = Math.min(this.map.info.maxPlayers, 1 + opt.opponents); const diff = DIFF[opt.difficulty];
     for (let p = 0; p < count; p++) {
       const isAi = p > 0 || !!opt.humanAi;
-      this.players.push({ id: p, res: { ...START_RES }, pop: 0, popCap: 0, age: 1, techs: new Set(), defeated: false, ai: null, gatherMul: isAi && p > 0 ? diff.gather : 1, mood: 0, earned: 0, fang: 0, paths: new Set(), built: new Set(), finds: new Set(), hero: null, stats: { gathered: 0, killed: 0, lost: 0, built: 0, razed: 0, trained: 0 } });
+      this.players.push({ id: p, res: { ...START_RES }, pop: 0, popCap: 0, age: 1, techs: new Set(), defeated: false, ai: null, gatherMul: isAi && p > 0 ? diff.gather : 1, mood: CALM, moodGoal: CALM, tax: 0, purse: 0, craft: 0, drill: 0, earned: 0, fang: 0, paths: new Set(), built: new Set(), finds: new Set(), hero: null, stats: { gathered: 0, killed: 0, lost: 0, built: 0, razed: 0, trained: 0 } });
       if (opt.mission && p > 0) continue; /* в кампании войска соперников выводит сценарий */ if (opt.mission && missionDef(opt.mission.id).camp) continue; const s = this.map.starts[p]; this.addBuilding('castle', p, s.x - 2, s.z - 2, true);
       for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.283; this.addUnit('worker', p, s.x + 0.5 + Math.cos(a) * 4, s.z + 0.5 + Math.sin(a) * 4); }
       if (isAi) this.players[p].ai = new Ai(this, p, diff);
@@ -166,11 +168,29 @@ export class World {
     return null;
   }
   recount() {
-    for (const p of this.players) { p.pop = 0; p.popCap = 0; p.mood = 0; p.fang = 0; p.paths.clear(); }
+    for (const p of this.players) { p.pop = 0; p.popCap = 0; p.fang = 0; p.craft = 0; p.drill = 0; p.paths.clear(); }
     for (const u of this.units) { const p = this.players[u.owner]; if (p) p.pop += u.def.pop; }
-    for (const b of this.buildings) { const p = this.players[b.owner]; if (!p) continue; if (b.done) { for (const id of b.paths) p.paths.add(id); p.popCap += (b.def.pop ?? 0) + (b.type === 'house' && p.techs.has('housing') ? SCI.housing : 0); if (b.type === 'tavern') p.mood = Math.max(p.mood, b.def.mood ?? 0.15); } for (const id of b.pen) p.pop += UNITS[id].pop; if (b.done && b.def.fang) p.fang = Math.max(p.fang, b.def.fang); if (b.type === 'farm') b.rich = this.buildings.reduce((k, g) => (g.type === 'granary' && g.done && g.owner === b.owner && Math.hypot(g.x - b.x, g.z - b.z) <= GRANARY.range + (g.def.reach ?? 0) ? Math.max(k, g.def.yield ?? GRANARY.bonus) : k), 1); for (const q of b.queue) if (q.kind === 'unit' && q.t > 0) p.pop += UNITS[q.id as UnitId].pop; }
-    for (const p of this.players) p.popCap = Math.min(POP_MAX, p.popCap);
+    for (const b of this.buildings) { const p = this.players[b.owner]; if (!p) continue; if (b.done) { for (const id of b.paths) p.paths.add(id); p.popCap += (b.def.pop ?? 0) + (b.type === 'house' && p.techs.has('housing') ? SCI.housing : 0); p.craft = Math.max(p.craft, b.def.craft ?? 0); p.drill = Math.max(p.drill, b.def.drill ?? 0); } for (const id of b.pen) p.pop += UNITS[id].pop; if (b.done && b.def.fang) p.fang = Math.max(p.fang, b.def.fang); if (b.type === 'farm') b.rich = this.buildings.reduce((k, g) => (g.type === 'granary' && g.done && g.owner === b.owner && Math.hypot(g.x - b.x, g.z - b.z) <= GRANARY.range + (g.def.reach ?? 0) ? Math.max(k, g.def.yield ?? GRANARY.bonus) : k), 1); for (const q of b.queue) if (q.kind === 'unit' && q.t > 0) p.pop += UNITS[q.id as UnitId].pop; }
+    for (const p of this.players) { p.popCap = Math.min(POP_MAX, p.popCap); p.moodGoal = clampMood(this.moodParts(p.id).reduce((s, q) => s + q.n, 0)); }
   }
+  /** Из чего складывается настроение. Одинаковые здания не суммируются, в счёт идёт лучшее. */
+  moodParts(owner: number): { name: string; n: number }[] {
+    const best = new Map<BuildingId, BuildingDef>(); for (const b of this.buildings) if (b.owner === owner && b.done && b.def.mood && (best.get(b.type)?.mood ?? 0) < b.def.mood) best.set(b.type, b.def);
+    const out = [{ name: 'Обычная жизнь', n: CALM }]; for (const t of ['tavern', ...MONUMENTS] as BuildingId[]) { const d = best.get(t); if (d) out.push({ name: d.name, n: Math.round(d.mood! * 100) }); } const k = this.players[owner].tax; if (k) out.push({ name: `${TAXES[k].name} налог`, n: TAXES[k].mood }); return out;
+  }
+  /** Сколько золота даёт налог за один сбор. */
+  taxYield(owner: number, k = this.players[owner].tax) { let n = 0; for (const u of this.units) if (u.owner === owner && u.type === 'worker') n++; return n * TAXES[k].gold; }
+  whyNotTax(owner: number): string | null { return this.locked(owner, TAX) ? 'Откроются позже' : this.players[owner].age < TAX_AGE ? 'Налоги откроет эпоха «Город»' : null; }
+  setTax(owner: number, k: number): boolean { if (!TAXES[k] || (k && this.whyNotTax(owner))) return false; this.players[owner].tax = k; this.recount(); return true; }
+  /** Настроение меняется постепенно, а казна пополняется всё время, поэтому дёргать налог туда-сюда невыгодно. */
+  private govern() {
+    for (const p of this.players) {
+      if (p.defeated) continue; const d = p.moodGoal - p.mood; p.mood += Math.sign(d) * Math.min(Math.abs(d), MOOD_STEP); if (p.tax) p.purse += this.taxYield(p.id) / TAX_EVERY;
+      if ((this.tickNo / 20) % TAX_EVERY || p.purse < 1) continue; const c = this.castle(p.id); if (!c?.done) continue; const n = Math.floor(p.purse); p.purse -= n; p.res.gold += n; p.earned += n; this.events.push({ t: 'deposit', x: c.x, z: c.z, owner: p.id, res: 'gold', n });
+    }
+  }
+  /** Скорость очереди здания: уровень и для воинов колонна победы. */
+  pace(b: Building, q?: UnitId | TechId) { const d = q && q in UNITS ? UNITS[q as UnitId] : undefined; const p = this.players[b.owner]; return (b.def.work ?? 1) * (p && d && !isCivil(d) ? (1 + p.drill) * (p.techs.has('drill') ? SCI.drill : 1) * (p.paths.has('bards') ? PATH.bards : 1) : 1); }
   usersOf(id: number, except = 0) { let k = 0; for (const u of this.units) if (u.id !== except && u.order?.t === 'gather' && u.order.id === id) k++; return k; }
 
   // ---------- приказы ----------
@@ -287,6 +307,7 @@ export class World {
     this.tickNo++; this.time += DT; this.buildGrid(); this.runPaths();
     for (const u of [...this.units]) if (!u.dead) this.updateUnit(u);
     this.separate(); for (const b of [...this.buildings]) if (!b.dead) this.updateBuilding(b);
+    if (this.tickNo % 20 === 0) this.govern();
     if (this.tickNo % 20 === 0) for (const q of this.nodes) if (q.type === 'fish' && q.amount < q.max) q.amount = Math.min(q.max, q.amount + FISH.regrow);
     this.updateProjectiles(); if (this.tickNo % 5 === 0) { this.updateFog(); this.updateSites(); } if (this.tickNo % 10 === 0) this.updateLore(); if (this.tickNo % 10 === 0) this.recount();
     if (!this.over) for (const p of this.players) if (p.ai && !p.defeated) p.ai.update();
@@ -512,7 +533,7 @@ export class World {
     const id: PathId | null = res === 'wood' ? 'forester' : res === 'food' ? null : 'deep'; if (!id || !this.players[owner].paths.has(id)) return 1;
     return this.buildings.some((b) => b.owner === owner && b.paths.includes(id) && Math.hypot(b.x - e.x, b.z - e.z) <= PATH.near) ? PATH.wear : 1;
   }
-  private rate(u: Unit, base: number, res: Res) { const p = this.players[u.owner]; const t = p.techs; return base * p.gatherMul * (1 + p.mood) * (t.has('colleges') ? SCI.colleges : 1) * ((res === 'wood' && t.has('saws')) || (res === 'food' && t.has('plough')) || ((res === 'stone' || res === 'gold') && t.has('picks')) ? 1.25 : 1); }
+  private rate(u: Unit, base: number, res: Res) { const p = this.players[u.owner]; const t = p.techs; return base * p.gatherMul * (1 + labour(p.mood)) * (t.has('colleges') ? SCI.colleges : 1) * ((res === 'wood' && t.has('saws')) || (res === 'food' && t.has('plough')) || ((res === 'stone' || res === 'gold') && t.has('picks')) ? 1.25 : 1); }
   private work(u: Unit, x: number, z: number, a: Activity) { this.setAct(u, a); this.face(u, x, z, 0.25); if ((this.tickNo + u.id * 7) % 26 === 0) this.events.push({ t: 'work', x: u.x, z: u.z, act: a }); }
   findNode(owner: number, x: number, z: number, res: Res, r: number, u?: Unit, not = 0): ResNode | undefined {
     let best: ResNode | undefined, bs = 1e9; const human = owner === 0 && !this.players[0].ai;
@@ -534,7 +555,7 @@ export class World {
   private construct(u: Unit, id: number) {
     const b = this.building(id); if (!b || b.owner !== u.owner || (b.done && b.hp >= b.maxHp)) { this.afterBuild(u, b); return; }
     const near = b.type === 'farm' ? this.rectDist(u.x, u.z, b) <= 0.8 : this.rectDist(u.x, u.z, b) <= 1.0;
-    if (near) { u.path = null; u.pathKey = ''; this.work(u, b.x, b.z, 'build'); const k = (DT / b.def.time) * (!b.done && this.players[u.owner]?.techs.has('architect') ? 1.3 : 1) * (b.done && this.players[u.owner]?.techs.has('menders') ? SCI.mend : 1); if (!b.done) { const n = Math.max(1, this.units.reduce((s, o) => s + (o.act === 'build' && o.order?.t === 'build' && o.order.id === id ? 1 : 0), 0)); const g = k * Math.pow(n, -0.3); b.progress += g; b.hp = Math.min(b.maxHp, b.hp + g * b.maxHp * 0.92); if (b.progress >= 1) this.finish(b); } else b.hp = Math.min(b.maxHp, b.hp + k * b.maxHp * 0.6); return; }
+    if (near) { u.path = null; u.pathKey = ''; this.work(u, b.x, b.z, 'build'); const k = (DT / b.def.time) * (!b.done && this.players[u.owner]?.techs.has('architect') ? 1.3 : 1) * (1 + (b.done ? 0 : this.players[u.owner]?.craft ?? 0)) * (b.done && this.players[u.owner]?.techs.has('menders') ? SCI.mend : 1); if (!b.done) { const n = Math.max(1, this.units.reduce((s, o) => s + (o.act === 'build' && o.order?.t === 'build' && o.order.id === id ? 1 : 0), 0)); const g = k * Math.pow(n, -0.3); b.progress += g; b.hp = Math.min(b.maxHp, b.hp + g * b.maxHp * 0.92); if (b.progress >= 1) this.finish(b); } else b.hp = Math.min(b.maxHp, b.hp + k * b.maxHp * 0.6); return; }
     this.goEntity(u, b, 1.0); if (this.follow(u) && !(this.rectDist(u.x, u.z, b) <= 1.0)) { u.pathKey = ''; if (++u.stuck > 5) this.next(u); }
   }
   private finish(b: Building) { b.progress = 1; b.done = true; this.mark(b.cx, b.cz, b.size, b.id, this.passFor(b)); this.recount(); const p = this.players[b.owner]; p.stats.built++; this.events.push({ t: 'built', b }); if (p.built.has(b.type)) return;
@@ -548,7 +569,7 @@ export class World {
 
   // ---------- здания ----------
   private updateBuilding(b: Building) {
-    if (!b.done) return; const p = this.players[b.owner]; if (b.up && (b.up.t += DT * (p?.techs.has('architect') ? 1.3 : 1) * (p?.techs.has('menders') ? SCI.menders : 1)) >= b.up.total) { if (b.up.lore) this.equip(b, b.up.lore); else this.raise(b); }
+    if (!b.done) return; const p = this.players[b.owner]; if (b.up && (b.up.t += DT * (p?.techs.has('architect') ? 1.3 : 1) * (1 + (p?.craft ?? 0)) * (p?.techs.has('menders') ? SCI.menders : 1)) >= b.up.total) { if (b.up.lore) this.equip(b, b.up.lore); else this.raise(b); }
     if (b.lore === 'cannon') this.fireCannon(b);
     if (b.type === 'gate') { let near = false; this.near(b.x, b.z, 2.6, (u) => { if (u.owner === b.owner && Math.hypot(u.x - b.x, u.z - b.z) < 2.4) near = true; }); b.open += ((near ? 1 : 0) - b.open) * 0.15; }
     if (p && (b.type === 'market' || b.type === 'nomads' || b.def.coin || b.def.meal) && (b.tax += DT) >= INCOME) {
@@ -561,11 +582,9 @@ export class World {
     if (b.def.atk) { b.cd -= DT; if (b.cd <= 0) { const far = p?.techs.has('bastions'), r = b.def.range! + b.size / 2 + (far ? SCI.bastions.range : 0); const t: { u: Unit; d: number }[] = []; this.near(b.x, b.z, r, (u) => { if (!this.hostile(b.owner, u.owner) || this.unseen(u, b.x, b.z) || (u.owner === WILD && Math.max(u.calm, u.wanted) > this.time)) return; const d = Math.hypot(u.x - b.x, u.z - b.z); if (d <= r) t.push({ u, d }); }); if (t.length) { t.sort((x, y) => x.d - y.d); const bonus = (p?.techs.has('arrows1') ? 2 : 0) + (p?.techs.has('arrows2') ? 3 : 0) + (far ? SCI.bastions.atk : 0); for (let i = 0; i < b.def.arrows!; i++) { const q = t[i % t.length].u; this.shoot('arrow', b.x + this.rng.range(-0.6, 0.6), b.type === 'castle' ? 5 : 3.6, b.z + this.rng.range(-0.6, 0.6), q, b.def.atk + bonus, b.owner, 0); if (b.lore === 'fire') this.projectiles[this.projectiles.length - 1].fire = true; } b.cd = b.def.cooldown!; } else b.cd = 0.25; } }
     const q = b.queue[0]; if (!q || !p) return;
     if (q.kind === 'unit' && q.t === 0) { const pop = UNITS[q.id as UnitId].pop; if (p.pop + pop > p.popCap) return; p.pop += pop; }
-    q.t += DT * this.workOf(b, q.kind === 'unit' && !isCivil(UNITS[q.id as UnitId])); if (q.t < q.total) return; b.queue.shift();
+    q.t += DT * this.pace(b, q.id); if (q.t < q.total) return; b.queue.shift();
     if (q.kind === 'unit') this.spawn(b, q.id as UnitId); else this.learn(p, q.id as TechId);
   }
-  /** Во сколько раз быстрее здание работает. Воинов подгоняют ещё муштра и менестрели. */
-  workOf(b: Building, war: boolean) { const p = this.players[b.owner]; return (b.def.work ?? 1) * (war && p?.techs.has('drill') ? SCI.drill : 1) * (war && p?.paths.has('bards') ? PATH.bards : 1); }
   /** Спустить лодку на воду у причала. */
   private launch(b: Building, id: UnitId) {
     let s = { x: b.x, z: b.z }, bd = 1e9; const R = 4, k = this.seaSide(b.cx, b.cz, b.size), px = b.x + [3, 0, -3, 0][k], pz = b.z + [0, 3, 0, -3][k];

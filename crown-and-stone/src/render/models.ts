@@ -3,6 +3,7 @@ import { BuildingId } from '../sim/defs';
 import { hash2 } from '../sim/rng';
 import { Assets, mergeGeos, paint } from './assets';
 import { kennelGeo } from './beasts';
+import { columnGeo, fountainGeo, mastersGeo } from './monuments';
 
 /** Как показывать каждое здание, кроме дома (он в houses.ts): модель, масштаб, поворот и мелкие детали вокруг. */
 export interface Look { model: string; s: number; y?: number; r?: number; /** Своя геометрия вместо готовой модели. */ geo?: () => THREE.BufferGeometry; extra?: [string, number, number, number, number][] }
@@ -15,6 +16,7 @@ export const BLOOK: Partial<Record<BuildingId, Look>> = {
   townhall: { model: 'townhall', s: 2.25, extra: [['cart', 1.65, 1.5, 0.7, 1.7]] }, outpost: { model: 'watchtower', s: 1.75 },
   nomads: { model: 'tent', s: 1.6, extra: [['tent', 1.25, -1.15, 0.8, 1.05], ['horse', -1.35, 1.35, 2.1, 1.9], ['horse', 1.35, 1.25, -0.5, 1.8], ['trough', 0.1, 1.65, 0, 1.7], ['haybale', -1.6, 0.35, 0.4, 1.3]] },
   kennel: { model: '', s: 1, geo: kennelGeo, extra: [['trough', -1.25, 0.95, 1.57, 1.5], ['barrel', 1.45, 0.45, 0, 1.5]] },
+  fountain: { model: '', s: 1, geo: fountainGeo }, masters: { model: '', s: 1, geo: mastersGeo }, column: { model: '', s: 1, geo: columnGeo },
   workshop: { model: 'workshop', s: 2.2 }, tower: { model: 'towerA', s: 1.7 }, camp: { model: 'tent', s: 1.75, extra: [['crate', 1.3, 1.1, 0.4, 1.6], ['barrel', 1.45, 0.4, 0, 1.6], ['banner', -1.2, 1.1, 0, 3.4]] },
 };
 export const box = (w: number, h: number, d: number, x: number, y: number, z: number, c: [number, number, number]) => paint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), c);
