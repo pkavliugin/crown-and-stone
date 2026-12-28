@@ -5,7 +5,7 @@ import { BUILDINGS, DIFF, TECHS, UNITS, isCivil } from './defs';
 import type { Building, Unit, World } from './world';
 import { BANDIT, NEUTRAL } from './world';
 
-export type Who = 'milana' | 'ostromir' | 'rogvold' | 'zhdan' | 'elder';
+export type Who = 'stefania' | 'ostromir' | 'rogvold' | 'zhdan' | 'elder';
 export interface Line { who: Who; text: string; at?: { x: number; z: number } }
 export interface Goal {
   id: string; text: string; touch?: string; optional?: boolean; state: 'open' | 'done' | 'fail';
@@ -253,8 +253,8 @@ function goldIsland(m: Mission): Script {
   const ai = m.kingdom(2, w.map.starts[1], 0.75); ai.raids = false; m.settle(14, 3, ['lumbermill', 'windmill', 'mine', 'barracks'], 2); for (const p of [me, her]) { p.age = 2; p.techs.add('age2'); }
   const lair = w.addBuilding('camp', BANDIT, mid - 1, mid + 5, true); m.squad(BANDIT, many('bandit', 5 * m.force), mid, mid + 9).forEach((u) => (u.camp = lair.id));
   let caravan = 210, taken = 0, half = false, late = false; const carts: Unit[] = [];
-  m.goal('gold', 'Заработайте золото: добыча, торговля и трофеи', { need: NEED, have: 0 }); const r = m.goal('rival', 'Герцогиня Милана', { rival: true, need: NEED, have: 0 }); m.goal('carts', 'Перехватите караваны Миланы', { optional: true, need: 3, have: 0 });
-  m.scout(mid, mid, 14); m.say('milana', 'Озёрное золото достанется тому, кто богаче. Соберёте 3000 раньше меня, и я признаю вас ровней. Воевать я не стану: это дорого.', { x: mid, z: mid });
+  m.goal('gold', 'Заработайте золото: добыча, торговля и трофеи', { need: NEED, have: 0 }); const r = m.goal('rival', 'Герцогиня Стефания', { rival: true, need: NEED, have: 0 }); m.goal('carts', 'Перехватите караваны Стефании', { optional: true, need: 3, have: 0 });
+  m.scout(mid, mid, 14); m.say('stefania', 'Озёрное золото достанется тому, кто богаче. Соберёте 3000 раньше меня, и я признаю вас ровней. Воевать я не стану: это дорого.', { x: mid, z: mid });
   m.say('ostromir', 'Поставьте на острове рудник и постройте рынок, а у воды порт: торговые корабли возят золото от заморского купца. А её караваны ходят почти без охраны.');
   return {
     update() {
@@ -265,9 +265,9 @@ function goldIsland(m: Mission): Script {
         else if (h && home) { if (w.rectDist(u.x, u.z, h) < 4) { carts.splice(carts.indexOf(u), 1); w.leave(u); her.earned += 150; her.res.gold += 150; } else if (!u.order) w.orderMove([u], home.x, home.z); }
       }
       m.count('carts', taken); r.have = Math.min(NEED, her.earned); if (m.count('gold', me.earned)) { m.win(); return; }
-      if (!half && me.earned >= NEED / 2) { half = true; m.say('milana', 'Половина? Быстро считаете. Пожалуй, я найму ещё рудокопов.'); }
-      if (!late && her.earned >= NEED * 0.75) { late = true; m.say('ostromir', 'Милана почти у цели! Продавайте лишнее на рынке и не пускайте её караваны.'); }
-      if (her.earned >= NEED) m.lose('Милана собрала 3000 золота первой. Раньше стройте рынок, занимайте рудники и перехватывайте караваны.');
+      if (!half && me.earned >= NEED / 2) { half = true; m.say('stefania', 'Половина? Быстро считаете. Пожалуй, я найму ещё рудокопов.'); }
+      if (!late && her.earned >= NEED * 0.75) { late = true; m.say('ostromir', 'Стефания почти у цели! Продавайте лишнее на рынке и не пускайте её караваны.'); }
+      if (her.earned >= NEED) m.lose('Стефания собрала 3000 золота первой. Раньше стройте рынок, занимайте рудники и перехватывайте караваны.');
     },
     third: () => w.time <= 15 * 60,
   };
@@ -309,24 +309,24 @@ const OASIS = 480, DEBT = 1000;
 function thirst(m: Mission): Script {
   const w = m.w, [, camp, , her] = w.map.starts, mid = w.n / 2, c = w.castle(0)!, me = w.players[0], pond = { x: mid, z: mid }; m.settle(15, 4, ['lumbermill', 'windmill', 'mine', 'barracks', 'archery']); m.squad(0, [...many('spearman', 4), ...many('swordsman', 3), ...many('archer', 4)], c.x - 7, c.z - 7); Object.assign(me.res, { wood: 700, food: 700, stone: 400, gold: 1200 });
   const ai = m.kingdom(2, her, 0.6); ai.raids = false; ai.limit = 14; m.settle(12, 3, ['lumbermill', 'windmill', 'mine', 'barracks', 'archery'], 2); for (const p of [me, w.players[2]]) { p.age = 2; p.techs.add('age2'); }
-  m.scout(mid, mid, 16); m.say('milana', 'Добро пожаловать в пески. Здесь воюют не за золото, а за воду. И вся вода в округе перед вами.', pond);
+  m.scout(mid, mid, 16); m.say('stefania', 'Добро пожаловать в пески. Здесь воюют не за золото, а за воду. И вся вода в округе перед вами.', pond);
   const hold = m.goal('hold', 'Захватите оазис и удерживайте его', { left: OASIS }); let foe = 0, base: Building[] = [], next = 0, i = 0, help = 0, dry = 10, told = false, strike = false;
   return {
     update() {
-      const t = w.time; if (!foe) { if (t >= 12 && !m.choice) m.ask({ who: 'milana', title: 'Союз с герцогиней', text: 'Милана приняла вас в шатре. «Рогволд собрал остатки войска и сел у моего оазиса. Тысяча золотых, и мы союзники: мои всадники поедут с вами. Нет? Тогда вода моя, и я найму себе охрану подешевле вас».', options: [{ label: `Заключить союз за ${DEBT} золота`, note: 'Вместе против Рогволда. Милана пришлёт конных лучников и не забудет вас зимой.' }, { label: 'Отказаться', note: 'Золото останется у вас, но оазис придётся отнимать у Миланы.' }] }); return; }
+      const t = w.time; if (!foe) { if (t >= 12 && !m.choice) m.ask({ who: 'stefania', title: 'Союз с герцогиней', text: 'Стефания приняла вас в шатре. «Рогволд собрал остатки войска и сел у моего оазиса. Тысяча золотых, и мы союзники: мои всадники поедут с вами. Нет? Тогда вода моя, и я найму себе охрану подешевле вас».', options: [{ label: `Заключить союз за ${DEBT} золота`, note: 'Вместе против Рогволда. Стефания пришлёт конных лучников и не забудет вас зимой.' }, { label: 'Отказаться', note: 'Золото останется у вас, но оазис придётся отнимать у Стефании.' }] }); return; }
       const mine = m.holds(pond, 16); if (mine) hold.left = Math.max(0, hold.left! - 0.5); hold.text = mine ? 'Удерживайте оазис' : hold.left! < OASIS ? 'Верните оазис: время остановилось' : 'Захватите оазис и удерживайте его'; if (mine && !told) { told = true; m.say('elder', 'Вода наша! Поставьте здесь башни: они держат берег, даже когда войско ушло.', pond); }
       if ((dry -= 0.5) <= 0) { dry = 10; if (!mine) me.res.food = Math.max(0, me.res.food - Math.round(me.pop * 0.3)); }
-      if (base.length && base.every((b) => b.dead) && m.done('camp')) m.say(foe === 1 ? 'milana' : 'elder', 'Вражеский лагерь сгорел. Теперь подкрепления будут вдвое реже.');
+      if (base.length && base.every((b) => b.dead) && m.done('camp')) m.say(foe === 1 ? 'stefania' : 'elder', 'Вражеский лагерь сгорел. Теперь подкрепления будут вдвое реже.');
       if (t >= next && m.balance(pond, 18).foe < 6 + 6 * m.force) { next = t + (m.isDone('camp') ? 220 : 120); const k = m.force, n = Math.min(7, 2 + i++); const at = w.castle(2) && foe === 2 && i % 2 ? her : camp; m.raid(m.squad(foe, [...many('spearman', n * 0.7 * k), ...many('archer', n * 0.6 * k), ...many('cavalry', (n - 2) * 0.35 * k)], at.x + (at === her ? -9 : 9), at.z + 9), undefined, pond); if (i === 1) m.say('elder', 'К оазису идёт вражеский отряд.', pond); else w.events.push({ t: 'attacked', x: mid, z: mid, owner: 0 }); }
-      if (foe === 1 && t >= help) { help = t + 200; m.squad(0, many('horsearcher', 3), c.x - 7, c.z - 7); w.recount(); m.say('milana', 'Мои всадники прибыли к вашему замку. Они ваши.', c); }
-      if (foe === 1 && !strike && t >= 480) { strike = true; const us = w.units.filter((u) => u.owner === 2 && !isCivil(u.def)); if (us.length && !m.isDone('camp')) { w.orderMove(us, camp.x, camp.z, true); m.say('milana', 'Моя дружина пошла на лагерь барона. Не отставайте.', camp); } }
+      if (foe === 1 && t >= help) { help = t + 200; m.squad(0, many('horsearcher', 3), c.x - 7, c.z - 7); w.recount(); m.say('stefania', 'Мои всадники прибыли к вашему замку. Они ваши.', c); }
+      if (foe === 1 && !strike && t >= 480) { strike = true; const us = w.units.filter((u) => u.owner === 2 && !isCivil(u.def)); if (us.length && !m.isDone('camp')) { w.orderMove(us, camp.x, camp.z, true); m.say('stefania', 'Моя дружина пошла на лагерь барона. Не отставайте.', camp); } }
       if (hold.left! <= 0) { m.done('hold'); m.win(); }
     },
     choose(n) {
       const union = (m.flags.union = n === 0); foe = union ? 1 : 2; next = w.time + 170; help = w.time + 5; if (union) { me.res.gold = Math.max(0, me.res.gold - DEBT); w.ally(2, 0); }
       m.squad(foe, [...many('spearman', 5 * m.force), ...many('archer', 3 * m.force)], mid - 13, mid - 10); m.put('tower', foe, mid - 11, mid - 9);
       base = [m.put('barracks', foe, camp.x, camp.z), m.put('archery', foe, camp.x + 7, camp.z - 2), m.put('tower', foe, camp.x + 5, camp.z + 6)].filter((b): b is Building => !!b); m.squad(foe, many('spearman', 4 * m.force), camp.x + 8, camp.z + 4);
-      m.goal('camp', union ? 'Сожгите лагерь Рогволда за песками' : 'Сожгите лагерь наёмников Миланы', { optional: true }); m.scout(camp.x, camp.z, 9); m.say('milana', union ? 'Вот и славно. Лагерь барона на той стороне песков, а его дозор уже у воды.' : 'Гордость в пустыне стоит дорого. Пейте, если дойдёте.', camp); m.say('elder', 'Пока вода не наша, её приходится покупать: каждые десять секунд уходит еда. Поспешим к оазису.', pond);
+      m.goal('camp', union ? 'Сожгите лагерь Рогволда за песками' : 'Сожгите лагерь наёмников Стефании', { optional: true }); m.scout(camp.x, camp.z, 9); m.say('stefania', union ? 'Вот и славно. Лагерь барона на той стороне песков, а его дозор уже у воды.' : 'Гордость в пустыне стоит дорого. Пейте, если дойдёте.', camp); m.say('elder', 'Пока вода не наша, её приходится покупать: каждые десять секунд уходит еда. Поспешим к оазису.', pond);
     },
     third: () => w.time <= 22 * 60,
   };
@@ -372,7 +372,7 @@ function whiteWall(m: Mission): Script {
       const inside = (H: number) => m.units((u) => !isCivil(u.def) && Math.abs(u.x - s.x) < H - 1 && Math.abs(u.z - s.z) < H - 1).length > 0; m.count('walls', Math.max(walls.have ?? 0, inside(9) ? 3 : inside(16) ? 2 : inside(22) ? 1 : 0));
       if (!near && walls.have! >= 2) { near = true; m.say('elder', 'Храм уже близко! Дальше машинам нельзя: камень, упавший рядом, заденет и его. Последнюю стену пусть рубят мечники.', { x: s.x, z: s.z }); }
       if (!night && m.flags.spared && t >= 240) { night = true; for (const b of towers[0]) if (!b.dead) { w.removeBuilding(b); w.events.push({ t: 'collapse', b }); } m.say('zhdan', 'Башни внешнего ряда сгорели этой ночью. Не спрашивайте как. Лес помнит своих.', { x: s.x + 19, z: s.z }); }
-      if (!ally && m.flags.union && t >= 180) { ally = true; m.squad(0, many('catapult', 2), c.x - 7, c.z - 7); m.give({ gold: 300 }); w.recount(); m.say('milana', 'Союзникам положены подарки: две катапульты и 300 золота. Верните перевал, а не катапульты.', c); }
+      if (!ally && m.flags.union && t >= 180) { ally = true; m.squad(0, many('catapult', 2), c.x - 7, c.z - 7); m.give({ gold: 300 }); w.recount(); m.say('stefania', 'Союзникам положены подарки: две катапульты и 300 золота. Верните перевал, а не катапульты.', c); }
       if (t >= next) { next = t + 170; const n = Math.min(8, 3 + i++), at = { x: s.x + 27, z: s.z + 3 }; m.raid(m.squad(3, [...many('spearman', n * 0.6 * k), ...many('archer', n * 0.4 * k), ...many('cavalry', n * 0.25 * k)], at.x, at.z)); if (i === 1) m.say('elder', 'Из ворот вышел отряд и идёт к нашему замку.', at); else w.events.push({ t: 'attacked', x: at.x, z: at.z, owner: 0 }); }
       const yard = m.balance(shrine, 8); if (yard.own >= 5 && !yard.foe) { m.done('walls'); m.done('temple'); m.win(); }
     },
@@ -394,8 +394,8 @@ function crownAndStone(m: Mission): Script {
       const t = w.time; if (!w.castle(3)) { hold.text = 'Замок Остромира пал'; hold.left = undefined; m.done('hold'); m.win(); return; }
       const mine = m.holds(rock, 13), kept = REIGN - hold.left!; if (mine) { hold.left = Math.max(0, hold.left! - 0.5); if (!first) { first = t; next = Math.min(next, t + 100); m.say('elder', 'Храм наш! Укрепитесь: ставьте башни и стены, держите войско рядом.', { x: rock.x, z: rock.z }); } }
       hold.text = mine ? 'Удерживайте храм Камня' : first ? 'Верните храм Камня: время остановилось' : 'Займите храм Камня и удерживайте его'; m.count('towers', w.buildings.filter((b) => b.owner === 0 && b.type === 'tower' && b.done && Math.hypot(b.x - rock.x, b.z - rock.z) < 15).length);
-      if (t >= next) { next = t + 120; const n = Math.min(11, 4 + i++), us = m.squad(3, [...many('swordsman', n * 0.4 * k), ...many('spearman', n * 0.4 * k), ...many('archer', n * 0.4 * k), ...many('catapult', i % 4 === 0 ? k : 0)], green.x + 4, green.z + 20), home = i % 3 === 0; m.raid(us, undefined, home ? undefined : rock); const at = home ? c : rock; if (i === 1) m.say('elder', 'Остромир выслал первый отряд к храму.', { x: rock.x, z: rock.z }); else if (i === 3) m.say('elder', 'Этот отряд идёт мимо храма, прямо на наш замок!', { x: c.x, z: c.z }); else w.events.push({ t: 'attacked', x: at.x, z: at.z, owner: 0 }); if (i === 5 && m.flags.union === false) { m.raid(m.squad(2, [...many('cavalry', 3 * k), ...many('horsearcher', 3 * k)], east.x, east.z), undefined, rock); m.say('milana', 'Ничего личного. Граф заплатил ту самую тысячу.', { x: east.x, z: east.z }); } }
-      if (told === 0 && kept >= 90) { told = 1; if (m.flags.union) { m.squad(0, [...many('cavalry', 4), ...many('horsearcher', 4)], rock.x + 6, rock.z + 5); w.recount(); m.say('milana', 'Я вложила в вас тысячу золотых и намерена увидеть коронацию. Мои рыцари у храма, командуйте.', { x: rock.x, z: rock.z }); } }
+      if (t >= next) { next = t + 120; const n = Math.min(11, 4 + i++), us = m.squad(3, [...many('swordsman', n * 0.4 * k), ...many('spearman', n * 0.4 * k), ...many('archer', n * 0.4 * k), ...many('catapult', i % 4 === 0 ? k : 0)], green.x + 4, green.z + 20), home = i % 3 === 0; m.raid(us, undefined, home ? undefined : rock); const at = home ? c : rock; if (i === 1) m.say('elder', 'Остромир выслал первый отряд к храму.', { x: rock.x, z: rock.z }); else if (i === 3) m.say('elder', 'Этот отряд идёт мимо храма, прямо на наш замок!', { x: c.x, z: c.z }); else w.events.push({ t: 'attacked', x: at.x, z: at.z, owner: 0 }); if (i === 5 && m.flags.union === false) { m.raid(m.squad(2, [...many('cavalry', 3 * k), ...many('horsearcher', 3 * k)], east.x, east.z), undefined, rock); m.say('stefania', 'Ничего личного. Граф заплатил ту самую тысячу.', { x: east.x, z: east.z }); } }
+      if (told === 0 && kept >= 90) { told = 1; if (m.flags.union) { m.squad(0, [...many('cavalry', 4), ...many('horsearcher', 4)], rock.x + 6, rock.z + 5); w.recount(); m.say('stefania', 'Я вложила в вас тысячу золотых и намерена увидеть коронацию. Мои рыцари у храма, командуйте.', { x: rock.x, z: rock.z }); } }
       if (told === 1 && kept >= 240) { told = 2; m.squad(0, many(m.flags.spared ? 'archer' : 'spearman', 8), rock.x + 5, rock.z + 6); w.recount(); m.say(m.flags.spared ? 'zhdan' : 'elder', m.flags.spared ? 'Король, который умеет прощать, стоит восьми хороших луков. Лесное братство пришло.' : 'Со всех деревень пришли люди с копьями. Они помнят, что вы не дали разбойнику уйти.', { x: rock.x, z: rock.z }); }
       if (told === 2 && kept >= 420) { told = 3; m.say('ostromir', 'Ещё немного, и всё было бы иначе. Все, кто остался, к храму!', { x: green.x, z: green.z }); next = Math.min(next, t + 5); }
       if (hold.left! <= 0) { m.done('hold'); m.win(); }
@@ -430,21 +430,21 @@ export const MISSIONS: MissionDef[] = [
     win: 'Красный замок пал, но барона среди пленных нет. Он ушёл тайным ходом, а с ним самые верные люди.',
   },
   {
-    id: 'gold', n: 5, act: 'Акт II. Озёра', title: 'Золотой остров', place: 'Озёрный край, осень', map: 'lakes', seed: 5, opponents: 2, minutes: 15, from: 'milana', allow: TRADE, script: goldIsland,
+    id: 'gold', n: 5, act: 'Акт II. Озёра', title: 'Золотой остров', place: 'Озёрный край, осень', map: 'lakes', seed: 5, opponents: 2, minutes: 15, from: 'stefania', allow: TRADE, script: goldIsland,
     letter: ['Соседушка, вы избавили меня от Рогволда даром. Не люблю быть в долгу, поэтому предлагаю честное соперничество.', 'На озёрном острове нашли золото. Кто первым соберёт 3000, тому и владеть островом. Проигравший не обижается.'],
-    goals: ['Заработайте 3000 золота раньше Миланы'], bonus: 'Перехватить три каравана', third: 'Победить за 15 минут',
-    win: 'Остров ваш. Милана прислала поздравление, счёт за потерянные караваны и приглашение в гости, на юг.',
+    goals: ['Заработайте 3000 золота раньше Стефании'], bonus: 'Перехватить три каравана', third: 'Победить за 15 минут',
+    win: 'Остров ваш. Стефания прислала поздравление, счёт за потерянные караваны и приглашение в гости, на юг.',
   },
   {
     id: 'convoy', n: 6, act: 'Акт II. Озёра', title: 'Последний обоз', place: 'Озёрный край, поздняя осень', map: 'lakes', seed: 3, opponents: 1, minutes: 10, from: 'elder', allow: BASE, camp: true, script: lastConvoy,
     letter: ['В подвалах Красного замка нашли архив короля Всеволода. Там сказано, где искать Камень.', 'Рогволд жив и хочет сжечь бумаги. Войско далеко, с вами только небольшой отряд. Выведите обоз и людей с озёрных хуторов.'],
     goals: ['Заберите беженцев с двух хуторов', 'Доведите повозки до заставы'], bonus: 'Сберечь все три повозки', third: 'Сохранить половину отряда',
-    win: 'Обоз дошёл. В архиве нашлась старая карта: Камень стоит за северными перевалами. Но дорога туда начинается на юге, у Миланы.',
+    win: 'Обоз дошёл. В архиве нашлась старая карта: Камень стоит за северными перевалами. Но дорога туда начинается на юге, у Стефании.',
   },
   {
-    id: 'thirst', n: 7, act: 'Акт III. Пески', title: 'Жажда', place: 'Золотые пески, юг', map: 'dunes', seed: 1, opponents: 2, minutes: 15, from: 'milana', allow: SANDS, script: thirst,
+    id: 'thirst', n: 7, act: 'Акт III. Пески', title: 'Жажда', place: 'Золотые пески, юг', map: 'dunes', seed: 1, opponents: 2, minutes: 15, from: 'stefania', allow: SANDS, script: thirst,
     letter: ['Вы искали дорогу к Камню, а она идёт через мои пески. Проводников дам, но прежде поговорим о воде.', 'Оазис здесь один, и его уже делят. Приезжайте с войском и с кошельком: пригодится что-нибудь одно.'],
-    goals: ['Решите, быть ли союзу с Миланой', 'Удержите оазис восемь минут'], bonus: 'Сжечь вражеский лагерь', third: 'Победить за 22 минуты',
+    goals: ['Решите, быть ли союзу со Стефанией', 'Удержите оазис восемь минут'], bonus: 'Сжечь вражеский лагерь', third: 'Победить за 22 минуты',
     win: 'Вода ваша, и дорога на север открыта. Но из дома пришло письмо от старосты: граф Остромир просит ключи от Каменного Брода «для вашей же безопасности».',
   },
   {
@@ -464,6 +464,6 @@ export const MISSIONS: MissionDef[] = [
     letter: ['Ты вырос, и я этому рад, хотя сейчас это неудобно. Уступи мне Камень, и Брод отстроят за мой счёт.', 'Не уступишь? Так я и думал. Твой отец ответил бы так же. Встретимся у храма.'],
     goals: ['Удержите храм Камня десять минут', 'Или разрушьте замок Остромира'], bonus: 'Поставить у храма три башни', third: 'Победить за 30 минут',
     win: 'Снег перестал. На Камне, где короновали первых королей, стоит хозяин сожжённой деревни, и корона приходится впору.',
-    epilogue: (f) => `${f.spared ? 'Королевские леса снова стережёт егерь Ждан, и на дорогах тихо.' : 'Разбойников на дорогах больше нет: все помнят, чем кончил Ждан.'} ${f.union ? 'Милана правит югом и каждый год присылает золото, а вместе с ним подробный счёт.' : 'Милана прислала поздравление и вопрос, почём теперь мир.'} А в Каменном Броде заложили новый дом на старом пепелище.`,
+    epilogue: (f) => `${f.spared ? 'Королевские леса снова стережёт егерь Ждан, и на дорогах тихо.' : 'Разбойников на дорогах больше нет: все помнят, чем кончил Ждан.'} ${f.union ? 'Стефания правит югом и каждый год присылает золото, а вместе с ним подробный счёт.' : 'Стефания прислала поздравление и вопрос, почём теперь мир.'} А в Каменном Броде заложили новый дом на старом пепелище.`,
   },
 ];
