@@ -2,7 +2,9 @@ import './ui/style.css';
 import { Sound } from './audio';
 import { Game } from './game';
 import { Assets } from './render/assets';
+import { showCampaign } from './ui/campaign';
 import { Choice, el, showMenu } from './ui/menu';
+import { MISSIONS } from './sim/campaign';
 
 const BASE = 'assets/'; const ui = document.getElementById('ui')!; let canvas = document.getElementById('view') as HTMLCanvasElement; const sound = new Sound(); let assets: Promise<Assets> | null = null; let progress = 0;
 if (!document.getElementById('pack-bin')) document.documentElement.style.setProperty('--hero', `url("${new URL(BASE + 'hero.jpg', location.href).href}")`);
@@ -17,8 +19,13 @@ async function play(c: Choice) {
   sound.unlock(); const l = el('div', 'load', `<h2>${'Корона и Камень'}</h2><div class="hp pr"><i style="width:0"></i></div><p>Возводим мир…</p>`); ui.append(l); const bar = l.querySelector('i')!; const t = setInterval(() => (bar.style.width = progress * 90 + '%'), 80);
   try {
     const a = await load(); bar.style.width = '95%'; await new Promise((r) => setTimeout(r, 60)); const fresh = document.createElement('canvas'); fresh.id = 'view'; canvas.replaceWith(fresh); canvas = fresh;
-    const g = new Game(a, canvas, ui, c, sound, (again) => { g.destroy(); if (again) void play({ ...c, seed: c.seed + 1 }); else menu(); }); if (import.meta.env.DEV || location.hash === '#debug') Object.assign(window, { g }); g.onCrash = (e) => { try { g.destroy(); } catch { /* уже разрушена */ } fail(e, el('div', 'load')); }; l.remove(); if (location.hash !== '#still') g.start();
+    const g = new Game(a, canvas, ui, c, sound, (to) => {
+      g.destroy(); const i = MISSIONS.findIndex((m) => m.id === c.mission?.id);
+      if (to === 'again') void play(c.mission ? c : { ...c, seed: c.seed + 1 }); else if (to === 'menu') menu(); else campaign(to === 'next' ? i + 1 : undefined);
+    }); if (import.meta.env.DEV || location.hash === '#debug') Object.assign(window, { g }); g.onCrash = (e) => { try { g.destroy(); } catch { /* уже разрушена */ } fail(e, el('div', 'load')); }; l.remove(); if (location.hash !== '#still') g.start();
   } catch (e) { fail(e, l); } finally { clearInterval(t); }
 }
-function menu() { showMenu(ui, (c) => void play(c), () => { sound.unlock(); sound.play('click'); }); load().catch(() => {}); }
+const click = () => { sound.unlock(); sound.play('click'); };
+function campaign(pick?: number) { showCampaign(ui, (c) => void play(c), menu, click, pick); }
+function menu() { showMenu(ui, (c) => void play(c), click, () => campaign()); load().catch(() => {}); }
 const q = new URLSearchParams(location.search); if (import.meta.env.DEV && q.has('dev')) void import('./dev').then((m) => m.dev(canvas, BASE, q)); else menu();
