@@ -16,7 +16,7 @@ function fail(e: unknown, l: HTMLElement) {
   l.innerHTML = `<h2>Игра не запустилась</h2><p style="max-width:44ch">${text}</p><p style="max-width:44ch;opacity:.6;user-select:text"></p>`; l.lastElementChild!.textContent = String(e).slice(0, 200); const b = el('button', 'btn', 'В меню'); b.onclick = () => { l.remove(); menu(); }; l.append(b); if (!l.isConnected) ui.append(l);
 }
 async function play(c: Choice) {
-  sound.unlock(); const l = el('div', 'load', `<h2>${'Корона и Камень'}</h2><div class="hp pr"><i style="width:0"></i></div><p>Возводим мир…</p>`); ui.append(l); const bar = l.querySelector('i')!; const t = setInterval(() => (bar.style.width = progress * 90 + '%'), 80);
+  sound.unlock(); const l = el('div', 'load', `<h1>Корона и Камень</h1><div class="hp pr"><i style="width:0"></i></div><p>Возводим мир…</p>`); ui.append(l); const bar = l.querySelector('i')!; const t = setInterval(() => (bar.style.width = progress * 90 + '%'), 80);
   try {
     const a = await load(); bar.style.width = '95%'; await new Promise((r) => setTimeout(r, 60)); const fresh = document.createElement('canvas'); fresh.id = 'view'; canvas.replaceWith(fresh); canvas = fresh;
     const g = new Game(a, canvas, ui, c, sound, (to) => {
