@@ -9,7 +9,7 @@ interface Manifest { fps: number; models: Record<string, (GeoInfo & { name: stri
 export class Assets {
   models = new Map<string, Part[]>(); units = new Map<string, UnitModel>(); fps = 20;
   static async load(base: string, onProgress?: (k: number) => void): Promise<Assets> {
-    const [man, bin] = await Promise.all([fetch(base + 'pack.json').then((r) => ok(r).json() as Promise<Manifest>), fetchBin(base + 'pack.bin', onProgress)]);
+    const inl = inlinePack(); const [man, bin] = inl ?? await Promise.all([fetch(base + 'pack.json').then((r) => ok(r).json() as Promise<Manifest>), fetchBin(base + 'pack.bin', onProgress)]);
     const a = new Assets(); a.fps = man.fps;
     for (const [k, parts] of Object.entries(man.models)) a.models.set(k, parts.map((p) => ({ name: p.name, geo: readGeo(bin, p), pivot: new THREE.Vector3(...p.pivot) })));
     for (const [k, u] of Object.entries(man.units)) {
@@ -21,6 +21,11 @@ export class Assets {
   merged(name: string): THREE.BufferGeometry {
     const parts = this.models.get(name); if (!parts) throw new Error('нет модели ' + name); if (parts.length === 1 && !parts[0].pivot.lengthSq()) return parts[0].geo; return mergeGeos(parts.map((p) => p.geo.clone().translate(p.pivot.x, p.pivot.y, p.pivot.z)));
   }
+}
+/** Однофайловая сборка (npm run build:single) хранит модели прямо в странице. */
+function inlinePack(): [Manifest, ArrayBuffer] | null {
+  const m = document.getElementById('pack-json'), b = document.getElementById('pack-bin'); if (!m || !b) return null;
+  return [JSON.parse(m.textContent!) as Manifest, Uint8Array.from(atob(b.textContent!), (c) => c.charCodeAt(0)).buffer];
 }
 function ok(r: Response) { if (!r.ok) throw new Error(`Не загрузился файл ${r.url}: ${r.status}`); return r; }
 async function fetchBin(url: string, onProgress?: (k: number) => void): Promise<ArrayBuffer> {

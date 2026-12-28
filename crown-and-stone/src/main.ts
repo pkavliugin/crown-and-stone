@@ -5,7 +5,7 @@ import { Assets } from './render/assets';
 import { Choice, el, showMenu } from './ui/menu';
 
 const BASE = 'assets/'; const ui = document.getElementById('ui')!; let canvas = document.getElementById('view') as HTMLCanvasElement; const sound = new Sound(); let assets: Promise<Assets> | null = null; let progress = 0;
-document.documentElement.style.setProperty('--hero', `url("${new URL(BASE + 'hero.jpg', location.href).href}")`);
+if (!document.getElementById('pack-bin')) document.documentElement.style.setProperty('--hero', `url("${new URL(BASE + 'hero.jpg', location.href).href}")`);
 const load = () => (assets ??= Assets.load(BASE, (k) => (progress = k)).catch((e) => { assets = null; throw e; }));
 
 async function play(c: Choice) {
