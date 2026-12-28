@@ -14,6 +14,9 @@ export interface Choice extends GameOptions { quality: Quality }
 export const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', html = '') => { const e = document.createElement(tag); if (cls) e.className = cls; if (html) e.innerHTML = html; return e; };
 export const css = (c: number[], k = 1) => `rgb(${c.map((v) => Math.round(Math.min(1, v * k) * 255)).join()})`;
 
+/** Автор игры и связь с ним: в главном меню и в окне паузы. */
+export const AUTHOR = `<div class="author"><span>Автор игры <b>Petr Kavliugin</b></span><a href="https://t.me/Petr_Kavliugin" target="_blank" rel="noopener" title="Написать автору в Telegram">${I.telegram}@Petr_Kavliugin</a></div>`;
+
 export function paintMap(cv: HTMLCanvasElement, id: string, seed: number, players = 0) {
   const d = generateMap(id, seed), n = d.n, l = LOOK[d.info.biome]; cv.width = cv.height = n; const x = cv.getContext('2d')!, im = x.createImageData(n, n);
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const c = j * n + i, h = d.height[j * (n + 1) + i], hx = d.height[j * (n + 1) + i + 1]; let k = l.grassA; if (d.terrain[c] === 1) k = h < -0.9 ? l.deep : l.water; else if (d.terrain[c] === 2) k = l.rock; else if (h < 0.25) k = l.sand; else if (h > 1.5) k = l.grassB; const s = d.terrain[c] === 1 ? 1 : 1 + (h - hx) * 0.45; for (let q = 0; q < 3; q++) im.data[c * 4 + q] = Math.max(0, Math.min(255, k[q] * s * 255)); im.data[c * 4 + 3] = 255; }
@@ -32,7 +35,7 @@ export function showMenu(ui: HTMLElement, start: (c: Choice) => void, sound: () 
   };
 
   // ---------- заставка ----------
-  const m = el('div', 'menu'), inn = el('div', 'in', `${CROWN}<h1>Корона<br>и Камень</h1>`), pick = el('div', 'pick'); m.append(inn); ui.append(m);
+  const m = el('div', 'menu'), inn = el('div', 'in', `${CROWN}<h1>Корона<br>и Камень</h1>`), pick = el('div', 'pick'); m.innerHTML = AUTHOR; m.append(inn); ui.append(m);
   const won = MISSIONS.filter((q) => progress().stars[q.id]).length;
   const tale = el('button', 'btn go tale', `${I.crown}<span>Кампания<small>${won ? `Пройдено миссий: ${won} из ${MISSIONS.length}` : 'Лучшее начало для новых игроков'}</small></span>`); tale.onclick = () => { sound(); m.remove(); campaign(); };
   const free = el('button', 'btn free', `${I.army}<span>Свободная игра<small>Своя карта, соперники и сложность</small></span>`); free.onclick = () => { sound(); setup.style.display = ''; draw(); };
