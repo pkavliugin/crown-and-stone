@@ -31,6 +31,8 @@ export const UNITS: Record<UnitId, UnitDef> = {
 export interface BuildingDef {
   id: BuildingId; name: string; desc: string; size: number; hp: number; cost: Cost; time: number; age: number; key: string; sight: number;
   pop?: number; drop?: Res[]; trains?: UnitId[]; techs?: TechId[]; atk?: number; range?: number; arrows?: number; cooldown?: number; group: 'eco' | 'war';
+  /** Меняются с уровнем здания: скорость обучения и наук, доля сданного, налог, лечение и его радиус, прибавка к труду. */
+  work?: number; yield?: number; tax?: number; heal?: number; aura?: number; mood?: number;
 }
 const B = (d: BuildingDef) => d;
 export const BUILDINGS: Record<BuildingId, BuildingDef> = {
@@ -57,8 +59,8 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
 export interface TechDef { id: TechId; name: string; desc: string; cost: Cost; time: number; age: number; key: string; needs?: TechId }
 const T = (d: TechDef) => d;
 export const TECHS: Record<TechId, TechDef> = {
-  age2: T({ id: 'age2', name: 'Эпоха: Город', desc: 'Открывает мечников, конницу, рынок, церковь, кузницу и таверну.', cost: { food: 400, gold: 150 }, time: 45, age: 1, key: 'R' }),
-  age3: T({ id: 'age3', name: 'Эпоха: Королевство', desc: 'Открывает катапульты, новый замок и лучшие улучшения.', cost: { food: 700, gold: 450 }, time: 60, age: 2, key: 'R', needs: 'age2' }),
+  age2: T({ id: 'age2', name: 'Эпоха: Город', desc: 'Открывает мечников, конницу, рынок, церковь, кузницу, таверну и второй уровень зданий.', cost: { food: 400, gold: 150 }, time: 45, age: 1, key: 'R' }),
+  age3: T({ id: 'age3', name: 'Эпоха: Королевство', desc: 'Открывает катапульты, новый замок, лучшие улучшения и третий уровень зданий.', cost: { food: 700, gold: 450 }, time: 60, age: 2, key: 'R', needs: 'age2' }),
   saws: T({ id: 'saws', name: 'Двуручные пилы', desc: 'Дерево добывается на 25% быстрее.', cost: { food: 100, wood: 100 }, time: 25, age: 1, key: 'Q' }),
   picks: T({ id: 'picks', name: 'Стальные кирки', desc: 'Камень и золото добываются на 25% быстрее.', cost: { food: 100, wood: 120 }, time: 25, age: 1, key: 'Q' }),
   plough: T({ id: 'plough', name: 'Тяжёлый плуг', desc: 'Еда добывается на 25% быстрее.', cost: { wood: 150 }, time: 25, age: 1, key: 'Q' }),
