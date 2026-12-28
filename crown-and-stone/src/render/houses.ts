@@ -25,6 +25,8 @@ const FORMS: Form[] = [
   { gable: false, h1: 0.66, h2: 0.62, jetty: 0.07, rise: 0.6, stone: true, frame: 'cross', w: 0.8, d: 0.68, dormer: 1, porch: true, oriel: false, roof: 3 },
   { gable: true, h1: 0.8, h2: 0, jetty: 0, rise: 0.78, stone: false, frame: 'cross', w: 0.84, d: 0.76, dormer: 0, porch: true, oriel: false, roof: 2 },
 ];
+/** Дом для значка постройки. */
+export const ICON_HOUSE: HousePlan = { form: 0, wall: 0, seed: 4, side: 0, left: false, right: false, back: false, front: false, leftAt: 0, rightAt: 0, row: 0 };
 export interface House { geo: THREE.BufferGeometry; /** Верх трубы: отсюда идёт дым. */ smoke: [number, number, number] }
 const cache = new Map<string, House>();
 export const houseKey = (p: HousePlan, lvl: number) => [p.form, p.wall, p.seed, +p.left, +p.right, +p.back, +p.front, p.side, +!p.row, lvl].join();
@@ -91,7 +93,9 @@ export function houseGeo(p: HousePlan, lvl = 1): House {
   // уровни: вымпел на фасаде, на третьем с золотом, над коньком флюгер
   if (lvl > 1) {
     const s = open[0] ? 0 : open.indexOf(true); if (s >= 0) { const X = s % 2 ? 0 : -flip * hw * 0.82, y = up ? H - 0.03 : h1, w = 0.17, l = up ? 0.42 : 0.34, z = f.oriel && up ? 0.12 : 0.1; on(s, true, box(0.03, 0.03, 0.2, X, y, z, TIMBER)); on(s, true, box(w, 0.03, 0.03, X, y, z + 0.09, TIMBER)); const sh = new THREE.Shape([[0, 0], [w, 0], [w, -l], [w / 2, -l * 0.76], [0, -l]].map(([a, b]) => new THREE.Vector2(a, b))); on(s, true, paint(new THREE.ExtrudeGeometry(sh, { depth: 0.02, bevelEnabled: false }).translate(X - w / 2, y, z + 0.08), [0.95, 0.95, 0.95], 1)); if (lvl > 2) on(s, true, box(w, 0.04, 0.035, X, y - 0.05, z + 0.09, AU)); }
+    if (lvl > 2 && open[0]) { // угловой эркер под шатром
+      const ex = cx + flip * (hw - 0.12), y0 = up ? h1 - 0.08 : 0.12, y1 = H + 0.22, m = (y0 + y1) / 2, ez = zf - 0.02; const cyl = (a: number, b: number, h: number, y: number, c: C3, team = 0) => L.push(paint(new THREE.CylinderGeometry(a, b, h, 8).translate(ex, y, ez), c, team)); cyl(0.17, 0.17, y1 - y0, m, wall); cyl(0.19, 0.06, 0.16, y0 - 0.06, STONE); cyl(0.19, 0.19, 0.06, y1, TIMBER); cyl(0.01, 0.25, 0.5, y1 + 0.27, roofC, roofT); L.push(paint(new THREE.IcosahedronGeometry(0.05, 1).translate(ex, y1 + 0.55, ez), AU), box(0.13, 0.24, 0.05, ex, y1 - 0.2, ez + 0.16, GLASS)); }
     if (lvl > 2) { const wx = f.gable ? cx : cx + flip * hw * 0.55, wz = f.gable ? zf - 0.1 : cz, y = ridge + T; L.push(box(0.03, 0.42, 0.03, wx, y + 0.2, wz, DARK), box(0.26, 0.03, 0.02, wx + 0.02, y + 0.3, wz, AU), box(0.1, 0.09, 0.02, wx - 0.09, y + 0.33, wz, AU), paint(new THREE.IcosahedronGeometry(0.05, 1).translate(wx, y + 0.44, wz), AU)); }
   }
-  const out: House = { geo: mergeGeos(L), smoke: [sx, top + 0.1, sz] }; if (cache.size > 400) cache.clear(); cache.set(key, out); return out;
+  const out: House = { geo: mergeGeos(L), smoke: [sx, top + 0.1, sz] }; if (cache.size > 400) { for (const h of cache.values()) h.geo.dispose(); cache.clear(); } cache.set(key, out); return out;
 }
