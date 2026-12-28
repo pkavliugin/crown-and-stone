@@ -13,12 +13,11 @@
     "assets": "node tools/build-assets.mjs"
   },
   "dependencies": {
+    "@fontsource/forum": "^6.0.0",
+    "@fontsource/golos-text": "^6.0.0",
     "three": "^0.188.0"
   },
   "devDependencies": {
-    "@fontsource/alegreya": "^6.0.1",
-    "@fontsource/alegreya-sans": "^6.0.1",
-    "@fontsource/ruslan-display": "^6.0.0",
     "@gltf-transform/core": "^4.5.1",
     "@gltf-transform/extensions": "^4.5.1",
     "@gltf-transform/functions": "^4.5.1",

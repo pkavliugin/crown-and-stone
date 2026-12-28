@@ -82,13 +82,3 @@ export function finish(x: CanvasRenderingContext2D, s: Sheet, frame = 13) {
   x.save(); x.globalCompositeOperation = 'destination-in'; x.beginPath(); const P = 2 * (w + h), at = (t: number): [number, number, number, number] => (t < w ? [t, 0, 0, 1] : t < w + h ? [w, t - w, -1, 0] : t < 2 * w + h ? [2 * w + h - t, h, 0, -1] : [0, P - t, 1, 0]);
   for (let t = 0; t < P; t += 1.6) { const [a, b, u, v] = at(t), r = 0.6 + 4.2 * fbm(t * 0.05, s.seed, 3, 9) + (vnoise(t * 0.035, 4, s.seed) > 0.86 ? 4 * vnoise(t * 0.3, 1, 3) : 0); x.lineTo(a + u * r, b + v * r); } x.closePath(); x.fill(); x.restore(); void k;
 }
-
-let table: string | null = null;
-/** Доски стола под картами: адрес картинки для фона. */
-export function wood(): string {
-  if (table) return table; const w = 960, h = 640, cv = document.createElement('canvas'); cv.width = w; cv.height = h; const x = cv.getContext('2d')!, im = x.createImageData(w, h), p = im.data, B = 128;
-  for (let j = 0; j < h; j++) { const row = (j / B) | 0, y = j % B, tone = 0.82 + 0.3 * hash2(row, 3, 8); for (let i = 0; i < w; i++) {
-    const warp = fbm(i * 0.004 + row * 7, j * 0.02, 2, 81) * 26, g = fbm(i * 0.006 + row * 31, (j + warp) * 0.16, 3, 82), ring = 0.5 + 0.5 * Math.sin((j + warp * 2.4) * 0.32 + g * 7), fine = vnoise(i * 0.03, j * 1.3, 83); let v = tone * (0.62 + 0.3 * g + 0.12 * ring + 0.16 * fine);
-    const seam = Math.min(y, B - y), cut = Math.abs(((i + row * 377) % 760) - 380); v *= 0.35 + 0.65 * step(0, 3.2, Math.min(seam, cut)); const o = (j * w + i) * 4; p[o] = 118 * v; p[o + 1] = 74 * v; p[o + 2] = 43 * v; p[o + 3] = 255; } }
-  x.putImageData(im, 0, 0); return (table = cv.toDataURL('image/jpeg', 0.82));
-}
