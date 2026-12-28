@@ -1,4 +1,4 @@
-import { NodeId } from './defs';
+import { NodeId, SEA_MIN } from './defs';
 import { Rng, fbm, vnoise } from './rng';
 
 export type Biome = 'summer' | 'autumn' | 'winter' | 'desert';
@@ -107,7 +107,33 @@ export function generateMap(id: string, seed: number): MapData {
   }
   // лес не должен запирать игроков
   carve(terrain, nodes, n, starts);
+  seaNodes(terrain, nodes, n, starts, seed);
   return { info, n, seed, height, terrain, starts, nodes, camps };
+}
+
+/** Водоёмы: номер водоёма для каждой клетки (0 суша) и размеры по номерам. */
+export function waterBodies(ter: Uint8Array, n: number): { id: Uint16Array; size: number[] } {
+  const id = new Uint16Array(n * n), size = [0];
+  for (let i = 0; i < n * n; i++) {
+    if (ter[i] !== 1 || id[i]) continue; const k = size.length, q = [i]; id[i] = k; let s = 0;
+    while (q.length) { const c = q.pop()!; s++; for (const e of [c + 1, c - 1, c + n, c - n]) if (ter[e] === 1 && !id[e]) { id[e] = k; q.push(e); } }
+    size.push(s);
+  }
+  return { id, size };
+}
+/** Рыба и заморские купцы: в каждом большом водоёме есть чем заняться порту. */
+function seaNodes(ter: Uint8Array, nodes: MapNode[], n: number, starts: { x: number; z: number }[], seed: number) {
+  const { id, size } = waterBodies(ter, n), rng = new Rng(seed ^ 0x5ea);
+  for (let k = 1; k < size.length; k++) {
+    if (size[k] < SEA_MIN) continue; const cells: number[] = []; for (let i = 0; i < n * n; i++) if (id[i] === k) cells.push(i);
+    const open = (c: number, a: number, b: number) => { for (let j = a; j <= b; j++) for (let i = a; i <= b; i++) if (id[c + j * n + i] !== k) return false; return true; };
+    // купец бросает якорь подальше от замков
+    const far = (c: number) => Math.min(...starts.map((s) => Math.hypot((c % n) - s.x, ((c / n) | 0) - s.z)));
+    const roads = [2, 1, 0].map((g) => cells.filter((c) => open(c, -g, 1 + g))).find((l) => l.length) ?? [], berth = roads.sort((a, b) => far(b) - far(a))[0];
+    if (berth !== undefined) nodes.push({ type: 'merchant', x: berth % n, z: (berth / n) | 0, v: rng.next() });
+    const want = Math.max(2, Math.min(7, Math.round(size[k] / 45))), put: number[] = berth === undefined ? [] : [berth];
+    for (const gap of [6, 4]) for (let t = 0; t < 120 && put.length < want + 1; t++) { const c = cells[rng.int(0, cells.length - 1)]; if (!open(c, -1, 1) || put.some((p) => Math.hypot((p % n) - (c % n), ((p / n) | 0) - ((c / n) | 0)) < gap)) continue; put.push(c); nodes.push({ type: 'fish', x: c % n, z: (c / n) | 0, v: rng.next() }); }
+  }
 }
 
 /** Гарантирует сушу между стартами: прокладывает проход, если карта разорвана. */
