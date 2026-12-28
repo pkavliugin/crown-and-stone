@@ -1,2 +1,7 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vitest/config';
-export default defineConfig({ base: './', build: { target: 'es2022', chunkSizeWarningLimit: 1500 }, test: { include: ['tests/**/*.test.ts'] } });
+
+/** Отпечаток файлов из public/: он входит в их адрес, поэтому браузер не возьмёт из кэша старые модели к новому коду. */
+const hash = createHash('sha256'); for (const f of ['pack.json', 'pack.bin', 'hero.jpg']) hash.update(readFileSync(new URL(`./public/assets/${f}`, import.meta.url)));
+export default defineConfig({ base: './', define: { __ASSETS__: JSON.stringify(hash.digest('hex').slice(0, 10)) }, build: { target: 'es2022', chunkSizeWarningLimit: 1500 }, test: { include: ['tests/**/*.test.ts'] } });

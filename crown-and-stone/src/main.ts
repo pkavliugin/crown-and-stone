@@ -1,13 +1,13 @@
 import './ui/style.css';
 import { Sound } from './audio';
 import { Game } from './game';
-import { Assets } from './render/assets';
+import { Assets, assetUrl } from './render/assets';
 import { showCampaign } from './ui/campaign';
 import { Choice, el, showMenu } from './ui/menu';
 import { MISSIONS } from './sim/campaign';
 
 const BASE = 'assets/'; const ui = document.getElementById('ui')!; let canvas = document.getElementById('view') as HTMLCanvasElement; const sound = new Sound(); let assets: Promise<Assets> | null = null; let progress = 0;
-if (!document.getElementById('pack-bin')) document.documentElement.style.setProperty('--hero', `url("${new URL(BASE + 'hero.jpg', location.href).href}")`);
+if (!document.getElementById('pack-bin')) document.documentElement.style.setProperty('--hero', `url("${new URL(assetUrl(BASE, 'hero.jpg'), location.href).href}")`);
 const load = () => (assets ??= Assets.load(BASE, (k) => (progress = k)).catch((e) => { assets = null; throw e; }));
 
 /** Понятное сообщение вместо чёрного экрана; строка внизу нужна, чтобы прислать её разработчику. */
