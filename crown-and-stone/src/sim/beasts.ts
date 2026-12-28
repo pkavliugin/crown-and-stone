@@ -3,7 +3,7 @@ import type { Difficulty, Res, UnitId } from './defs';
 import type { Biome } from './maps';
 import { Rng } from './rng';
 
-export type BeastId = 'cat' | 'wolf' | 'boar' | 'wolverine' | 'bear' | 'buffalo';
+export type BeastId = 'cat' | 'fox' | 'wolf' | 'boar' | 'wolverine' | 'bear' | 'buffalo';
 export interface Beast {
   /** Как зовут стаю в сообщении «Замечены …». */ many: string;
   /** Ближе этого зверь нападает сам. */ aggro: number;
@@ -11,15 +11,21 @@ export interface Beast {
   /** Сколько секунд укротитель приручает одного. */ tame: number;
   /** Еда, которую получает охотник. */ meat: number;
   /** Что зверь приносит раз в 10 секунд, если живёт на зверином дворе. */ keep: { res: Res; n: number; how: string };
+  /** Сильная сторона, которая появляется после приручения. */ gift: { name: string; text: string };
 }
 export const BEASTS: Record<BeastId, Beast> = {
-  cat: { many: 'дикие коты', aggro: 4, pack: 2, tame: 4, meat: 25, keep: { res: 'food', n: 3, how: 'ловит мышей' } },
-  wolf: { many: 'волки', aggro: 6, pack: 3, tame: 5, meat: 35, keep: { res: 'food', n: 4, how: 'гонит дичь' } },
-  boar: { many: 'кабаны', aggro: 4, pack: 2, tame: 5, meat: 70, keep: { res: 'gold', n: 3, how: 'ищет трюфели' } },
-  wolverine: { many: 'росомаха', aggro: 5, pack: 1, tame: 6, meat: 40, keep: { res: 'gold', n: 3, how: 'добывает пушнину' } },
-  bear: { many: 'медведь', aggro: 5, pack: 1, tame: 8, meat: 120, keep: { res: 'food', n: 7, how: 'находит мёд и ягоды' } },
-  buffalo: { many: 'буйволы', aggro: 2.6, pack: 2, tame: 7, meat: 140, keep: { res: 'food', n: 9, how: 'даёт молоко' } },
+  cat: { many: 'дикие коты', aggro: 4, pack: 2, tame: 4, meat: 25, keep: { res: 'food', n: 3, how: 'ловит мышей' }, gift: { name: 'Невидимка', text: 'крадётся мимо врагов и зверей, башни его не замечают. Видит дальше всех и сам разведывает карту.' } },
+  fox: { many: 'лисы', aggro: 3.2, pack: 2, tame: 4, meat: 20, keep: { res: 'food', n: 3, how: 'ловит куропаток' }, gift: { name: 'Нюх', text: 'чует сквозь туман сундуки, находки и лагеря разбойников. Быстрая и осторожная: замечают её только вблизи. Сама разведывает карту.' } },
+  wolf: { many: 'волки', aggro: 6, pack: 3, tame: 5, meat: 35, keep: { res: 'food', n: 4, how: 'гонит дичь' }, gift: { name: 'Стая', text: '+2 к урону за каждого вашего волка рядом, до +6.' } },
+  boar: { many: 'кабаны', aggro: 4, pack: 2, tame: 5, meat: 70, keep: { res: 'gold', n: 3, how: 'ищет трюфели' }, gift: { name: 'Натиск', text: 'первый удар с разбега сильнее на 20 и сбивает с ног.' } },
+  wolverine: { many: 'росомаха', aggro: 5, pack: 1, tame: 6, meat: 40, keep: { res: 'gold', n: 3, how: 'добывает пушнину' }, gift: { name: 'Ярость', text: 'раненная до половины, бьёт сильнее на 10.' } },
+  bear: { many: 'медведь', aggro: 5, pack: 1, tame: 8, meat: 120, keep: { res: 'food', n: 7, how: 'находит мёд и ягоды' }, gift: { name: 'Размах', text: 'удар задевает всех врагов вокруг цели.' } },
+  buffalo: { many: 'буйволы', aggro: 2.6, pack: 2, tame: 7, meat: 140, keep: { res: 'food', n: 9, how: 'даёт молоко' }, gift: { name: 'Таран', text: 'ломает здания и стены почти как катапульта.' } },
 };
+/** Числа сильных сторон: радиусы в клетках, прибавки к урону. */
+export const GIFT = { sneak: 2.2, wary: 4.5, scent: 24, pack: { r: 6, atk: 2, max: 3 }, rush: { atk: 20, run: 0.6, stun: 1.2 }, rage: { below: 0.5, atk: 10 }, sweep: { r: 1.5, part: 0.6 } };
+/** Разведчики сами в драку не лезут и умеют обходить неизведанное. */
+export const isScout = (t: UnitId | string) => t === 'cat' || t === 'fox';
 export const isBeast = (t: UnitId | string): t is BeastId => t in BEASTS;
 
 /**
@@ -36,10 +42,10 @@ export const WILD_ATK: Record<Difficulty, number> = { novice: 0.6, easy: 0.75, n
 
 /** Кто живёт в этих краях: от ближних к игроку логов к дальним, от слабых зверей к сильным. */
 const LOCAL: Record<Biome, BeastId[]> = {
-  summer: ['cat', 'boar', 'wolf', 'wolf', 'buffalo', 'wolverine', 'bear'],
-  autumn: ['cat', 'boar', 'wolf', 'buffalo', 'wolverine', 'wolf', 'bear'],
-  winter: ['cat', 'wolf', 'boar', 'wolverine', 'wolf', 'buffalo', 'bear'],
-  desert: ['cat', 'boar', 'wolf', 'buffalo', 'cat', 'wolverine', 'bear'],
+  summer: ['cat', 'fox', 'boar', 'wolf', 'buffalo', 'wolverine', 'bear'],
+  autumn: ['fox', 'cat', 'boar', 'wolf', 'buffalo', 'wolverine', 'bear'],
+  winter: ['fox', 'cat', 'wolf', 'boar', 'wolverine', 'buffalo', 'bear'],
+  desert: ['cat', 'fox', 'boar', 'wolf', 'buffalo', 'wolverine', 'bear'],
 };
 export interface Den { x: number; z: number; type: BeastId; n: number }
 interface Pt { x: number; z: number }
