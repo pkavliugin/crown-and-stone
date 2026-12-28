@@ -66,3 +66,5 @@
   .setup .plan { position: relative; display: block; right: auto; top: auto; margin: 12px auto 0; width: min(62vw, 280px); } .setup .aims { grid-template-columns: 1fr; gap: 16px; }
 }
 @media (min-width: 521px) and (max-height: 520px) { .setup .scene { right: 330px; } .setup header { left: 14px; right: 342px; } .setup .maps { left: 14px; top: 58px; } .setup .maps button { font-size: 18px; padding-block: 3px; } .setup .maps .on { font-size: 21px; } .setup .plan { right: 346px; top: auto; bottom: 12px; width: min(200px, 50vh); } .setup .aims { gap: 12px; } }
+/* телефон стоя: шесть карт в два столбца, чтобы размер карты был виден */
+@media (max-width: 520px) { .setup .maps { grid-template-columns: auto auto; justify-content: start; column-gap: 4px; padding-inline: 10px 6px; } .setup .maps button { font-size: 17.5px; padding-inline: 20px 6px; text-align: left; } .setup .maps .on { font-size: 19px; } .setup .plan { width: min(54vw, 240px); } }
