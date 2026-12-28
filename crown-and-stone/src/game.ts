@@ -5,7 +5,7 @@ import { View } from './render/view';
 import { BUILDINGS, BuildingId, NODES, Res, TECHS, UNITS, UnitId, isCivil } from './sim/defs';
 import { Building, DT, Entity, GameEvent, Unit, WILD, World } from './sim/world';
 import { ROMAN } from './sim/levels';
-import { BEASTS, YARD, isBeast } from './sim/beasts';
+import { BEASTS, YARD, isBeast, isScout } from './sim/beasts';
 import { LORE, SITE_INFO, isHero, isSite } from './sim/finds';
 import { Hud } from './ui/hud';
 import { AUTHOR, Choice, el } from './ui/menu';
@@ -78,7 +78,8 @@ export class Game {
       case 'tech': if (e.owner === 0) { this.sound.play('tech'); const age = e.id === 'age2' || e.id === 'age3'; if (age) this.sound.play('horn'); this.hud.toast(age ? TECHS[e.id].name : `Изучено: ${TECHS[e.id].name}`, age ? 'big' : '', age ? 4500 : 3200); } break;
       case 'attacked': this.sound.play('alarm'); this.hud.toast('На нас напали! Пробел покажет место', 'bad', 4500); this.lastAlert = { x: e.x, z: e.z }; this.hud.ping(e.x, e.z); break; case 'loot': if (e.owner === 0) { this.looted = true; this.sound.play('coin'); this.hud.toast(e.text); } break; case 'deposit': if (e.owner === 0) { this.hud.float(e.x, this.view.terrain.h(e.x, e.z) + 1.4, e.z, `+${e.n}`, { wood: '#d9a066', food: '#ff9d8a', stone: '#d5dbe4', gold: '#ffd75e' }[e.res]); } break;
       case 'beasts': { const id = e.u.type; if (!isBeast(id)) break; this.sound.play('growl', 0.8); this.hud.toast(`Рядом ${BEASTS[id].many}! ${id === 'buffalo' ? 'Не подходите вплотную' : 'Нападают, если подойти близко'}. Диких зверей можно приручить`, '', 7000); this.hud.ping(e.u.x, e.u.z); break; }
-      case 'growl': s('growl', e.u.x, e.u.z); break; case 'tamed': if (e.owner === 0) { this.sound.play('tech'); this.hud.toast(`Теперь служит вам: ${e.u.def.name.toLowerCase()}`); } break;
+      case 'growl': s('growl', e.u.x, e.u.z); break; case 'tamed': if (e.owner === 0) { this.sound.play('tech'); const g = BEASTS[e.u.type as keyof typeof BEASTS].gift; this.hud.toast(`${e.u.def.name} теперь с вами. ${g.name}: ${g.text}`, '', 7000); } break;
+      case 'scent': this.sound.play('coin', 0.5); this.hud.toast(e.what === 'chest' ? 'Лиса учуяла сундук' : 'Лиса учуяла лагерь разбойников', '', 3500); this.hud.ping(e.x, e.z); break; case 'rush': s('thud', e.x, e.z); break;
       case 'penned': if (e.b.owner === 0) { const k = BEASTS[e.id].keep; this.sound.play('built', 0.6); this.hud.toast(`${UNITS[e.id].name} ${k.how}: +${k.n} ${k.res === 'gold' ? 'золота' : 'еды'} раз в ${YARD.every} секунд`, '', 4500); } break; case 'note': if (e.owner === 0) this.deny(e.text); break;
       case 'talk': this.talk?.add(e.line); if (e.line.at) this.hud.ping(e.line.at.x, e.line.at.z); break; case 'goal': this.sound.play(e.ok ? 'coin' : 'error'); if (!e.ok) this.hud.toast(`Не удалось: ${e.text}`, 'bad'); break;
       case 'defeat': if (e.owner !== 0) { this.sound.play('horn'); this.hud.toast(`${['', 'Красные', 'Жёлтые', 'Зелёные'][e.owner]} повержены`, 'big', 4500); } break; case 'end': setTimeout(() => this.end(e.win), 2600); this.sound.play(e.win ? 'win' : 'lose'); break;
@@ -110,6 +111,8 @@ export class Game {
   startPlace(id: BuildingId) { const d = BUILDINGS[id], p = this.w.players[0]; if (p.age < d.age) return this.deny('Нужна следующая эпоха'); if (!this.w.canAfford(0, d.cost)) return this.deny('Не хватает ресурсов'); this.setMode({ t: 'place', id }); this.sound.play('click'); if (id === 'port') this.hud.toast('Порт ставят на берегу: одной стороной на суше, другой в воде', '', 5000); else if (this.touchUi) this.hud.toast('Коснитесь места для стройки'); }
   startAttack() { this.setMode({ t: 'amove' }); } doAttackMove(x: number, z: number, queue = false) { const us = this.mine(); this.w.orderMove(us, x, z, true, queue); this.sound.play('attack'); this.view.marker(x, z, 0xff5533); if (!queue) this.setMode(null); }
   startTame() { this.setMode({ t: 'tame' }); if (this.touchUi) this.hud.toast('Коснитесь дикого зверя'); }
+  /** Коты и лисы сами обходят неизведанное. */
+  scoutOut() { this.mine().filter((u) => isScout(u.type)).forEach((u) => this.w.give(u, { t: 'scout' })); this.sound.play('order'); }
   private doTame(e: Entity | null, queue = false) { if (e?.kind !== 'unit' || e.owner !== WILD) { this.deny('Укажите дикого зверя'); return; } this.tameBeast(e, this.mine(), queue); if (!queue) this.setMode(null); }
   /** Укротители идут к зверям одного логова, охрана встаёт рядом. Без укротителя зверя ослабляют и приручают сами воины. */
   private tameBeast(e: Unit, us: Unit[], queue: boolean) {

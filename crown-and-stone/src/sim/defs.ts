@@ -5,7 +5,7 @@ export const RES_NAME: Record<Res, string> = { wood: 'Дерево', food: 'Ед
 export type Cost = Partial<Record<Res, number>>;
 
 export type UnitId = 'worker' | 'spearman' | 'swordsman' | 'archer' | 'cavalry' | 'catapult' | 'bandit' | 'horsearcher' | 'fishboat' | 'tradeship' | 'cart' | 'ratibor' | 'lada' | 'arina'
-  | 'tamer' | 'cat' | 'wolf' | 'boar' | 'wolverine' | 'bear' | 'buffalo';
+  | 'tamer' | 'cat' | 'fox' | 'wolf' | 'boar' | 'wolverine' | 'bear' | 'buffalo';
 export type BuildingId =
   | 'castle' | 'house' | 'lumbermill' | 'mine' | 'windmill' | 'farm' | 'barracks' | 'archery' | 'stables'
   | 'workshop' | 'blacksmith' | 'market' | 'church' | 'tavern' | 'tower' | 'wall' | 'gate' | 'camp'
@@ -41,7 +41,8 @@ export const UNITS: Record<UnitId, UnitDef> = {
   arina: U({ id: 'arina', name: 'Соколица Арина', desc: 'Герой. Видит дальше всех и быстро ездит.', cls: 'cavalry', hp: 300, atk: 16, armor: 2, pierce: 3, range: 6.5, speed: 4.9, cooldown: 1.5, sight: 17, pop: 0, cost: { food: 100, gold: 150 }, time: 45, age: 1, key: 'E', radius: 0.58, projectile: 'arrow', hero: true }),
   bandit: U({ id: 'bandit', name: 'Разбойник', desc: 'Охраняет награбленное.', cls: 'infantry', hp: 90, atk: 9, armor: 1, pierce: 0, range: 0.7, speed: 2.7, cooldown: 1.7, sight: 7, pop: 0, cost: {}, time: 1, age: 1, key: '', radius: 0.34 }),
   tamer: U({ id: 'tamer', name: 'Укротитель', desc: 'Приручает диких зверей: усмиряет всё логово и переманивает его к вам. Сам дерётся слабо, берегите его.', cls: 'infantry', hp: 90, atk: 7, armor: 1, pierce: 1, range: 0.7, speed: 3, cooldown: 1.4, sight: 11, pop: 1, cost: { food: 60, wood: 30 }, time: 16, age: 1, key: 'Q', radius: 0.32 }),
-  cat: U({ id: 'cat', name: 'Дикий кот', desc: 'Быстрый и глазастый разведчик. Опасен для лучников.', cls: 'beast', hp: 65, atk: 8, armor: 0, pierce: 1, range: 0.45, speed: 4.4, cooldown: 1.1, sight: 14, pop: 1, cost: {}, time: 1, age: 1, key: '', radius: 0.34, bonus: { ranged: 5 } }),
+  cat: U({ id: 'cat', name: 'Дикий кот', desc: 'Быстрый и глазастый разведчик.', cls: 'beast', hp: 65, atk: 8, armor: 0, pierce: 1, range: 0.45, speed: 4.4, cooldown: 1.1, sight: 16, pop: 1, cost: {}, time: 1, age: 1, key: '', radius: 0.34, bonus: { ranged: 5 } }),
+  fox: U({ id: 'fox', name: 'Лиса', desc: 'Самая быстрая на карте. В бою слаба.', cls: 'beast', hp: 60, atk: 7, armor: 0, pierce: 1, range: 0.45, speed: 5, cooldown: 1.1, sight: 12, pop: 1, cost: {}, time: 1, age: 1, key: '', radius: 0.34 }),
   wolf: U({ id: 'wolf', name: 'Волк', desc: 'Быстрый боец. Стаей легко догоняет лучников и крестьян.', cls: 'beast', hp: 85, atk: 10, armor: 0, pierce: 1, range: 0.5, speed: 4.2, cooldown: 1.2, sight: 11, pop: 1, cost: {}, time: 1, age: 1, key: '', radius: 0.4, bonus: { ranged: 6, worker: 3 } }),
   boar: U({ id: 'boar', name: 'Кабан', desc: 'Крепкий и упрямый. Клыками сбивает пехоту.', cls: 'beast', hp: 140, atk: 13, armor: 2, pierce: 1, range: 0.5, speed: 3.4, cooldown: 1.5, sight: 9, pop: 1, cost: {}, time: 1, age: 1, key: '', radius: 0.44, bonus: { infantry: 5 } }),
   wolverine: U({ id: 'wolverine', name: 'Росомаха', desc: 'Маленькая и свирепая: толстая шкура, не боится конницы.', cls: 'beast', hp: 130, atk: 16, armor: 3, pierce: 3, range: 0.45, speed: 3.3, cooldown: 1.2, sight: 9, pop: 1, cost: {}, time: 1, age: 1, key: '', radius: 0.38, bonus: { cavalry: 8 } }),

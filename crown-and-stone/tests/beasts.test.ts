@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BuildingId, Difficulty, UnitId } from '../src/sim/defs';
-import { BEASTS, BeastId, isBeast } from '../src/sim/beasts';
+import { BEASTS, BeastId, GIFT, isBeast } from '../src/sim/beasts';
 import { MAPS, flood } from '../src/sim/maps';
 import { Unit, WILD, World } from '../src/sim/world';
 
@@ -14,9 +14,9 @@ const add = (w: World, t: UnitId, x: number, z: number, n = 1) => Array.from({ l
 const tame = (w: World, us: Unit[], e: Unit) => us.forEach((u) => w.give(u, { t: 'tame', id: e.id }));
 
 describe('логова', () => {
-  for (const m of MAPS) for (const big of [false, true]) it(`${m.name}${big ? ' (большая)' : ''}: все шесть видов, далеко от замков, дойти можно`, () => {
+  for (const m of MAPS) for (const big of [false, true]) it(`${m.name}${big ? ' (большая)' : ''}: все семь видов, далеко от замков, дойти можно`, () => {
     for (const seed of [1, 2, 3, 4, 77]) {
-      const w = new World({ map: m.id, seed, opponents: m.maxPlayers - 1, difficulty: 'normal', big }), l = w.units.filter((u) => u.owner === WILD), s = w.map.starts[0]; expect(new Set(l.map((u) => u.type)).size, `${seed}`).toBe(6);
+      const w = new World({ map: m.id, seed, opponents: m.maxPlayers - 1, difficulty: 'normal', big }), l = w.units.filter((u) => u.owner === WILD), s = w.map.starts[0]; expect(new Set(l.map((u) => u.type)).size, `${seed}`).toBe(7);
       const f = flood(Uint8Array.from(w.pass, (v) => (v === 1 ? 0 : 1)), w.n, { x: s.x + 4, z: s.z }); for (const u of l) { expect(f[w.cell(u.x, u.z)]).toBe(1); for (const q of w.map.starts) expect(Math.hypot(u.x - q.x, u.z - q.z)).toBeGreaterThan(22); }
     }
   });
@@ -56,4 +56,25 @@ describe('приручение', () => {
     const food = w.players[0].res.food; run(w, 10.1); expect(w.players[0].res.food).toBeGreaterThan(food); const u = w.unpen(y, 0)!; expect(isBeast(u.type)).toBe(true); expect(y.pen).toHaveLength(3); const n = w.units.length; w.demolish(y); expect(w.units.length).toBe(n + 3);
   });
   it('укротителя обучают на дворе в первую эпоху', () => { const w = make(), y = put(w, 'kennel'); expect(w.train(y, 'tamer')).toBe(true); run(w, 17); expect(w.units.some((u) => u.owner === 0 && u.type === 'tamer')).toBe(true); });
+});
+
+describe('сильные стороны', () => {
+  /** Поляна без диких зверей, лагерей и стражи: останутся только те, кого поставит проверка. */
+  const calm = () => { const w = make(), g = glade(w); return { w, g }; };
+  it('кота не видят ни звери, ни воины, ни башни, пока он не дерётся', () => {
+    const { w, g } = calm(), e = w.addDen('wolf', g.x, g.z)[0], foe = w.addUnit('swordsman', 1, e.x, e.z + 4), p = w.nearestFree(e.x + 3.5, e.z, 0)!, cat = w.addUnit('cat', 0, p.x, p.z); w.leave(foe); const f2 = w.addUnit('archer', 1, p.x + 5, p.z); cat.hold = true; for (const o of w.units) if (o.owner === WILD && o.camp !== e.camp) o.hold = true;
+    run(w, 5); expect(cat.hp).toBe(cat.maxHp); expect(w.hidden(cat)).toBe(true); w.give(cat, { t: 'attack', id: f2.id }); run(w, 6); expect(cat.hp).toBeLessThan(cat.maxHp);
+  });
+  it('разведчик сам открывает карту и заканчивает разведку', () => {
+    const { w } = calm(); w.reveal = false; for (const u of [...w.units]) if (u.owner !== 0) w.leave(u); const c = w.castle(0)!, s = w.nearestFree(c.x, c.z + 6, 0)!, cat = w.addUnit('cat', 0, s.x, s.z), fox = w.addUnit('fox', 0, s.x + 1, s.z); run(w, 0.5); const f = flood(Uint8Array.from(w.pass, (_, i) => (w.canPass(i, 0) ? 0 : 1)), w.n, { x: s.x | 0, z: s.z | 0 }), part = () => { let a = 0, b = 0; for (let i = 0; i < f.length; i++) if (f[i]) { a++; b += w.explored[i]; } return b / a; };
+    const was = part(); for (const u of [cat, fox]) w.give(u, { t: 'scout' }); run(w, 25); const mid = part(); expect(mid).toBeGreaterThan(was + 0.12); run(w, 200); console.log('разведано', was.toFixed(2), mid.toFixed(2), part().toFixed(2), w.time | 0); expect(part()).toBeGreaterThan(0.97); expect(cat.order).toBe(null); expect(fox.order).toBe(null);
+  });
+  it('лиса чует сундук и лагерь сквозь туман, кот нет', () => {
+    for (const id of ['cat', 'fox'] as const) { const w = new World({ map: 'valley', seed: 5, opponents: 1, difficulty: 'normal' }), q = w.nodes.find((n) => n.type === 'chest' && !n.seen)!; const s = w.nearestFree(q.x + 20, q.z, 0) ?? w.nearestFree(q.x - 20, q.z, 0)!; w.addUnit(id, 0, s.x, s.z); const ev = run(w, 0.5); const d = Math.hypot(s.x - q.x, s.z - q.z); expect(d).toBeLessThan(GIFT.scent); expect(d).toBeGreaterThan(17); expect(q.seen).toBe(id === 'fox'); expect(ev.some((e) => e.t === 'scent')).toBe(id === 'fox'); }
+  });
+  it('волки сильнее стаей, росомаха раненой', () => { const { w, g } = calm(), l = add(w, 'wolf', g.x, g.z, 6); w.tick(); expect(w.atkOf(l[0])).toBe(16); const one = w.addUnit('wolverine', 0, g.x, g.z), a = w.atkOf(one); one.hp = 50; expect(w.atkOf(one) - a).toBe(GIFT.rage.atk); });
+  it('кабан с разбега сбивает, медведь задевает соседей', () => {
+    const { w, g } = calm(), foe = w.addUnit('swordsman', 1, g.x, g.z); foe.hold = true; const p = w.nearestFree(g.x + 6, g.z, 0)!, b = w.addUnit('boar', 0, p.x, p.z); w.give(b, { t: 'attack', id: foe.id }); const ev = run(w, 8); expect(ev.filter((e) => e.t === 'rush')).toHaveLength(1);
+    const o = calm(), l = [0, 1, 2].map((i) => o.w.addUnit('spearman', 1, o.g.x + i * 0.7, o.g.z)); l.forEach((u) => (u.hold = true)); const m = o.w.addUnit('bear', 0, o.g.x + 0.7, o.g.z + 1.2); o.w.give(m, { t: 'attack', id: l[1].id }); run(o.w, 1.2); expect(l.every((u) => u.hp < u.maxHp)).toBe(true);
+  });
 });
