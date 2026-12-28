@@ -1,7 +1,9 @@
 name: Опубликовать игру
-# Включается вручную: Actions → «Опубликовать игру» → Run workflow.
-# До этого в Settings → Pages нужно выбрать источник GitHub Actions.
+# В Settings → Pages должен быть выбран источник GitHub Actions.
 on:
+  push:
+    branches: [main]
+    paths: ['crown-and-stone/**', '.github/workflows/pages.yml']
   workflow_dispatch:
 permissions:
   contents: read
