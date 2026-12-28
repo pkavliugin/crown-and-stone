@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SEA_MIN, BuildingId } from '../src/sim/defs';
+import { SEA_MIN, TECHS, BuildingId } from '../src/sim/defs';
 import { MAPS } from '../src/sim/maps';
 import { Building, World } from '../src/sim/world';
 
@@ -38,7 +38,7 @@ describe('город', () => {
   });
   it('вышка открывает больше карты, чем дом', () => { const see = (t: 'outpost' | 'house') => { const w = make(); w.explored.fill(0); w.reveal = false; const s = w.map.starts[0]; w.addBuilding(t, 0, s.x + 8, s.z, true); run(w, 1); return w.explored.reduce((a, b) => a + b, 0); }; expect(see('outpost')).toBeGreaterThan(see('house') * 1.5); });
   it('науки академии работают', () => {
-    const w = make(); const a = put(w, 'academy'); for (const t of a.def.techs!) expect(w.research(a, t), t).toBe(true); run(w, 170); for (const t of a.def.techs!) expect(w.players[0].techs.has(t), t).toBe(true); expect(w.capOf(w.units.find((u) => u.type === 'worker' && u.owner === 0)!)).toBe(15); expect(w.capOf(w.units.find((u) => u.type === 'worker' && u.owner === 1)!)).toBe(10);
+    const w = make(); const a = put(w, 'academy'), first = a.def.techs!.filter((t) => !TECHS[t].needs); for (const t of first) expect(w.research(a, t), t).toBe(true); run(w, 225); expect(w.research(a, 'militia2')).toBe(true); run(w, 41); for (const t of a.def.techs!) expect(w.players[0].techs.has(t), t).toBe(true); expect(w.capOf(w.units.find((u) => u.type === 'worker' && u.owner === 0)!)).toBe(15); expect(w.capOf(w.units.find((u) => u.type === 'worker' && u.owner === 1)!)).toBe(10);
   });
 });
 

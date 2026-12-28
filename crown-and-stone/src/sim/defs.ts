@@ -12,7 +12,7 @@ export type BuildingId =
   | 'granary' | 'port' | 'townhall' | 'academy' | 'outpost' | 'nomads' | 'kennel';
 export type TechId =
   | 'age2' | 'age3' | 'saws' | 'picks' | 'plough' | 'blades1' | 'blades2' | 'armor1' | 'armor2' | 'arrows1' | 'arrows2' | 'masonry'
-  | 'barrows' | 'maps' | 'march' | 'architect' | 'treasury';
+  | 'barrows' | 'maps' | 'march' | 'architect' | 'treasury' | 'militia1' | 'militia2' | 'slings';
 export type UnitClass = 'worker' | 'infantry' | 'spear' | 'ranged' | 'cavalry' | 'siege' | 'ship' | 'beast';
 
 export interface UnitDef {
@@ -26,7 +26,7 @@ export interface UnitDef {
 }
 const U = (d: UnitDef) => d;
 export const UNITS: Record<UnitId, UnitDef> = {
-  worker: U({ id: 'worker', name: 'Крестьянин', desc: 'Добывает ресурсы, строит и чинит здания.', cls: 'worker', hp: 45, atk: 4, armor: 0, pierce: 0, range: 0.5, speed: 2.7, cooldown: 1.1, sight: 8, pop: 1, cost: { food: 50 }, time: 11, age: 1, key: 'Q', radius: 0.3 }),
+  worker: U({ id: 'worker', name: 'Крестьянин', desc: 'Добывает ресурсы, строит и чинит здания. Может взять топор и сражаться, но слаб, пока его не обучит академия.', cls: 'worker', hp: 45, atk: 4, armor: 0, pierce: 0, range: 0.5, speed: 2.7, cooldown: 1.1, sight: 8, pop: 1, cost: { food: 50 }, time: 11, age: 1, key: 'Q', radius: 0.3 }),
   spearman: U({ id: 'spearman', name: 'Копейщик', desc: 'Дешёвая пехота. Силён против конницы и зверей.', cls: 'spear', hp: 85, atk: 9, armor: 1, pierce: 1, range: 0.9, speed: 2.7, cooldown: 1.5, sight: 9, pop: 1, cost: { food: 50, wood: 30 }, time: 14, age: 1, key: 'Q', radius: 0.32, bonus: { cavalry: 20, beast: 8, building: 3 } }),
   swordsman: U({ id: 'swordsman', name: 'Рыцарь-мечник', desc: 'Тяжёлая пехота в латах. Силён против копейщиков и зданий.', cls: 'infantry', hp: 135, atk: 14, armor: 4, pierce: 3, range: 0.55, speed: 2.5, cooldown: 1.3, sight: 9, pop: 1, cost: { food: 60, gold: 45 }, time: 18, age: 2, key: 'W', radius: 0.34, bonus: { spear: 6, building: 10 } }),
   archer: U({ id: 'archer', name: 'Лучник', desc: 'Стреляет издалека. Силён против пехоты, уязвим для конницы.', cls: 'ranged', hp: 55, atk: 9, armor: 0, pierce: 0, range: 7.5, speed: 2.8, cooldown: 1.8, sight: 11, pop: 1, cost: { wood: 45, gold: 25 }, time: 15, age: 1, key: 'Q', radius: 0.3, bonus: { spear: 4 }, projectile: 'arrow' }),
@@ -70,7 +70,7 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
   granary: B({ id: 'granary', name: 'Амбар', desc: 'Поля рядом дают на 20% больше еды. Стройте поля вокруг него.', size: 3, hp: 650, cost: { wood: 100 }, time: 20, age: 1, key: 'Z', sight: 6, group: 'eco' }),
   port: B({ id: 'port', name: 'Порт', desc: 'Ставьте на берегу. Рыбацкие лодки ловят рыбу, торговые корабли привозят золото.', size: 4, hp: 1000, cost: { wood: 180, stone: 40 }, time: 34, age: 2, key: 'X', sight: 10, drop: ['food'], trains: ['fishboat', 'tradeship'], group: 'eco' }),
   townhall: B({ id: 'townhall', name: 'Ратуша', desc: 'Второй город у дальних залежей: принимает все ресурсы, обучает крестьян, +5 к населению. Замок не заменяет.', size: 4, hp: 1800, cost: { wood: 300, stone: 200 }, time: 60, age: 2, key: 'Q', sight: 10, pop: 5, drop: ['wood', 'food', 'stone', 'gold'], trains: ['worker'], group: 'city' }),
-  academy: B({ id: 'academy', name: 'Академия', desc: 'Науки для всего королевства: хозяйство, строительство, военное дело.', size: 4, hp: 1000, cost: { wood: 150, stone: 120, gold: 80 }, time: 40, age: 2, key: 'W', sight: 8, techs: ['barrows', 'maps', 'march', 'architect', 'treasury'], group: 'city' }),
+  academy: B({ id: 'academy', name: 'Академия', desc: 'Науки для всего королевства: хозяйство, строительство, военное дело. Здесь же обучают ополчение.', size: 4, hp: 1000, cost: { wood: 150, stone: 120, gold: 80 }, time: 40, age: 2, key: 'W', sight: 8, techs: ['barrows', 'maps', 'march', 'militia1', 'militia2', 'slings', 'architect', 'treasury'], group: 'city' }),
   tavern: B({ id: 'tavern', name: 'Таверна', desc: 'Поднимает настроение: крестьяне работают на 15% быстрее. Нужна одна.', size: 3, hp: 700, cost: { wood: 120, stone: 80 }, time: 26, age: 2, key: 'E', sight: 7, group: 'city' }),
   church: B({ id: 'church', name: 'Церковь', desc: 'Лечит ваших воинов поблизости.', size: 3, hp: 900, cost: { wood: 100, stone: 150 }, time: 32, age: 2, key: 'A', sight: 9, group: 'city' }),
   outpost: B({ id: 'outpost', name: 'Дозорная вышка', desc: 'Далеко открывает карту и помогает искать залежи. Не стреляет.', size: 2, hp: 350, cost: { wood: 60 }, time: 12, age: 1, key: 'S', sight: 19, group: 'city' }),
@@ -107,7 +107,12 @@ export const TECHS: Record<TechId, TechDef> = {
   march: T({ id: 'march', name: 'Строевой шаг', desc: 'Войско ходит на 10% быстрее.', cost: { food: 200, gold: 100 }, time: 35, age: 2, key: 'E' }),
   architect: T({ id: 'architect', name: 'Зодчество', desc: 'Здания строятся на 30% быстрее.', cost: { wood: 200, stone: 150 }, time: 35, age: 3, key: 'A' }),
   treasury: T({ id: 'treasury', name: 'Казначейство', desc: 'Рынок и порт приносят в полтора раза больше золота.', cost: { food: 250, gold: 200 }, time: 40, age: 3, key: 'S' }),
+  militia1: T({ id: 'militia1', name: 'Народное ополчение', desc: 'Крестьяне второго уровня: +3 к урону, +20 к здоровью. Умение «Отпор»: если ударить работающего крестьянина, он даст сдачи и вернётся к делу.', cost: { food: 150, wood: 100 }, time: 30, age: 2, key: 'R' }),
+  militia2: T({ id: 'militia2', name: 'Ратная выучка', desc: 'Крестьяне третьего уровня: ещё +3 к урону и +25 к здоровью. Умение «Плечом к плечу»: трое ополченцев рядом получают +2 к броне.', cost: { food: 250, gold: 150 }, time: 40, age: 3, key: 'R', needs: 'militia1' }),
+  slings: T({ id: 'slings', name: 'Пращи', desc: 'Умение ополчения «Град камней»: каждый мечет камень во врага издалека, 14 урона. Перезарядка 15 секунд.', cost: { wood: 100, stone: 100 }, time: 25, age: 2, key: 'D' }),
 };
+/** Ополчение: прибавки за каждый уровень выучки, «Плечом к плечу», «Град камней» и на сколько клеток крестьянин отходит, давая сдачи. */
+export const MILITIA = { atk: [0, 0, 3, 6], hp: [0, 0, 20, 45], wall: { near: 2.5, mates: 2, armor: 2 }, sling: { range: 6.5, dmg: 14, wait: 15 }, leash: 6 };
 export const AGE_NAME = ['', 'Деревня', 'Город', 'Королевство'];
 
 export type NodeId = 'tree' | 'berries' | 'stone' | 'gold' | 'chest' | 'fish' | 'merchant' | 'altar' | 'library' | 'prison';
