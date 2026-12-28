@@ -1,17 +1,21 @@
 import { BUILDINGS, BuildingId, DIFF, NODES, Res, TechId, UnitId } from './defs';
-import type { Building, Unit, World } from './world';
+import { type Building, type Unit, type World, peaceful } from './world';
 
 type Diff = (typeof DIFF)[keyof typeof DIFF];
 /** Компьютерный правитель. Пользуется теми же приказами, что и человек. */
 export class Ai {
   private clock = 0; private wave = 0; private lastWave = 0; private nextAttack: number; private attackers = new Set<number>(); private threat: { x: number; z: number; at: number } | null = null; private target = -1; private failed = new Map<string, number>();
+  /** false: правитель только обороняется и не ходит в походы. */
+  raids = true;
+  /** Больше стольких бойцов он не набирает. */
+  limit = Infinity;
   constructor(private w: World, readonly p: number, private d: Diff) { this.nextAttack = d.firstAttack + p * 25; this.clock = p * 0.3; }
   onAttacked(x: number, z: number) { const c = this.w.castle(this.p); if (c && Math.hypot(c.x - x, c.z - z) < 30) this.threat = { x, z, at: this.w.time }; }
   private mine(t: BuildingId, done = false) { return this.w.buildings.filter((b) => b.owner === this.p && b.type === t && (!done || b.done)); }
 
   update() {
     this.clock -= 0.05; if (this.clock > 0) return; this.clock = this.d.think; const w = this.w, me = w.players[this.p], castle = w.castle(this.p); if (!castle) return;
-    const workers = w.units.filter((u) => u.owner === this.p && u.type === 'worker'), army = w.units.filter((u) => u.owner === this.p && u.type !== 'worker');
+    const workers = w.units.filter((u) => u.owner === this.p && u.type === 'worker'), army = w.units.filter((u) => u.owner === this.p && !peaceful(u));
     this.economy(workers, castle); this.build(workers, castle); this.techs(); this.train(workers.length, castle); this.war(army, castle);
     if (me.res.gold < 140 && this.mine('market', true).length) for (const r of ['wood', 'food', 'stone'] as const) if (me.res[r] > 380) { w.trade(this.p, r, false); break; }
   }
@@ -44,7 +48,7 @@ export class Ai {
       [me.age >= 2 && !has('blacksmith') && t > 300, 'blacksmith'], [me.age >= 2 && !has('stables'), 'stables'], [me.age >= 2 && !has('market') && me.res.wood > 250, 'market'], [me.age >= 2 && !has('tavern') && me.res.wood > 250, 'tavern'], [me.age >= 2 && has('tower') < 3 && me.res.stone > 260, 'tower'],
       [me.age >= 3 && !has('workshop'), 'workshop'], [me.age >= 2 && has('barracks') < 2 && me.res.wood > 450, 'barracks'], [me.age >= 2 && !has('church') && me.res.stone > 300, 'church'], [has('lumbermill') < 2 && nw > 22, 'lumbermill'], [has('mine') < 2 && nw > 24, 'mine'], [me.age >= 3 && has('stables') < 2 && me.res.wood > 500, 'stables'],
     ]; void mt;
-    for (const [cond, id] of plan) { if (!cond || me.age < BUILDINGS[id].age || (this.failed.get(id) ?? 0) > t) continue; if (!w.canAfford(this.p, BUILDINGS[id].cost)) { if (id === 'house' || id === 'barracks' || id === 'mine') return; continue; }
+    for (const [cond, id] of plan) { if (!cond || w.locked(this.p, id) || me.age < BUILDINGS[id].age || (this.failed.get(id) ?? 0) > t) continue; if (!w.canAfford(this.p, BUILDINGS[id].cost)) { if (id === 'house' || id === 'barracks' || id === 'mine') return; continue; }
       const s = this.spot(id, castle); if (!s) { this.failed.set(id, t + 25); continue; } const u = this.builder(workers, s.x, s.z); if (!u) return; const b = w.place(this.p, id, s.x, s.z, [u]); if (b && ['barracks', 'castle', 'stables', 'archery', 'workshop'].includes(id)) { const v = this.builder(workers, s.x, s.z, u); if (v) w.give(v, { t: 'build', id: b.id }); } return; }
   }
   private builder(workers: Unit[], x: number, z: number, not?: Unit) { let best: Unit | undefined, bd = 1e9; for (const u of workers) { if (u === not || u.order?.t === 'build') continue; const d = Math.hypot(u.x - x, u.z - z) + (u.carry > 6 ? 6 : 0); if (d < bd) { bd = d; best = u; } } return best; }
@@ -63,11 +67,11 @@ export class Ai {
     const go = (b: BuildingId, ids: TechId[], spare: number) => { const q = this.mine(b, true)[0]; if (!q || q.queue.length) return; for (const id of ids) if (!w.whyNotTech(this.p, id) && me.res.food + me.res.wood > spare) { w.research(q, id); return; } };
     if (w.time > 200) { go('lumbermill', ['saws'], 500); go('windmill', ['plough'], 500); go('mine', ['picks'], 600); } go('blacksmith', ['blades1', 'armor1', 'arrows1', 'blades2', 'armor2', 'arrows2', 'masonry'], 700);
   }
-  private saving() { const me = this.w.players[this.p]; return (me.age === 1 && me.pop >= 16) || (me.age === 2 && me.pop >= 34); }
+  private saving() { const me = this.w.players[this.p]; const next = me.age === 1 ? 'age2' : 'age3'; return !this.w.locked(this.p, next) && ((me.age === 1 && me.pop >= 16) || (me.age === 2 && me.pop >= 34)); }
   private train(nw: number, castle: Building) {
     const w = this.w, me = w.players[this.p]; if (nw + castle.queue.length < this.d.workers && castle.queue.length < 2 && !(this.saving() && nw > 14 && me.res.food < 450 && me.age === 1)) w.train(castle, 'worker');
     const danger = this.threat && w.time - this.threat.at < 15; if (this.saving() && !danger && me.pop - nw > 6 && !w.techBusy(this.p, 'age2') && !w.techBusy(this.p, 'age3')) return;
-    const armyCap = 10 + w.time / (this.d.think < 2 ? 11 : 24); if (!danger && me.pop - nw > armyCap) return;
+    const armyCap = Math.min(this.limit, 10 + w.time / (this.d.think < 2 ? 11 : 24)); if (!danger && me.pop - nw > armyCap) return;
     const opts: [BuildingId, UnitId][] = [['workshop', 'catapult'], ['stables', 'cavalry'], ['barracks', 'swordsman'], ['archery', 'archer'], ['barracks', 'spearman']]; const cats = w.units.filter((u) => u.owner === this.p && u.type === 'catapult').length;
     for (const [b, u] of opts) { if (u === 'catapult' && cats >= 4) continue; if (u === 'spearman' && me.age > 1 && w.rng.next() < 0.6) continue; for (const q of this.mine(b, true)) if (q.queue.length < 2) { w.train(q, u); } }
   }
@@ -76,7 +80,7 @@ export class Ai {
     const home = army.filter((u) => !this.attackers.has(u.id));
     if (this.threat && t - this.threat.at < 8) { const f = home.filter((u) => !u.target && u.def.cls !== 'siege'); if (f.length) w.orderMove(f, this.threat.x, this.threat.z, true); return; }
     const idle = home.filter((u) => !u.order && !u.target && Math.hypot(u.x - rx, u.z - rz) > 9); if (idle.length) w.orderMove(idle, rx, rz, true);
-    const size = this.d.wave + this.wave * this.d.waveGrow; if (t > this.nextAttack && home.length >= Math.min(size, 45)) {
+    const size = this.d.wave + this.wave * this.d.waveGrow; if (this.raids && t > this.nextAttack && home.length >= Math.min(size, 45)) {
       const foes = w.players.filter((q) => q.id !== this.p && !q.defeated && w.castle(q.id)); if (!foes.length) return; foes.sort((a, b) => { const A = w.castle(a.id)!, B = w.castle(b.id)!; return Math.hypot(A.x - castle.x, A.z - castle.z) - Math.hypot(B.x - castle.x, B.z - castle.z); }); this.target = foes[w.rng.next() < 0.65 ? 0 : Math.min(foes.length - 1, 1)].id;
       const e = w.castle(this.target)!; home.forEach((u) => this.attackers.add(u.id)); w.orderMove(home, e.x, e.z + 5, true); this.wave++; this.lastWave = t; this.nextAttack = t + this.d.pause;
     }

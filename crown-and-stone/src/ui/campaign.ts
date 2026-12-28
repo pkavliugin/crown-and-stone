@@ -9,6 +9,7 @@ import { Choice, el } from './menu';
 const PEOPLE: Record<Who, { name: string; c: string; d: string }> = {
   ostromir: { name: 'Граф Остромир', c: PLAYER_COLORS[3].css, d: 'M20 9c-6 3-8 8-6 13 1 2 3 4 5 4v6h2v-6c2 0 4-2 5-4 2-5 0-10-6-13z' },
   rogvold: { name: 'Барон Рогволд', c: PLAYER_COLORS[1].css, d: 'M19 9h2v3c4-3 8-2 9 0-2 1-2 6 0 8-1 2-5 3-9 0v12h-2z' },
+  milana: { name: 'Герцогиня Милана', c: PLAYER_COLORS[2].css, d: 'M10 28l-2-13 7 6 5-10 5 10 7-6-2 13zM10 30h20v3H10z' },
   zhdan: { name: 'Атаман Ждан', c: '#7a5b3a', d: 'M13 10c12 2 16 8 16 20l-2-1C26 19 22 14 12 12zM12 31l13-13-1-3 5-2-2 5-3-1-11 15z' },
   elder: { name: 'Староста Добрыня', c: PLAYER_COLORS[0].css, d: 'M20 10 10 19h3v11h5v-7h4v7h5V19h3z' },
 };
@@ -19,8 +20,8 @@ export const starRow = (n: number) => `<span class="stars" role="img" aria-label
 const clock = (s: number) => `${(s / 60) | 0}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 export function goalsHtml(title: string, goals: Goal[], touch: boolean) {
   const row = (g: Goal) => `<li class="${g.state}"><i>${g.state === 'done' ? '✓' : g.state === 'fail' ? '✕' : '•'}</i><span>${touch && g.touch ? g.touch : g.text}${g.state === 'open' && g.need && g.need > 1 ? ` <b>${g.have ?? 0}/${g.need}</b>` : ''}${g.state === 'open' && g.left !== undefined ? ` <b>${clock(g.left)}</b>` : ''}</span></li>`;
-  const main = goals.filter((g) => !g.optional), open = main.filter((g) => g.state !== 'done'), done = main.length - open.length, extra = goals.filter((g) => g.optional);
-  return `<h3>${title}</h3><ul>${open.map(row).join('')}</ul>${done ? `<div class="was">Выполнено: ${done}</div>` : ''}${extra.length ? `<div class="rw">Дополнительно</div><ul>${extra.map(row).join('')}</ul>` : ''}`;
+  const foe = goals.filter((g) => g.rival), main = goals.filter((g) => !g.optional && !g.rival), open = main.filter((g) => g.state !== 'done'), done = main.length - open.length, extra = goals.filter((g) => g.optional);
+  return `<h3>${title}</h3><ul>${open.map(row).join('')}</ul>${foe.map((g) => `<div class="foe">${g.text}: <b>${g.have ?? 0}/${g.need}</b></div>`).join('')}${done ? `<div class="was">Выполнено: ${done}</div>` : ''}${extra.length ? `<div class="rw">Дополнительно</div><ul>${extra.map(row).join('')}</ul>` : ''}`;
 }
 /** Реплики персонажей: показываются по одной, щелчок листает дальше. */
 export class Talk {

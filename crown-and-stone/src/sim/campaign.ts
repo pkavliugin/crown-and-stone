@@ -1,16 +1,19 @@
 // Кампания: сценарии миссий и их ход. Здесь только правила, графика и окна лежат в ui/campaign.ts.
 import type { BuildingId, Difficulty, Res, UnitId } from './defs';
-import { UNITS } from './defs';
+import { Ai } from './ai';
+import { DIFF, UNITS } from './defs';
 import type { Building, Unit, World } from './world';
-import { BANDIT } from './world';
+import { BANDIT, peaceful } from './world';
 
-export type Who = 'ostromir' | 'rogvold' | 'zhdan' | 'elder';
+export type Who = 'milana' | 'ostromir' | 'rogvold' | 'zhdan' | 'elder';
 export interface Line { who: Who; text: string; at?: { x: number; z: number } }
 export interface Goal {
   id: string; text: string; touch?: string; optional?: boolean; state: 'open' | 'done' | 'fail';
   have?: number; need?: number;
   /** Сколько секунд осталось. */
   left?: number;
+  /** Счёт соперника, показывается для сравнения. */
+  rival?: boolean;
   /** Условие «не допустить»: засчитывается в момент победы. */
   keep?: boolean;
 }
@@ -22,6 +25,8 @@ export interface MissionDef {
   from: Who; letter: string[]; goals: string[]; bonus: string; third: string; win: string;
   /** Что игроку разрешено строить, обучать и изучать. */
   allow: string[];
+  /** Миссия без своего замка. */
+  camp?: boolean;
   script: (m: Mission) => Script;
 }
 interface Script { update(): void; third(): boolean; choose?(i: number): void }
@@ -30,13 +35,16 @@ const FORCE: Record<Difficulty, number> = { easy: 0.65, normal: 1, hard: 1.4 };
 const BASE = ['castle', 'house', 'lumbermill', 'mine', 'windmill', 'farm', 'barracks', 'worker', 'spearman'];
 const HUNT = [...BASE, 'archery', 'archer', 'saws', 'picks', 'plough'];
 const WAR = [...HUNT, 'tower', 'wall', 'gate'];
+const TOWN = [...WAR, 'age2', 'swordsman', 'stables', 'cavalry', 'blacksmith', 'blades1', 'armor1', 'arrows1', 'masonry', 'upgrade'];
+const TRADE = [...TOWN, 'market'];
+export const missionDef = (id: string) => MISSIONS.find((m) => m.id === id)!;
 
 /** Ход одной миссии. Мир вызывает update() дважды в секунду игрового времени. */
 export class Mission {
   readonly def: MissionDef; goals: Goal[] = []; choice: Choice | null = null; flags: Flags; stars = 0; bonusOk = false; thirdOk = false; reason = '';
   private script: Script; private allow: Set<string>; private raiders = new Set<number>();
   constructor(readonly w: World, readonly start: MissionStart) {
-    this.def = MISSIONS.find((m) => m.id === start.id)!; this.flags = { ...start.flags }; this.allow = new Set(this.def.allow);
+    this.def = missionDef(start.id); this.flags = { ...start.flags }; this.allow = new Set(this.def.allow);
     this.script = this.def.script(this); const r = w.players[0].res, k = start.stars; r.wood += k * 60; r.food += k * 60; r.stone += k * 30; r.gold += k * 30;
   }
   allowed(id: string) { return this.allow.has(id); }
@@ -72,11 +80,13 @@ export class Mission {
   squad(owner: number, list: UnitId[], x: number, z: number): Unit[] {
     const taken = new Set<number>(), out: Unit[] = []; for (const id of list) { const s = this.w.nearestFree(x, z, owner, taken); if (!s) break; taken.add(this.w.cell(s.x, s.z)); out.push(this.w.addUnit(id, owner, s.x, s.z)); } return out;
   }
+  /** Куда идут нападающие: к замку, а без него к ближайшей повозке или бойцу. */
+  private prey(x: number, z: number) { const far = (u: Unit) => Math.hypot(u.x - x, u.z - z) - (u.type === 'cart' ? 40 : 0); return this.w.castle(0) ?? this.units(() => true).sort((a, b) => far(a) - far(b))[0]; }
   /** Отправить отряд на замок игрока, при желании через точку. */
-  raid(us: Unit[], via?: { x: number; z: number }) { const c = this.w.castle(0); if (!c) return; if (via) this.w.orderMove(us, via.x, via.z, true); this.w.orderMove(us, c.x, c.z + 4, true, !!via); for (const u of us) this.raiders.add(u.id); }
+  raid(us: Unit[], via?: { x: number; z: number }) { const c = us[0] && this.prey(us[0].x, us[0].z); if (!c) return; if (via) this.w.orderMove(us, via.x, via.z, true); this.w.orderMove(us, c.x, c.z + 4, true, !!via); for (const u of us) this.raiders.add(u.id); }
   raidersLeft() { return this.raiders.size; }
   /** Нападающие, потерявшие цель, снова идут к замку. */
-  private drive() { const lazy: Unit[] = []; for (const id of this.raiders) { const u = this.w.unit(id); if (!u) this.raiders.delete(id); else if (!u.order && !u.target) lazy.push(u); } const c = this.w.castle(0); if (lazy.length && c) for (const u of lazy) this.w.orderMove([u], c.x + this.w.rng.range(-7, 7), c.z + this.w.rng.range(-7, 7), true); }
+  private drive() { const lazy: Unit[] = []; for (const id of this.raiders) { const u = this.w.unit(id); if (!u) this.raiders.delete(id); else if (!u.order && !u.target) lazy.push(u); } for (const u of lazy) { const c = this.prey(u.x, u.z), k = c?.kind === 'building' ? 7 : 1; if (c) this.w.orderMove([u], c.x + this.w.rng.range(-k, k), c.z + this.w.rng.range(-k, k), true); } }
   /** Броды: где русло на всю ширину проходимо посуху. */
   fords(): { x: number; z: number; name: string }[] {
     const { n, terrain, height } = this.w.map, c = n / 2; return ([['Северный', 0.18], ['Средний', 0.5], ['Южный', 0.82]] as const).map(([name, k]) => {
@@ -84,11 +94,15 @@ export class Mission {
       const z = rows ? Math.round(sum / rows) : z0; let x = c, low = 1e9; for (let i = c - 20; i <= c + 20; i++) { const h = height[z * (n + 1) + i]; if (h < low) { low = h; x = i; } } return { x: x + 0.5, z: z + 0.5, name };
     });
   }
+  /** Поставить на карту королевство под управлением компьютера. mul меньше единицы делает его беднее и слабее. */
+  kingdom(owner: number, at: { x: number; z: number }, mul: number) { const w = this.w, q = DIFF[w.opt.difficulty], d = { ...q, workers: Math.round(q.workers * mul), waveGrow: q.waveGrow * mul }; w.players[owner].gatherMul = q.gather * mul; w.addBuilding('castle', owner, at.x - 2, at.z - 2, true); return (w.players[owner].ai = new Ai(w, owner, d)); }
+  /** Открыть на карте круг, не показывая, что там происходит сейчас. */
+  scout(x: number, z: number, r: number) { const { n, explored } = this.w; for (let j = Math.max(0, (z - r) | 0); j < Math.min(n, z + r); j++) for (let i = Math.max(0, (x - r) | 0); i < Math.min(n, x + r); i++) if (Math.hypot(i - x, j - z) <= r) explored[j * n + i] = 1; }
   /** Уже обжитая деревня: дома, лесопилка и лишние крестьяне. */
-  settle(workers: number, houses: number, extra: BuildingId[]) {
-    const c = this.w.castle(0)!; for (let i = 0; i < houses; i++) this.put('house', 0, c.x - 4 + i * 4, c.z - 8, 0);
-    for (const id of extra) { const res = id === 'lumbermill' ? 'wood' : id === 'mine' ? 'gold' : id === 'windmill' ? 'food' : null; const q = res && this.w.nodes.filter((o) => (res === 'wood' ? o.type === 'tree' : res === 'gold' ? o.type === 'gold' : o.type === 'berries')).sort((a, b) => Math.hypot(a.x - c.x, a.z - c.z) - Math.hypot(b.x - c.x, b.z - c.z))[res === 'wood' ? 12 : 1]; if (q) this.put(id, 0, q.x - 1, q.z - 1, 1); else this.put(id, 0, c.x + 7, c.z - 1, 0); }
-    const have = this.units((u) => u.type === 'worker').length; this.squad(0, Array(Math.max(0, workers - have)).fill('worker'), c.x + 1, c.z + 5); this.w.recount();
+  settle(workers: number, houses: number, extra: BuildingId[], owner = 0) {
+    const c = this.w.castle(owner)!; for (let i = 0; i < houses; i++) this.put('house', owner, c.x - 4 + i * 4, c.z - 8, 0);
+    for (const id of extra) { const res = id === 'lumbermill' ? 'wood' : id === 'mine' ? 'gold' : id === 'windmill' ? 'food' : null; const q = res && this.w.nodes.filter((o) => (res === 'wood' ? o.type === 'tree' : res === 'gold' ? o.type === 'gold' : o.type === 'berries')).sort((a, b) => Math.hypot(a.x - c.x, a.z - c.z) - Math.hypot(b.x - c.x, b.z - c.z))[res === 'wood' ? 12 : 1]; if (q) this.put(id, owner, q.x - 1, q.z - 1, 1); else this.put(id, owner, c.x + 7, c.z - 1, 0); }
+    const have = this.w.units.filter((u) => u.owner === owner && u.type === 'worker').length; this.squad(owner, Array(Math.max(0, workers - have)).fill('worker'), c.x + 1, c.z + 5); this.w.recount();
   }
 }
 
@@ -188,6 +202,97 @@ function fordsFight(m: Mission): Script {
   };
 }
 
+// ---------- Миссия 4 ----------
+function redCastle(m: Mission): Script {
+  const w = m.w, red = w.map.starts[1], c = w.castle(0)!, mid = w.n / 2; m.settle(14, 3, ['lumbermill', 'windmill', 'mine', 'barracks']); m.squad(0, [...many('spearman', 5), ...many('archer', 5)], c.x - 7, c.z - 7); Object.assign(w.players[0].res, { wood: 500, food: 500, stone: 300, gold: 300 });
+  m.kingdom(1, red, 0.7).limit = 30 * m.force; m.settle(12, 3, ['lumbermill', 'windmill', 'mine', 'barracks', 'archery'], 1); m.squad(1, many('spearman', 6 * m.force), red.x + 9, red.z + 9);
+  const breach = fortress(m, 1, red, !!m.flags.spared), island = outpost(m, mid, mid); let path = false, warned = false, close = false;
+  m.goal('town', 'Изучите в замке эпоху «Город»'); m.goal('castle', 'Разрушьте замок барона Рогволда'); m.goal('island', 'Возьмите заставу на острове', { optional: true });
+  m.scout(red.x, red.z, 12); m.say('ostromir', 'Вот он, Красный замок, на другом берегу озёр. С одними копьями на стены не лезут: сперва выучите латников и конницу.', { x: red.x, z: red.z });
+  m.say('ostromir', 'Прямая дорога идёт через остров, и там стоит его застава. Возьмём её, и озеро наше.', { x: mid, z: mid });
+  return {
+    update() {
+      const t = w.time; if (w.players[0].age >= 2 && m.done('town')) m.say('ostromir', 'Теперь у вас город. Стройте конюшню и кузницу, а мечников учите в казарме: они рубят и ворота, и стены.');
+      if (!path && t > 240) { path = true; if (m.flags.spared) { m.scout(breach.x, breach.z, 9); m.say('zhdan', 'Я эти стены помню. С тыла кладка обвалилась, барон пожалел денег на починку. Обойдите замок и войдёте без тарана.', breach); } else m.say('elder', 'Говорят, в крепости есть слабое место, да показать некому: Ждан знал эти стены лучше всех.'); }
+      if (!warned && t > 330) { warned = true; m.say('rogvold', 'Вы пришли на мои озёра? Хорошо. Далеко ходить не придётся: я сам пришлю вам войско.'); }
+      if (!close && w.units.some((u) => u.owner === 0 && !peaceful(u) && Math.hypot(u.x - red.x, u.z - red.z) < 24)) { close = true; m.say('ostromir', 'Бейте в одно место. Ворота слабее стен, а башни лучше обойти.'); }
+      if (island.every((e) => e.dead) && m.done('island')) { m.give({ gold: 300, stone: 200 }); m.say('ostromir', 'Остров наш. В погребах заставы нашлось 300 золота и 200 камня.'); }
+      if (!w.castle(1)) { m.done('town'); m.done('castle'); m.win(); }
+    },
+    third: () => w.time <= 30 * 60,
+  };
+}
+/** Кольцо стен вокруг замка с двумя воротами к центру карты. @returns место пролома в тыльной стене. */
+function fortress(m: Mission, owner: number, s: { x: number; z: number }, breach: boolean): { x: number; z: number } {
+  const w = m.w, n = w.n, H = 16, ev = (v: number) => Math.round(v / 2) * 2, x0 = ev(s.x - H), x1 = ev(s.x + H), z0 = ev(s.z - H), z1 = ev(s.z + H), inX = s.x < n / 2 ? x1 : x0, inZ = s.z < n / 2 ? z1 : z0, outZ = inZ === z1 ? z0 : z1, gx = ev(s.x), gz = ev(s.z);
+  for (let x = x0; x <= x1; x += 2) for (let z = z0; z <= z1; z += 2) {
+    if (x !== x0 && x !== x1 && z !== z0 && z !== z1) continue; if (breach && z === outZ && Math.abs(x - gx) <= 2) continue; let land = false; const things = new Set<number>(); for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const k = (z + j) * n + x + i; if (!w.map.terrain[k]) land = true; if (w.occ[k]) things.add(w.occ[k]); }
+    for (const id of things) { const e = w.get(id); if (e?.kind === 'node') w.removeNode(e); } if (!land || [...things].some((id) => w.building(id))) continue; w.addBuilding((x === inX && z === gz) || (z === inZ && x === gx) ? 'gate' : 'wall', owner, x, z, true);
+  }
+  if (breach) { const back = Math.sign(outZ - s.z), side = Math.sign(inX - s.x); for (const e of [...w.nodes]) { const dx = (e.x - gx) * side, dz = (e.z - outZ) * back; if (dx > -4 && dx < H + 4 && dz > -4 && dz < 8) w.removeNode(e); } } /* тропа к пролому */
+  const k = inX === x1 ? -3 : 4, q = inZ === z1 ? -3 : 4; for (const [x, z] of [[inX + k, gz - 4], [inX + k, gz + 4], [gx - 4, inZ + q], [gx + 4, inZ + q]]) m.put('tower', owner, x, z); return { x: gx + 1, z: outZ + 1 };
+}
+/** Застава Рогволда: башня и стража. */
+function outpost(m: Mission, x: number, z: number): (Unit | Building)[] { const t = m.put('tower', 1, x, z), us = m.squad(1, [...many('spearman', 4 * m.force), ...many('archer', 3 * m.force)], x + 2, z + 3); return t ? [t, ...us] : us; }
+
+// ---------- Миссия 5 ----------
+const NEED = 3000;
+function goldIsland(m: Mission): Script {
+  const w = m.w, mid = w.n / 2, c = w.castle(0)!, me = w.players[0], her = w.players[2]; m.settle(15, 3, ['lumbermill', 'windmill', 'mine', 'barracks', 'archery']); m.squad(0, [...many('spearman', 5), ...many('archer', 4)], c.x - 7, c.z - 7); Object.assign(me.res, { wood: 500, food: 500, stone: 300, gold: 200 });
+  const ai = m.kingdom(2, w.map.starts[1], 0.75); ai.raids = false; m.settle(14, 3, ['lumbermill', 'windmill', 'mine', 'barracks'], 2); for (const p of [me, her]) { p.age = 2; p.techs.add('age2'); }
+  const lair = w.addBuilding('camp', BANDIT, mid - 1, mid + 5, true); m.squad(BANDIT, many('bandit', 5 * m.force), mid, mid + 9).forEach((u) => (u.camp = lair.id));
+  let caravan = 210, taken = 0, half = false, late = false; const carts: Unit[] = [];
+  m.goal('gold', 'Заработайте золото: добыча, торговля и трофеи', { need: NEED, have: 0 }); const r = m.goal('rival', 'Герцогиня Милана', { rival: true, need: NEED, have: 0 }); m.goal('carts', 'Перехватите караваны Миланы', { optional: true, need: 3, have: 0 });
+  m.scout(mid, mid, 14); m.say('milana', 'Озёрное золото достанется тому, кто богаче. Соберёте 3000 раньше меня, и я признаю вас ровней. Воевать я не стану: это дорого.', { x: mid, z: mid });
+  m.say('ostromir', 'Поставьте на острове рудник и постройте рынок: он тоже приносит деньги. А её караваны ходят почти без охраны.');
+  return {
+    update() {
+      const t = w.time, h = w.castle(2), home = h && { x: h.x - 1, z: h.z + 4 };
+      if (t >= caravan && home) { caravan += 150; const [u] = m.squad(2, ['cart'], mid + 2, mid - 3); if (u) { carts.push(u); w.orderMove([u], home.x, home.z); w.orderMove(m.squad(2, many('spearman', 1 + 2 * m.force), mid + 3, mid - 1), home.x, home.z, true); m.say('ostromir', 'Караван герцогини вышел с острова.', { x: u.x, z: u.z }); } }
+      for (const u of [...carts]) {
+        if (u.dead) { carts.splice(carts.indexOf(u), 1); taken++; m.give({ gold: 200 }); me.earned += 200; w.events.push({ t: 'loot', x: u.x, z: u.z, owner: 0, text: 'Караван перехвачен: +200 золота' }); }
+        else if (h && home) { if (w.rectDist(u.x, u.z, h) < 4) { carts.splice(carts.indexOf(u), 1); w.leave(u); her.earned += 150; her.res.gold += 150; } else if (!u.order) w.orderMove([u], home.x, home.z); }
+      }
+      m.count('carts', taken); r.have = Math.min(NEED, her.earned); if (m.count('gold', me.earned)) { m.win(); return; }
+      if (!half && me.earned >= NEED / 2) { half = true; m.say('milana', 'Половина? Быстро считаете. Пожалуй, я найму ещё рудокопов.'); }
+      if (!late && her.earned >= NEED * 0.75) { late = true; m.say('ostromir', 'Милана почти у цели! Продавайте лишнее на рынке и не пускайте её караваны.'); }
+      if (her.earned >= NEED) m.lose('Милана собрала 3000 золота первой. Раньше стройте рынок, занимайте рудники и перехватывайте караваны.');
+    },
+    third: () => w.time <= 15 * 60,
+  };
+}
+
+// ---------- Миссия 6 ----------
+const LOAD = 45;
+function lastConvoy(m: Mission): Script {
+  const w = m.w, [home, goal, west, north] = w.map.starts, mid = w.n / 2; Object.assign(w.players[0].res, { wood: 0, food: 0, stone: 0, gold: 0 }); w.players[0].age = 2;
+  const guard = m.squad(0, [...many('spearman', 4), ...many('swordsman', 2), ...many('archer', 4), ...many('cavalry', 2), ...many('archer', m.flags.spared ? 2 : 0)], home.x, home.z), count = guard.length; m.squad(0, ['cart'], home.x + 3, home.z + 3);
+  const hamlet = (s: { x: number; z: number }, id: string, name: string) => { m.put('house', 0, s.x - 5, s.z - 3); m.put('house', 0, s.x + 4, s.z - 4); m.put('church', 0, s.x, s.z + 4); m.scout(s.x, s.z, 10); return { x: s.x, z: s.z, id, name, load: LOAD, called: false }; }; const villages = [hamlet(west, 'west', 'Западный хутор'), hamlet(north, 'north', 'Северный хутор')];
+  m.put('tower', 0, goal.x + 6, goal.z - 5); m.put('tower', 0, goal.x - 5, goal.z + 6); m.put('church', 0, goal.x - 3, goal.z - 3); m.scout(goal.x, goal.z, 11);
+  outpost(m, mid, mid); outpost(m, mid, mid + 4); /* на острове сильная стража, на окружных дорогах послабее */ for (const [x, z] of [[mid, home.z], [home.x, mid], [mid, goal.z], [goal.x, mid]]) m.squad(1, [...many('spearman', 4 * m.force), ...many('archer', 3 * m.force)], x, z);
+  let saved = 0, lost = 0, hunt = 100, met = false; const known = new Set<Unit>(w.units.filter((u) => u.type === 'cart'));
+  const main = m.goal('carts', 'Доведите повозки до заставы на северо-западе', { need: 3, have: 0 }); m.goal('west', 'Заберите беженцев в Западном хуторе'); m.goal('north', 'Заберите беженцев в Северном хуторе'); m.goal('all', 'Не потеряйте ни одной повозки', { optional: true, keep: true });
+  m.say('ostromir', 'Люди Рогволда рыщут по озёрам. С вами только этот отряд, пополнения не будет. В первой повозке архив короля, берегите его.', { x: home.x, z: home.z });
+  m.say('elder', 'На двух хуторах ждут беженцы, у каждого по повозке. Заберите их и ведите всех к нашей заставе.', { x: goal.x, z: goal.z }); m.say('ostromir', 'Через остров короче, но там сильная стража. У часовен на хуторах раненые быстро встают на ноги.', { x: mid, z: mid });
+  /** Погоня выходит оттуда, где игрок её не видит. */
+  const chase = (s: { x: number; z: number }, us: UnitId[]) => { const at = [home, west, north, { x: mid, z: 14 }, { x: mid, z: w.n - 14 }].filter((p) => Math.hypot(p.x - s.x, p.z - s.z) > 32 && !w.isVisible(p.x, p.z)).sort((a, b) => Math.hypot(a.x - s.x, a.z - s.z) - Math.hypot(b.x - s.x, b.z - s.z))[0]; if (at) m.raid(m.squad(1, us, at.x, at.z)); return at; };
+  return {
+    update() {
+      for (const v of villages) {
+        const g = m.get(v.id)!; if (v.load <= 0 || !m.units((u) => !peaceful(u) && Math.hypot(u.x - v.x, u.z - v.z) < 10).length) continue;
+        if (!v.called) { v.called = true; m.say('elder', `${v.name}: дайте нам минуту собрать скарб. Только не уходите, за дорогой следят!`, v); chase(v, many('spearman', 3 * m.force + 1)); }
+        v.load -= 0.5; g.left = v.load; if (v.load > 0) continue; g.left = undefined; const [u] = m.squad(0, ['cart'], v.x + 2, v.z); if (u) known.add(u); m.done(v.id); m.say('elder', `${v.name}: все погрузились, можно трогаться.`, v);
+      }
+      for (const u of [...known]) if (u.dead) { known.delete(u); lost++; m.fail('all'); m.say('elder', 'Повозка разбита! Берегите остальные.', { x: u.x, z: u.z }); } else if (Math.hypot(u.x - goal.x, u.z - goal.z) < 6) { known.delete(u); saved++; w.leave(u); m.say('elder', saved === 1 ? 'Первая повозка в безопасности.' : 'Ещё одна повозка на месте.'); }
+      main.have = saved; main.need = 3 - lost; if (lost >= 2) { m.lose('Две повозки разбиты, и везти к заставе почти нечего.'); return; }
+      if (saved + lost === 3) { m.done('carts'); m.done('west'); m.done('north'); m.win(); return; }
+      const s = [...known][0]; if (w.time < hunt || !s) return; hunt += 120; const at = chase(s, [...many('cavalry', m.force), ...many('spearman', 2 * m.force)]); if (!at) return;
+      if (!met) { met = true; m.say('rogvold', 'Замок вы взяли, но меня нет. Догнать обоз и сжечь всё до последней бумаги!', at); } else w.events.push({ t: 'attacked', x: at.x, z: at.z, owner: 0 });
+    },
+    third: () => guard.filter((u) => !u.dead).length * 2 >= count,
+  };
+}
+
 export const MISSIONS: MissionDef[] = [
   {
     id: 'ashes', n: 1, act: 'Акт I. Брод', title: 'Пепел на Броду', place: 'Каменный Брод, лето', map: 'valley', seed: 2, opponents: 0, minutes: 10, from: 'ostromir', allow: BASE, script: ashes,
@@ -206,5 +311,23 @@ export const MISSIONS: MissionDef[] = [
     letter: ['Рогволд идёт на вас открыто, под красными знамёнами. Войско у него большое, а терпения мало.', 'Королевская дружина уже в пути, но ей нужно время. Перекройте броды, поставьте башни и держитесь.'],
     goals: ['Продержитесь 15 минут осады'], bonus: 'Удержать все три брода', third: 'Сохранить замок почти целым (90%)',
     win: 'Красные знамёна уходят за реку. Барон заперся в своём замке на озёрах, и теперь ваша очередь идти к нему.',
+  },
+  {
+    id: 'castle', n: 4, act: 'Акт II. Озёра', title: 'Красный замок', place: 'Озёрный край, осень', map: 'lakes', seed: 1, opponents: 1, minutes: 30, from: 'ostromir', allow: TOWN, script: redCastle,
+    letter: ['Рогволд отступил за озёра и чинит стены. Дайте ему зиму, и весной он вернётся с новым войском.', 'Я прислал мастеров: они научат ваших людей строить город, ковать латы и держать коней. Пора навестить барона.'],
+    goals: ['Поднимите деревню до города', 'Разрушьте замок Рогволда'], bonus: 'Взять заставу на острове', third: 'Победить за 30 минут',
+    win: 'Красный замок пал, но барона среди пленных нет. Он ушёл тайным ходом, а с ним самые верные люди.',
+  },
+  {
+    id: 'gold', n: 5, act: 'Акт II. Озёра', title: 'Золотой остров', place: 'Озёрный край, осень', map: 'lakes', seed: 5, opponents: 2, minutes: 15, from: 'milana', allow: TRADE, script: goldIsland,
+    letter: ['Соседушка, вы избавили меня от Рогволда даром. Не люблю быть в долгу, поэтому предлагаю честное соперничество.', 'На озёрном острове нашли золото. Кто первым соберёт 3000, тому и владеть островом. Проигравший не обижается.'],
+    goals: ['Заработайте 3000 золота раньше Миланы'], bonus: 'Перехватить три каравана', third: 'Победить за 15 минут',
+    win: 'Остров ваш. Милана прислала поздравление, счёт за потерянные караваны и приглашение в гости, на юг.',
+  },
+  {
+    id: 'convoy', n: 6, act: 'Акт II. Озёра', title: 'Последний обоз', place: 'Озёрный край, поздняя осень', map: 'lakes', seed: 3, opponents: 1, minutes: 10, from: 'elder', allow: BASE, camp: true, script: lastConvoy,
+    letter: ['В подвалах Красного замка нашли архив короля Всеволода. Там сказано, где искать Камень.', 'Рогволд жив и хочет сжечь бумаги. Войско далеко, с вами только небольшой отряд. Выведите обоз и людей с озёрных хуторов.'],
+    goals: ['Заберите беженцев с двух хуторов', 'Доведите повозки до заставы'], bonus: 'Сберечь все три повозки', third: 'Сохранить половину отряда',
+    win: 'Обоз дошёл. В архиве нашлась старая карта: Камень стоит за северными перевалами. Но дорога туда начинается на юге, у Миланы.',
   },
 ];
