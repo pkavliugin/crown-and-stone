@@ -1,5 +1,10 @@
 import * as THREE from 'three';
 
+/** Отпечаток файлов моделей и заставки, его подставляет vite.config.ts. */
+declare const __ASSETS__: string;
+/** Адрес файла из public/assets, который меняется вместе с содержимым. */
+export const assetUrl = (base: string, file: string) => `${base}${file}?v=${__ASSETS__}`;
+
 interface GeoInfo { n: number; i: number; wide: boolean; scale: number; pivot: [number, number, number]; pos: number; nor: number; col: number; idx: number; joints?: number; weights?: number; tool?: number }
 export interface Anim { start: number; count: number; dur: number; loop: boolean; hit: number }
 export interface Part { name: string; geo: THREE.BufferGeometry; pivot: THREE.Vector3 }
@@ -9,7 +14,7 @@ interface Manifest { fps: number; models: Record<string, (GeoInfo & { name: stri
 export class Assets {
   models = new Map<string, Part[]>(); units = new Map<string, UnitModel>(); fps = 20;
   static async load(base: string, onProgress?: (k: number) => void): Promise<Assets> {
-    const inl = inlinePack(); const [man, bin] = inl ?? await Promise.all([fetch(base + 'pack.json').then((r) => ok(r).json() as Promise<Manifest>), fetchBin(base + 'pack.bin', onProgress)]);
+    const inl = inlinePack(); const [man, bin] = inl ?? await Promise.all([fetch(assetUrl(base, 'pack.json')).then((r) => ok(r).json() as Promise<Manifest>), fetchBin(assetUrl(base, 'pack.bin'), onProgress)]);
     const a = new Assets(); a.fps = man.fps;
     for (const [k, parts] of Object.entries(man.models)) a.models.set(k, parts.map((p) => ({ name: p.name, geo: readGeo(bin, p), pivot: new THREE.Vector3(...p.pivot) })));
     for (const [k, u] of Object.entries(man.units)) {
