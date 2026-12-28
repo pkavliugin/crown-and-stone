@@ -1,4 +1,5 @@
 import { BUILDINGS, BuildingId, DIFF, SEA_MIN, TRADE, isCivil, isOre, NODES, Res, TechId, UnitId } from './defs';
+import { CALM, TAXES } from './mood';
 import type { Building, Unit, World } from './world';
 
 type Diff = (typeof DIFF)[keyof typeof DIFF];
@@ -16,9 +17,11 @@ export class Ai {
   update() {
     this.clock -= 0.05; if (this.clock > 0) return; this.clock = this.d.think; const w = this.w, me = w.players[this.p], castle = w.castle(this.p); if (!castle) return;
     const workers = w.units.filter((u) => u.owner === this.p && u.type === 'worker'), army = w.units.filter((u) => u.owner === this.p && !isCivil(u.def));
-    this.economy(workers, castle); this.build(workers, castle); this.techs(); this.improve(); this.fleet(); this.train(workers.length, castle); this.war(army, castle);
+    this.economy(workers, castle); this.build(workers, castle); this.techs(); this.improve(); this.fleet(); this.rule(); this.train(workers.length, castle); this.war(army, castle);
     if (me.res.gold < 140 && this.mine('market', true).length) for (const r of ['wood', 'food', 'stone'] as const) if (me.res[r] > 380) { w.trade(this.p, r, false); break; }
   }
+  /** Налоги в свободной игре: брать понемногу, когда золота мало, а люди довольны. */
+  private rule() { const w = this.w, me = w.players[this.p]; if (w.mission || w.whyNotTax(this.p)) return; const calm = me.moodGoal - TAXES[me.tax].mood; if (!me.tax && me.res.gold < 250 && calm >= CALM + 8) w.setTax(this.p, 1); else if (me.tax && (me.res.gold > 500 || calm < CALM + 8)) w.setTax(this.p, 0); }
   /** Лодки: послать свободных на промысел и достроить флот до разумного числа. */
   private fleet() {
     const w = this.w; const boats = w.units.filter((u) => u.owner === this.p && u.def.naval); for (const u of boats) if (!u.order) w.autoSail(u);
@@ -54,6 +57,8 @@ export class Ai {
       [has('windmill') > 0 && farms < farmWant && !pending.some((b) => b.type === 'farm'), 'farm'], [!has('granary') && farms >= 4, 'granary'], [!has('archery') && nw >= 15 && has('barracks') > 0, 'archery'], [has('tower') < 1 && t > 240, 'tower'],
       [me.age >= 2 && !has('blacksmith') && t > 300, 'blacksmith'], [me.age >= 2 && !has('stables'), 'stables'], [me.age >= 2 && !has('market') && me.res.wood > 250, 'market'], [this.goal !== null, this.goal ?? 'house'], [me.age >= 2 && !has('tavern') && me.res.wood > 250, 'tavern'], [me.age >= 2 && has('tower') < 3 && me.res.stone > 260, 'tower'],
       [me.age >= 3 && !has('workshop'), 'workshop'], [me.age >= 2 && has('barracks') < 2 && me.res.wood > 450, 'barracks'], [me.age >= 2 && !has('church') && me.res.stone > 300, 'church'], [has('lumbermill') < 2 && nw > 22, 'lumbermill'], [has('mine') < 2 && nw > 24, 'mine'], [me.age >= 3 && has('stables') < 2 && me.res.wood > 500, 'stables'],
+      // памятники: только в свободной игре, на лишний камень
+      [!w.mission && me.age >= 2 && !has('fountain') && me.res.stone > 260, 'fountain'], [!w.mission && me.age >= 2 && !has('masters') && me.res.stone > 380 && me.res.gold > 260, 'masters'], [!w.mission && me.age >= 3 && !has('column') && me.res.stone > 520 && me.res.gold > 450, 'column'],
     ]; void mt;
     for (const [cond, id] of plan) { if (!cond || w.locked(this.p, id) || me.age < BUILDINGS[id].age || (this.failed.get(id) ?? 0) > t) continue; if (!w.canAfford(this.p, BUILDINGS[id].cost)) { if (id === 'house' || id === 'barracks' || id === 'mine') return; continue; }
       const s = this.spot(id, castle); if (!s) { this.failed.set(id, t + (id === 'port' || id === 'townhall' ? 150 : 25)); continue; } const u = this.builder(workers, s.x, s.z); if (!u) return; const b = w.place(this.p, id, s.x, s.z, [u]); if (b && ['barracks', 'castle', 'stables', 'archery', 'workshop'].includes(id)) { const v = this.builder(workers, s.x, s.z, u); if (v) w.give(v, { t: 'build', id: b.id }); } return; }
@@ -85,7 +90,7 @@ export class Ai {
   /** Улучшать здания, когда есть лишнее: сначала то, что ускоряет войско и добычу. Не больше одного за раз. */
   private improve() {
     const w = this.w, me = w.players[this.p]; if (me.age < 2 || w.time < 420 || this.saving() || (this.threat && w.time - this.threat.at < 15)) return; if (w.buildings.some((b) => b.owner === this.p && b.up)) return;
-    const spare = this.goal ? 300 : 120; for (const t of ['barracks', 'stables', 'archery', 'tower', 'mine', 'lumbermill', 'windmill', 'market', 'castle', 'nomads', 'port', 'granary', 'workshop', 'blacksmith', 'farm', 'tavern', 'house'] as BuildingId[]) for (const b of this.mine(t, true)) { const u = w.upgradeOf(b); if (!u || w.whyNotUpgrade(b)) continue; if (Object.entries(u.cost).every(([r, k]) => me.res[r as Res] >= k + spare)) { w.upgrade(b); return; } }
+    const spare = this.goal ? 300 : 120; for (const t of ['barracks', 'stables', 'archery', 'tower', 'mine', 'lumbermill', 'windmill', 'market', 'castle', 'nomads', 'port', 'granary', 'workshop', 'blacksmith', 'farm', 'tavern', 'fountain', 'masters', 'column', 'house'] as BuildingId[]) for (const b of this.mine(t, true)) { const u = w.upgradeOf(b); if (!u || w.whyNotUpgrade(b)) continue; if (Object.entries(u.cost).every(([r, k]) => me.res[r as Res] >= k + spare)) { w.upgrade(b); return; } }
   }
   private saving() { const me = this.w.players[this.p]; const next = me.age === 1 ? 'age2' : 'age3'; return !this.w.locked(this.p, next) && ((me.age === 1 && me.pop >= 16) || (me.age === 2 && me.pop >= 34)); }
   private train(nw: number, castle: Building) {
