@@ -15,7 +15,7 @@ describe('порт', () => {
     const at = w.nodes.filter((q) => w.body[q.cz * w.n + q.cx] === port.body); expect(at.filter((q) => q.type === 'fish').length).toBeGreaterThan(0); expect(at.filter((q) => q.type === 'merchant').length).toBe(1);
   });
   it('посреди суши порт не поставить', () => { const w = make(); const c = w.castle(0)!; expect(w.canPlace('port', c.cx + 7, c.cz, 0)).toBe(false); });
-  it('крестьяне могут построить порт', () => { const w = make(); const s = spot(w, 'port')!; const b = w.place(0, 'port', s.x, s.z, w.units.filter((u) => u.owner === 0))!; expect(b).toBeTruthy(); run(w, 60); expect(b.done).toBe(true); });
+  it('крестьяне могут построить порт', () => { const w = make(); const s = spot(w, 'port')!; expect(w.place(0, 'port', s.x, s.z, [])).toBeNull(); put(w, 'market'); const b = w.place(0, 'port', s.x, s.z, w.units.filter((u) => u.owner === 0))!; expect(b).toBeTruthy(); run(w, 60); expect(b.done).toBe(true); });
   it('лодки кормят, корабли приносят золото, и все остаются на воде', () => {
     for (const m of MAPS) {
       const w = make(m.id, 7); const port = put(w, 'port'); w.players[0].popCap = 60; w.train(port, 'fishboat'); w.train(port, 'tradeship'); const { food, gold } = w.players[0].res; run(w, 150);
@@ -38,7 +38,7 @@ describe('город', () => {
   });
   it('вышка открывает больше карты, чем дом', () => { const see = (t: 'outpost' | 'house') => { const w = make(); w.explored.fill(0); w.reveal = false; const s = w.map.starts[0]; w.addBuilding(t, 0, s.x + 8, s.z, true); run(w, 1); return w.explored.reduce((a, b) => a + b, 0); }; expect(see('outpost')).toBeGreaterThan(see('house') * 1.5); });
   it('науки академии работают', () => {
-    const w = make(); const a = put(w, 'academy'), first = a.def.techs!.filter((t) => !TECHS[t].needs); for (const t of first) expect(w.research(a, t), t).toBe(true); run(w, 225); expect(w.research(a, 'militia2')).toBe(true); run(w, 41); for (const t of a.def.techs!) expect(w.players[0].techs.has(t), t).toBe(true); expect(w.capOf(w.units.find((u) => u.type === 'worker' && u.owner === 0)!)).toBe(15); expect(w.capOf(w.units.find((u) => u.type === 'worker' && u.owner === 1)!)).toBe(10);
+    const w = make(); const a = put(w, 'academy'); for (const r of ['wood', 'food', 'stone', 'gold'] as const) w.players[0].res[r] = 20000; w.raise(a, 3); for (const late of [false, true]) { const list = a.def.techs!.filter((t) => !!TECHS[t].needs === late); while (list.length) { for (const t of list.splice(0, 6)) expect(w.research(a, t), t).toBe(true); run(w, 125); } } for (const t of a.def.techs!) expect(w.players[0].techs.has(t), t).toBe(true); expect(w.capOf(w.units.find((u) => u.type === 'worker' && u.owner === 0)!)).toBe(15); expect(w.capOf(w.units.find((u) => u.type === 'worker' && u.owner === 1)!)).toBe(10);
   });
 });
 
