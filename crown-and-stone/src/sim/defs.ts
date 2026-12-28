@@ -20,10 +20,10 @@ export interface UnitDef {
 const U = (d: UnitDef) => d;
 export const UNITS: Record<UnitId, UnitDef> = {
   worker: U({ id: 'worker', name: 'Крестьянин', desc: 'Добывает ресурсы, строит и чинит здания.', cls: 'worker', hp: 45, atk: 4, armor: 0, pierce: 0, range: 0.5, speed: 2.7, cooldown: 1.1, sight: 8, pop: 1, cost: { food: 50 }, time: 11, age: 1, key: 'Q', radius: 0.3 }),
-  spearman: U({ id: 'spearman', name: 'Копейщик', desc: 'Дешёвая пехота. Силён против конницы.', cls: 'spear', hp: 85, atk: 9, armor: 1, pierce: 1, range: 0.9, speed: 2.7, cooldown: 1.5, sight: 9, pop: 1, cost: { food: 50, wood: 30 }, time: 14, age: 1, key: 'Q', radius: 0.32, bonus: { cavalry: 20 } }),
-  swordsman: U({ id: 'swordsman', name: 'Рыцарь-мечник', desc: 'Тяжёлая пехота в латах. Силён против копейщиков и зданий.', cls: 'infantry', hp: 135, atk: 14, armor: 4, pierce: 3, range: 0.55, speed: 2.5, cooldown: 1.3, sight: 9, pop: 1, cost: { food: 60, gold: 45 }, time: 18, age: 2, key: 'W', radius: 0.34, bonus: { spear: 6, building: 6 } }),
+  spearman: U({ id: 'spearman', name: 'Копейщик', desc: 'Дешёвая пехота. Силён против конницы.', cls: 'spear', hp: 85, atk: 9, armor: 1, pierce: 1, range: 0.9, speed: 2.7, cooldown: 1.5, sight: 9, pop: 1, cost: { food: 50, wood: 30 }, time: 14, age: 1, key: 'Q', radius: 0.32, bonus: { cavalry: 20, building: 3 } }),
+  swordsman: U({ id: 'swordsman', name: 'Рыцарь-мечник', desc: 'Тяжёлая пехота в латах. Силён против копейщиков и зданий.', cls: 'infantry', hp: 135, atk: 14, armor: 4, pierce: 3, range: 0.55, speed: 2.5, cooldown: 1.3, sight: 9, pop: 1, cost: { food: 60, gold: 45 }, time: 18, age: 2, key: 'W', radius: 0.34, bonus: { spear: 6, building: 10 } }),
   archer: U({ id: 'archer', name: 'Лучник', desc: 'Стреляет издалека. Силён против пехоты, уязвим для конницы.', cls: 'ranged', hp: 55, atk: 9, armor: 0, pierce: 0, range: 7.5, speed: 2.8, cooldown: 1.8, sight: 11, pop: 1, cost: { wood: 45, gold: 25 }, time: 15, age: 1, key: 'Q', radius: 0.3, bonus: { spear: 4 }, projectile: 'arrow' }),
-  cavalry: U({ id: 'cavalry', name: 'Конный рыцарь', desc: 'Быстрый и живучий. Силён против лучников и осадных машин, боится копий.', cls: 'cavalry', hp: 170, atk: 15, armor: 3, pierce: 3, range: 0.8, speed: 4.6, cooldown: 1.4, sight: 11, pop: 2, cost: { food: 90, gold: 70 }, time: 24, age: 2, key: 'Q', radius: 0.55, bonus: { ranged: 9, siege: 14, worker: 6 } }),
+  cavalry: U({ id: 'cavalry', name: 'Конный рыцарь', desc: 'Быстрый и живучий. Силён против лучников и осадных машин, боится копий.', cls: 'cavalry', hp: 170, atk: 15, armor: 3, pierce: 3, range: 0.8, speed: 4.6, cooldown: 1.4, sight: 11, pop: 2, cost: { food: 90, gold: 70 }, time: 24, age: 2, key: 'Q', radius: 0.55, bonus: { ranged: 9, siege: 14, worker: 6, building: 6 } }),
   catapult: U({ id: 'catapult', name: 'Катапульта', desc: 'Рушит стены, башни и замки издалека. Беззащитна вблизи.', cls: 'siege', hp: 160, atk: 42, armor: 0, pierce: 8, range: 11, minRange: 3, speed: 1.6, cooldown: 4.2, sight: 11, pop: 3, cost: { wood: 180, gold: 120 }, time: 34, age: 3, key: 'Q', radius: 0.75, bonus: { building: 110 }, splash: 1.6, projectile: 'boulder' }),
   bandit: U({ id: 'bandit', name: 'Разбойник', desc: 'Охраняет награбленное.', cls: 'infantry', hp: 90, atk: 9, armor: 1, pierce: 0, range: 0.7, speed: 2.7, cooldown: 1.7, sight: 7, pop: 0, cost: {}, time: 1, age: 1, key: '', radius: 0.34 }),
 };
@@ -88,10 +88,10 @@ export const POP_MAX = 120;
 export const START_RES: Record<Res, number> = { wood: 300, food: 300, stone: 150, gold: 100 };
 
 export type Difficulty = 'easy' | 'normal' | 'hard';
-export const DIFF: Record<Difficulty, { name: string; desc: string; gather: number; workers: number; firstAttack: number; wave: number; waveGrow: number; think: number }> = {
-  easy: { name: 'Оруженосец', desc: 'Враг развивается медленно и нападает поздно.', gather: 0.7, workers: 16, firstAttack: 540, wave: 5, waveGrow: 2, think: 2.2 },
-  normal: { name: 'Рыцарь', desc: 'Честный противник: играет по тем же правилам.', gather: 1, workers: 28, firstAttack: 360, wave: 8, waveGrow: 4, think: 1.2 },
-  hard: { name: 'Король', desc: 'Быстрая экономика и частые атаки. Враг добывает на 30% больше.', gather: 1.3, workers: 38, firstAttack: 270, wave: 10, waveGrow: 6, think: 0.7 },
+export const DIFF: Record<Difficulty, { name: string; desc: string; gather: number; workers: number; firstAttack: number; wave: number; waveGrow: number; think: number; pause: number }> = {
+  easy: { name: 'Оруженосец', desc: 'Враг развивается медленно и нападает поздно.', gather: 0.7, workers: 16, firstAttack: 540, wave: 5, waveGrow: 2, think: 2.2, pause: 170 },
+  normal: { name: 'Рыцарь', desc: 'Честный противник: играет по тем же правилам.', gather: 1, workers: 28, firstAttack: 360, wave: 8, waveGrow: 5, think: 1.2, pause: 120 },
+  hard: { name: 'Король', desc: 'Быстрая экономика и частые атаки. Враг добывает на 30% больше.', gather: 1.3, workers: 38, firstAttack: 270, wave: 10, waveGrow: 7, think: 0.7, pause: 90 },
 };
 export const PLAYER_COLORS = [
   { name: 'Синие', css: '#3d8fe0', hex: 0x2f7fd6 }, { name: 'Красные', css: '#d8433b', hex: 0xc92f2b },

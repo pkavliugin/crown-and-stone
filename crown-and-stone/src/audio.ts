@@ -1,14 +1,15 @@
+import { store } from './store';
 /** Звук целиком синтезируется: ни одного аудиофайла. */
 export type Sfx = 'chop' | 'mine' | 'build' | 'farm' | 'arrow' | 'boulder' | 'clash' | 'thud' | 'impact' | 'death' | 'collapse' | 'built' | 'trained' | 'tech' | 'alarm' | 'click' | 'order' | 'attack' | 'coin' | 'error' | 'win' | 'lose' | 'horn';
 export class Sound {
-  private c: AudioContext | null = null; private out!: GainNode; private mus!: GainNode; private rev!: ConvolverNode; private noise!: AudioBuffer; private last = new Map<string, number>(); private next = 0; private bar = 0; private timer = 0; vol = +(localStorage.getItem('cs-vol') ?? 0.7); music = localStorage.getItem('cs-mus') !== '0'; private calm = 1;
+  private c: AudioContext | null = null; private out!: GainNode; private mus!: GainNode; private rev!: ConvolverNode; private noise!: AudioBuffer; private last = new Map<string, number>(); private next = 0; private bar = 0; private timer = 0; vol = +(store.get('cs-vol') ?? 0.7); music = store.get('cs-mus') !== '0'; private calm = 1;
   /** Браузер разрешает звук только после действия игрока. */
   unlock() {
     if (this.c) { void this.c.resume(); return; } try { this.c = new AudioContext(); } catch { return; } const c = this.c; this.out = c.createGain(); this.out.gain.value = this.vol; const cp = c.createDynamicsCompressor(); this.out.connect(cp).connect(c.destination); this.mus = c.createGain(); this.mus.gain.value = this.music ? 0.5 : 0; this.mus.connect(this.out);
     this.noise = c.createBuffer(1, c.sampleRate, c.sampleRate); const d = this.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const ir = c.createBuffer(2, c.sampleRate * 2.2, c.sampleRate); for (let k = 0; k < 2; k++) { const a = ir.getChannelData(k); for (let i = 0; i < a.length; i++) a[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / a.length, 3); } this.rev = c.createConvolver(); this.rev.buffer = ir; const rg = c.createGain(); rg.gain.value = 0.35; this.rev.connect(rg).connect(this.mus); this.next = c.currentTime + 0.5; this.timer = window.setInterval(() => this.compose(), 400);
   }
-  setVol(v: number) { this.vol = v; localStorage.setItem('cs-vol', String(v)); if (this.c) this.out.gain.value = v; }
-  setMusic(on: boolean) { this.music = on; localStorage.setItem('cs-mus', on ? '1' : '0'); if (this.c) this.mus.gain.linearRampToValueAtTime(on ? 0.5 : 0, this.c.currentTime + 0.6); }
+  setVol(v: number) { this.vol = v; store.set('cs-vol', String(v)); if (this.c) this.out.gain.value = v; }
+  setMusic(on: boolean) { this.music = on; store.set('cs-mus', on ? '1' : '0'); if (this.c) this.mus.gain.linearRampToValueAtTime(on ? 0.5 : 0, this.c.currentTime + 0.6); }
   battle(on: boolean) { this.calm = on ? 0 : 1; }
   private env(g: GainNode, t: number, a: number, peak: number, d: number) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); }
   private n(t: number, f: number, q: number, peak: number, d: number, type: BiquadFilterType = 'bandpass', pan = 0, f2 = f) { const c = this.c!, s = c.createBufferSource(); s.buffer = this.noise; const b = c.createBiquadFilter(); b.type = type; b.frequency.setValueAtTime(f, t); b.frequency.exponentialRampToValueAtTime(f2, t + d); b.Q.value = q; const g = c.createGain(), p = c.createStereoPanner(); p.pan.value = pan; this.env(g, t, 0.003, peak, d); s.connect(b).connect(g).connect(p).connect(this.out); s.start(t, Math.random() * 0.5, d + 0.1); }

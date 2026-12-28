@@ -1,3 +1,4 @@
+import { store } from './store';
 import { Sound, Sfx } from './audio';
 import { Assets } from './render/assets';
 import { View } from './render/view';
@@ -7,10 +8,10 @@ import { Hud } from './ui/hud';
 import { Choice, el } from './ui/menu';
 
 type Mode = { t: 'place'; id: BuildingId } | { t: 'amove' } | null;
-interface Quest { title: string; text: string; reward: string; give: Partial<Record<Res, number>>; ok: (g: Game) => boolean }
+interface Quest { title: string; text: string; touch?: string; reward: string; give: Partial<Record<Res, number>>; ok: (g: Game) => boolean }
 const has = (g: Game, t: BuildingId) => g.w.buildings.some((b) => b.owner === 0 && b.type === t && b.done); const count = (g: Game, f: (u: Unit) => boolean) => g.w.units.filter((u) => u.owner === 0 && f(u)).length;
 const QUESTS: Quest[] = [
-  { title: 'Первые работы', text: 'Обведите крестьян мышью и нажмите правой кнопкой на лес или ягоды. Займите не меньше пяти.', reward: '50 еды', give: { food: 50 }, ok: (g) => count(g, (u) => u.type === 'worker' && u.order?.t === 'gather') >= 5 },
+  { title: 'Первые работы', text: 'Обведите крестьян мышью и нажмите правой кнопкой на лес или ягоды. Займите не меньше пяти.', touch: 'Дважды коснитесь крестьянина, чтобы выбрать всех рядом, потом коснитесь леса или ягод.', reward: '50 еды', give: { food: 50 }, ok: (g) => count(g, (u) => u.type === 'worker' && u.order?.t === 'gather') >= 5 },
   { title: 'Больше рук', text: 'Нажмите на замок и обучите крестьян. Доведите их число до девяти.', reward: '60 дерева', give: { wood: 60 }, ok: (g) => count(g, (u) => u.type === 'worker') >= 9 },
   { title: 'Крыша над головой', text: 'Выделите крестьянина и постройте дом. Дома поднимают предел населения.', reward: '80 дерева', give: { wood: 80 }, ok: (g) => has(g, 'house') },
   { title: 'Ближе к лесу', text: 'Поставьте лесопилку у деревьев, чтобы дерево не носили далеко.', reward: '80 еды', give: { food: 80 }, ok: (g) => has(g, 'lumbermill') },
@@ -22,9 +23,9 @@ const QUESTS: Quest[] = [
 ];
 
 export class Game {
-  readonly w: World; readonly view: View; readonly hud: Hud; sel = new Set<number>(); mode: Mode = null; looted = false; paused = false; speed = 1; private hover: Entity | null = null; private mx = innerWidth / 2; private my = innerHeight / 2; private inside = false; private keys = new Set<string>(); private acc = 0; private last = 0; private raf = 0; private groups = new Map<string, number[]>(); private quest = +(localStorage.getItem('cs-quest-off') ?? 0) ? -1 : 0; private drag: { x: number; y: number; on: boolean } | null = null; private boxEl: HTMLElement; private lastAlert: { x: number; z: number } | null = null; private line: { cx: number; cz: number } | null = null; private ab = new AbortController(); private dlg: HTMLElement | null = null; private lastClick = { t: 0, id: 0 }; private touch = new Map<number, { x: number; y: number }>(); private pinch = 0; private moved = 0; private slow = 0; private combat = -99; private lastHud = 0; private groupTap = { k: '', t: 0 };
+  readonly w: World; readonly view: View; readonly hud: Hud; sel = new Set<number>(); mode: Mode = null; looted = false; paused = false; speed = 1; private hover: Entity | null = null; private mx = innerWidth / 2; private my = innerHeight / 2; private inside = false; private keys = new Set<string>(); private acc = 0; private last = 0; private raf = 0; private groups = new Map<string, number[]>(); private quest = +(store.get('cs-quest-off') ?? 0) ? -1 : 0; private drag: { x: number; y: number; on: boolean } | null = null; private boxEl: HTMLElement; private lastAlert: { x: number; z: number } | null = null; private line: { cx: number; cz: number } | null = null; private ab = new AbortController(); private dlg: HTMLElement | null = null; private lastClick = { t: 0, id: 0 }; private touch = new Map<number, { x: number; y: number }>(); private pinch = 0; private moved = 0; private slow = 0; private combat = -99; private lastHud = 0; private groupTap = { k: '', t: 0 };
   constructor(assets: Assets, readonly canvas: HTMLCanvasElement, readonly ui: HTMLElement, c: Choice, readonly sound: Sound, private exit: (again: boolean) => void) {
-    this.w = new World(c); this.view = new View(this.w, assets, canvas, c.quality); this.hud = new Hud(this, ui, this.view.icons()); this.boxEl = el('div', 'box'); this.boxEl.style.display = 'none'; ui.append(this.boxEl); this.bind(); this.showQuest(); this.sound.play('horn'); this.hud.toast(this.w.map.info.name, 'big', 3500);
+    this.w = new World(c); this.view = new View(this.w, assets, canvas, c.quality); if (innerWidth < innerHeight) this.view.zoom(1.5); /* на вертикальном экране отодвигаем камеру */ this.hud = new Hud(this, ui, this.view.icons()); this.boxEl = el('div', 'box'); this.boxEl.style.display = 'none'; ui.append(this.boxEl); this.bind(); this.showQuest(); this.sound.play('horn'); this.hud.toast(this.w.map.info.name, 'big', 3500);
   }
   start() { this.last = performance.now(); const loop = (t: number) => { this.raf = requestAnimationFrame(loop); this.frame(Math.min(0.1, (t - this.last) / 1000)); this.last = t; }; this.raf = requestAnimationFrame(loop); }
   destroy() { cancelAnimationFrame(this.raf); this.ab.abort(); this.view.dispose(); this.ui.innerHTML = ''; }
@@ -51,7 +52,7 @@ export class Game {
       case 'defeat': if (e.owner !== 0) { this.sound.play('horn'); this.hud.toast(`${['', 'Красные', 'Жёлтые', 'Зелёные'][e.owner]} повержены`, 'big', 4500); } break; case 'end': setTimeout(() => this.end(e.win), 2600); this.sound.play(e.win ? 'win' : 'lose'); break;
     }
   }
-  private showQuest() { this.hud.setQuest(QUESTS[this.quest] ?? null, () => { this.quest = -1; localStorage.setItem('cs-quest-off', '1'); this.showQuest(); }); }
+  private showQuest() { const q = QUESTS[this.quest]; this.hud.setQuest(q && this.touchUi && q.touch ? { ...q, text: q.touch } : q ?? null, () => { this.quest = -1; store.set('cs-quest-off', '1'); this.showQuest(); }); }
   private checkQuest() { const q = QUESTS[this.quest]; if (!q || this.w.tickNo % 10 || !q.ok(this)) return; const r = this.w.players[0].res; for (const k in q.give) r[k as Res] += q.give[k as Res]!; this.sound.play('coin'); this.hud.toast(`Задание выполнено. Награда: ${q.reward}`); this.quest++; this.showQuest(); }
 
   // ---------- приказы ----------
@@ -84,7 +85,7 @@ export class Game {
   private touchUi = matchMedia('(pointer: coarse)').matches;
   private updateHover() { this.hover = this.inside && !this.drag?.on && this.mode?.t !== 'place' && this.touch.size === 0 && !this.dlg ? this.view.pick(this.mx, this.my) : null; }
   private scroll(dt: number) {
-    if (this.dlg) return; const v = this.view.dist * 0.95 * dt; let x = 0, z = 0; const k = this.keys; if (k.has('ArrowLeft')) x--; if (k.has('ArrowRight')) x++; if (k.has('ArrowUp')) z--; if (k.has('ArrowDown')) z++; if (this.inside && !this.touchUi && document.hasFocus() && !this.drag?.on) { const E = 6; if (this.mx < E) x--; if (this.mx > innerWidth - E) x++; if (this.my < E) z--; if (this.my > innerHeight - E) z++; } if (x || z) this.view.pan(x * v, z * v); if (k.has('Comma')) this.view.yaw += dt * 1.6; if (k.has('Slash')) this.view.yaw -= dt * 1.6;
+    if (this.dlg) return; const v = this.view.dist * 0.95 * dt; let x = 0, z = 0; const k = this.keys; if (k.has('ArrowLeft')) x--; if (k.has('ArrowRight')) x++; if (k.has('ArrowUp')) z--; if (k.has('ArrowDown')) z++; if (this.inside && !this.touchUi && document.hasFocus() && !this.drag?.on) { const E = 6; if (this.mx < E) x--; if (this.mx > innerWidth - E) x++; if (this.my < E) z--; if (this.my > innerHeight - E) z++; } if (x || z) this.view.pan(x * v, z * v); if (k.has('Comma')) this.view.yaw += dt * 1.6; if (k.has('Period')) this.view.yaw -= dt * 1.6;
   }
   private bind() {
     const o = { signal: this.ab.signal }, c = this.canvas; let mid: { x: number; y: number } | null = null; const scale = () => (this.view.dist * 1.25) / innerHeight;
@@ -124,7 +125,7 @@ export class Game {
   private window(html: string) { this.dlg?.remove(); const v = el('div', 'veil'), d = el('div', 'dlg panel', html); v.append(d); this.ui.append(v); this.dlg = v; return d; }
   private closeMenu() { this.dlg?.remove(); this.dlg = null; if (this.paused) this.togglePause(); }
   openMenu() {
-    if (this.dlg) return; if (!this.paused) this.togglePause(); const s = this.sound; const d = this.window(`<h2>Привал</h2><label class="row">Громкость <input id="v" type="range" min="0" max="1" step="0.05" value="${s.vol}"></label><label class="row">Музыка <input id="m" type="checkbox" ${s.music ? 'checked' : ''} style="width:20px;height:20px"></label><h3 style="margin:12px 0 8px">Управление</h3><div class="keys"><b>Левая кнопка</b><span>выбрать, рамкой выбрать отряд, двойной щелчок выбирает всех таких же</span><b>Правая кнопка</b><span>идти, добывать, строить, атаковать, точка сбора</span><b>Стрелки, края экрана</b><span>двигать камеру, колесо приближает, «б» и «.» рядом вращают</span><b>Shift</b><span>приказы по очереди, стройка подряд, пять воинов сразу</span><b>Ctrl+1…9</b><span>назначить отряд, 1…9 выбрать его</span><b>Tab, F1, F2, F3</b><span>вкладка стройки, замок, свободный крестьянин, всё войско</span><b>Пробел, P, +</b><span>место боя, пауза, скорость</span></div><div class="btns"><button class="btn go" id="c">Продолжить</button><button class="btn" id="q">Выйти в главное меню</button></div>`.replace('«б» и «.» рядом вращают', 'клавиши «,» и «/» вращают'));
+    if (this.dlg) return; if (!this.paused) this.togglePause(); const s = this.sound; const d = this.window(`<h2>Привал</h2><label class="row">Громкость <input id="v" type="range" min="0" max="1" step="0.05" value="${s.vol}"></label><label class="row">Музыка <input id="m" type="checkbox" ${s.music ? 'checked' : ''} style="width:20px;height:20px"></label><h3 style="margin:12px 0 8px">Управление</h3><div class="keys"><b>Левая кнопка</b><span>выбрать, рамкой выбрать отряд, двойной щелчок выбирает всех таких же</span><b>Правая кнопка</b><span>идти, добывать, строить, атаковать, точка сбора</span><b>Стрелки, края экрана</b><span>двигать камеру, колесо приближает, клавиши «б» и «ю» вращают</span><b>Shift</b><span>приказы по очереди, стройка подряд, пять воинов сразу</span><b>Ctrl+1…9</b><span>назначить отряд, 1…9 выбрать его</span><b>Tab, F1, F2, F3</b><span>вкладка стройки, замок, свободный крестьянин, всё войско</span><b>Пробел, P, +</b><span>место боя, пауза, скорость</span></div><div class="btns"><button class="btn go" id="c">Продолжить</button><button class="btn" id="q">Выйти в главное меню</button></div>`);
     (d.querySelector('#v') as HTMLInputElement).oninput = (e) => s.setVol(+(e.target as HTMLInputElement).value); (d.querySelector('#m') as HTMLInputElement).onchange = (e) => s.setMusic((e.target as HTMLInputElement).checked); (d.querySelector('#c') as HTMLElement).onclick = () => this.closeMenu(); (d.querySelector('#q') as HTMLElement).onclick = () => this.exit(false);
   }
   private end(win: boolean) {
