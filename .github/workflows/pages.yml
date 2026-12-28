@@ -11,11 +11,8 @@ permissions:
   id-token: write
 concurrency: pages
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
     defaults:
       run:
         working-directory: crown-and-stone
@@ -29,5 +26,13 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: crown-and-stone/dist
+  # Отдельная задача: сразу после загрузки GitHub не всегда видит сборку, а так ещё и можно перезапустить одну публикацию.
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
       - id: deploy
         uses: actions/deploy-pages@v5
