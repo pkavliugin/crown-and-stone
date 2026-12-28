@@ -6,7 +6,7 @@ export const ROMAN = ['', 'I', 'II', 'III'];
 /** Под этим именем улучшения открываются в миссиях кампании (список allow). */
 export const UPGRADE = 'upgrade';
 /** Рынок по уровням: сколько золота дают и просят за 100 единиц. */
-export const TRADE = { sell: [0, 60, 65, 70], buy: [0, 130, 120, 110] };
+export const PRICE = { sell: [0, 60, 65, 70], buy: [0, 130, 120, 110] };
 
 export interface LevelUp { cost: Cost; time: number; gain: string; set: Partial<BuildingDef> }
 type Pair = [LevelUp, LevelUp];
@@ -25,6 +25,12 @@ export const LEVELS: Partial<Record<BuildingId, Pair>> = {
   barracks: school({ wood: 120, stone: 80 }, { wood: 180, stone: 120, gold: 80 }), archery: school({ wood: 120, stone: 80 }, { wood: 180, stone: 120, gold: 80 }),
   stables: school({ wood: 140, stone: 90 }, { wood: 200, stone: 140, gold: 100 }), workshop: school({ wood: 180, stone: 120 }, { wood: 240, stone: 180, gold: 120 }, 'Машины строятся'),
   blacksmith: school({ wood: 100, stone: 80 }, { wood: 150, stone: 120, gold: 80 }, 'Улучшения изучаются'),
+  granary: [L({ wood: 80, stone: 40 }, 16, 'Поля рядом дают на 30% больше еды.', { yield: 1.3 }), L({ wood: 120, stone: 80, gold: 40 }, 22, 'Поля рядом дают на 40% больше еды.', { yield: 1.4 })],
+  port: [L({ wood: 150, stone: 80 }, 26, 'Улов и прибыль на 10% больше, суда строятся на 25% быстрее.', { yield: 1.1, work: 1.25 }), L({ wood: 220, stone: 120, gold: 80 }, 34, 'Улов и прибыль на 20% больше, суда строятся на 50% быстрее, чем на первом уровне.', { yield: 1.2, work: 1.5 })],
+  townhall: [L({ wood: 200, stone: 150 }, 36, 'Мест для населения 10, крестьяне обучаются на 15% быстрее.', { pop: 10, work: 1.15 }), L({ wood: 300, stone: 250, gold: 100 }, 46, 'Мест для населения 15, крестьяне обучаются на 30% быстрее, чем на первом уровне.', { pop: 15, work: 1.3 })],
+  academy: school({ wood: 120, stone: 100, gold: 50 }, { wood: 180, stone: 150, gold: 100 }, 'Науки изучаются'),
+  outpost: [L({ wood: 40, stone: 20 }, 10, 'Видит на 3 клетки дальше.', { sight: 22 }), L({ wood: 60, stone: 40 }, 14, 'Видит на 6 клеток дальше, чем на первом уровне.', { sight: 25 })],
+  nomads: [L({ wood: 130, gold: 50 }, 24, 'Конные лучники обучаются на 25% быстрее, табун приносит 12 еды.', { work: 1.25, tax: 12 }), L({ wood: 190, gold: 100 }, 32, 'Конные лучники обучаются на 50% быстрее, чем на первом уровне, табун приносит 16 еды.', { work: 1.5, tax: 16 })],
   tower: [L({ wood: 40, stone: 90 }, 20, 'Урон 14, стреляет дальше.', { atk: 14, range: 10.25 }), L({ wood: 60, stone: 140, gold: 60 }, 26, 'Две стрелы за залп, стреляет ещё дальше.', { atk: 14, range: 11, arrows: 2 })],
   wall: [L({ stone: 10 }, 6, 'Стена выше и толще.'), L({ stone: 18 }, 8, 'Самая крепкая стена.')],
   gate: [L({ wood: 20, stone: 30 }, 10, 'Створки окованы железом.'), L({ wood: 30, stone: 50 }, 14, 'Самые крепкие ворота.')],
