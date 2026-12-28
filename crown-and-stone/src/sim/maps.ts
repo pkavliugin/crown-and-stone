@@ -1,0 +1,138 @@
+import { NodeId } from './defs';
+import { Rng, fbm, vnoise } from './rng';
+
+export type Biome = 'summer' | 'autumn' | 'winter' | 'desert';
+export interface MapInfo { id: string; name: string; desc: string; biome: Biome; size: number; maxPlayers: number }
+export const MAPS: MapInfo[] = [
+  { id: 'valley', name: 'Речная долина', desc: 'Широкая река с тремя бродами делит долину пополам. Кто держит броды, тот держит войну.', biome: 'summer', size: 112, maxPlayers: 2 },
+  { id: 'lakes', name: 'Озёрный край', desc: 'Осенние леса вокруг большого озера. Золото лежит на острове с узкими перешейками.', biome: 'autumn', size: 128, maxPlayers: 4 },
+  { id: 'passes', name: 'Северные перевалы', desc: 'Заснеженные хребты и узкие проходы. Одна стена может остановить целую армию.', biome: 'winter', size: 128, maxPlayers: 4 },
+  { id: 'dunes', name: 'Золотые пески', desc: 'Дерева мало, золота много. Оазис в центре решит исход войны.', biome: 'desert', size: 128, maxPlayers: 4 },
+];
+
+export interface MapNode { type: NodeId; x: number; z: number; v: number }
+export interface MapData {
+  info: MapInfo; n: number; seed: number;
+  /** Высоты в узлах сетки (n+1)². Вода на уровне 0. */
+  height: Float32Array;
+  /** 0 проходимо, 1 вода, 2 скала. */
+  terrain: Uint8Array;
+  starts: { x: number; z: number }[]; nodes: MapNode[]; camps: { x: number; z: number }[];
+}
+const sm = (a: number, b: number, v: number) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+export function generateMap(id: string, seed: number): MapData {
+  const info = MAPS.find((m) => m.id === id) ?? MAPS[0]; const n = info.size, W = n + 1, rng = new Rng(seed);
+  const height = new Float32Array(W * W), rock = new Float32Array(W * W), c = n / 2;
+  const at = (x: number, z: number) => z * W + x;
+  const rot = rng.next() < 0.5 ? 1 : -1;
+  const starts: { x: number; z: number }[] = [];
+  if (id === 'valley') starts.push({ x: 20, z: c - 14 * rot }, { x: n - 20, z: c + 14 * rot });
+  else { const r = n / 2 - 23; for (const k of [0, 2, 1, 3]) { const a = Math.PI / 4 + (k * Math.PI) / 2; starts.push({ x: c + Math.cos(a) * r * 1.16, z: c + Math.sin(a) * r * 1.16 }); } }
+  starts.forEach((s) => { s.x = Math.round(s.x); s.z = Math.round(s.z); });
+
+  const riverX = (z: number) => c + Math.sin(z * 0.075 + 1.2) * 7 * rot + (vnoise(z * 0.06, 3, seed) - 0.5) * 12;
+  const fords = [Math.round(n * 0.18), Math.round(n * 0.5), Math.round(n * 0.82)];
+
+  for (let z = 0; z <= n; z++) for (let x = 0; x <= n; x++) {
+    let h = 0.9 + (fbm(x * 0.035, z * 0.035, 4, seed) - 0.42) * 3.4, r = 0;
+    const edge = Math.min(x, z, n - x, n - z), nx = x - c, nz = z - c, d = Math.hypot(nx, nz);
+    const w1 = fbm(x * 0.06, z * 0.06, 3, seed + 50) - 0.5;
+    if (id === 'valley') {
+      const dr = Math.abs(x - riverX(z)) + w1 * 3; let ford = 0; for (const f of fords) ford = Math.max(ford, 1 - sm(3.5, 7.5, Math.abs(z - f + w1 * 4)));
+      const river = 1 - sm(3.2, 8.5, dr); h = h * (1 - river) + river * (-1.5 * (1 - ford) + 0.16 * ford);
+      r = sm(0.63, 0.72, fbm(x * 0.05, z * 0.05, 3, seed + 9)) * sm(9, 13, Math.abs(x - riverX(z)));
+    } else if (id === 'lakes') {
+      const ring = Math.abs(d + w1 * 12 - 19); const isl = 1 - sm(4, 10, ring); let causeway = 0;
+      for (let k = 0; k < 4; k++) { const a = (k * Math.PI) / 2 + 0.12 * rot; const t = nx * Math.cos(a) + nz * Math.sin(a), s = Math.abs(-nx * Math.sin(a) + nz * Math.cos(a)); if (t > 0) causeway = Math.max(causeway, 1 - sm(2.6, 5.2, s + w1 * 3)); }
+      h = h * (1 - isl) + isl * (-1.7 * (1 - causeway) + 0.3 * causeway);
+      const pond = sm(0.66, 0.74, fbm(x * 0.045 + 40, z * 0.045, 3, seed + 21)) * sm(30, 36, d); h = h * (1 - pond) - 1.2 * pond;
+    } else if (id === 'passes') {
+      const a = Math.atan2(nz, nx); let ridge = 0;
+      for (let k = 0; k < 4; k++) { const ra = (k * Math.PI) / 2; const t = nx * Math.cos(ra) + nz * Math.sin(ra), s = Math.abs(-nx * Math.sin(ra) + nz * Math.cos(ra) + w1 * 9);
+        if (t > 0) { const gap = 1 - sm(3, 6, Math.abs(t - 34 + w1 * 6)); const g2 = sm(11, 15, t); ridge = Math.max(ridge, (1 - sm(2.8, 7, s)) * g2 * (1 - gap)); } }
+      r = ridge; h += 0.5 + 0.3 * Math.cos(a * 4); const ice = (1 - sm(4, 8, d + w1 * 5)); h = h * (1 - ice) - 1.0 * ice;
+    } else {
+      h = 0.7 + (fbm(x * 0.028, z * 0.05, 3, seed) - 0.4) * 3.2 + Math.sin((x * 0.6 + z * 0.35) * 0.35 + w1 * 6) * 0.22;
+      const lake = 1 - sm(5, 10, d + w1 * 7); h = h * (1 - lake) - 1.3 * lake;
+      r = sm(0.66, 0.73, fbm(x * 0.055 + 9, z * 0.055, 3, seed + 5)) * sm(16, 20, d);
+    }
+    // край карты: горы
+    const e = 1 - sm(1.5, 7, edge + w1 * 5); r = Math.max(r, e);
+    // у стартов ровно и сухо
+    for (const s of starts) { const ds = Math.hypot(x - s.x, z - s.z), f = 1 - sm(12, 19, ds); r *= 1 - (1 - sm(11, 16, ds)); h = h * (1 - f) + 1.1 * f; }
+    const calm = id === 'valley' || id === 'lakes' || id === 'dunes' ? 0.15 : 0.25; if (h > 0 && h < calm + 0.2 && r < 0.3 && id !== 'valley') h = Math.max(h, 0.12);
+    height[at(x, z)] = h + r * (2.6 + 3.2 * fbm(x * 0.16, z * 0.16, 3, seed + 77) + (edge < 6 ? 1.6 : 0)); rock[at(x, z)] = r;
+  }
+  const terrain = new Uint8Array(n * n);
+  for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) {
+    const h = (height[at(x, z)] + height[at(x + 1, z)] + height[at(x, z + 1)] + height[at(x + 1, z + 1)]) / 4;
+    const r = Math.max(rock[at(x, z)], rock[at(x + 1, z)], rock[at(x, z + 1)], rock[at(x + 1, z + 1)]);
+    terrain[z * n + x] = r > 0.32 || x < 2 || z < 2 || x > n - 3 || z > n - 3 ? 2 : h < -0.22 ? 1 : 0;
+  }
+  connect(terrain, height, n, starts);
+
+  // ---------- ресурсы ----------
+  const nodes: MapNode[] = [], camps: { x: number; z: number }[] = []; const used = new Uint8Array(n * n);
+  const free = (x: number, z: number, s: number, pad = 0) => { for (let j = z - pad; j < z + s + pad; j++) for (let i = x - pad; i < x + s + pad; i++) if (i < 2 || j < 2 || i >= n - 2 || j >= n - 2 || terrain[j * n + i] || used[j * n + i]) return false; return true; };
+  const place = (type: NodeId, x: number, z: number, s: number) => { for (let j = z; j < z + s; j++) for (let i = x; i < x + s; i++) used[j * n + i] = 1; nodes.push({ type, x, z, v: rng.next() }); };
+  for (const s of starts) for (let j = -5; j <= 5; j++) for (let i = -5; i <= 5; i++) used[(s.z + j) * n + s.x + i] = 1;
+  const cluster = (type: NodeId, cx: number, cz: number, count: number, spread: number, size: number) => {
+    let k = 0; for (let t = 0; t < 260 && k < count; t++) { const a = rng.range(0, 6.283), r = Math.sqrt(rng.next()) * (spread + t * 0.02); const x = Math.round(cx + Math.cos(a) * r), z = Math.round(cz + Math.sin(a) * r); if (free(x, z, size)) { place(type, x, z, size); k++; } }
+  };
+  const desert = info.biome === 'desert';
+  starts.forEach((s) => {
+    const base = Math.atan2(c - s.z, c - s.x); const spot = (da: number, r: number) => ({ x: s.x + Math.cos(base + da) * r, z: s.z + Math.sin(base + da) * r });
+    let p = spot(1.25, 9.5); cluster('berries', p.x, p.z, 7, 2, 1);
+    p = spot(-1.15, 11.5); cluster('gold', p.x, p.z, 3, 2.4, 2);
+    p = spot(-2.05, 11.5); cluster('stone', p.x, p.z, 3, 2.4, 2);
+    p = spot(2.35, 13); cluster('tree', p.x, p.z, 42, 5, 1); p = spot(-2.9, 13); cluster('tree', p.x, p.z, desert ? 22 : 34, 4.5, 1); p = spot(0.45, 14); cluster('tree', p.x, p.z, desert ? 12 : 22, 3.5, 1);
+  });
+  const farFromStarts = (x: number, z: number) => Math.min(...starts.map((s) => Math.hypot(x - s.x, z - s.z)));
+  // спорные богатства
+  if (id === 'lakes' || id === 'dunes') { cluster('gold', c, c, id === 'lakes' ? 5 : 6, id === 'lakes' ? 6 : 15, 2); cluster('stone', c, c, 3, 11, 2); }
+  if (id === 'dunes') cluster('tree', c, c, 60, 15, 1);
+  const extras = Math.round(n / 9); let placed = 0;
+  for (let t = 0; t < 900 && placed < extras; t++) {
+    const x = rng.int(6, n - 8), z = rng.int(6, n - 8); if (farFromStarts(x, z) < 21 || !free(x, z, 2, 2) || nodes.some((q) => (q.type === 'gold' || q.type === 'stone') && Math.hypot(q.x - x, q.z - z) < 11)) continue;
+    const type: NodeId = placed % 3 === 0 ? 'gold' : placed % 3 === 1 ? 'stone' : 'berries'; cluster(type, x, z, type === 'berries' ? 6 : 3, 2.2, type === 'berries' ? 1 : 2); placed++;
+    if (placed % 3 === 0 && camps.length < 5) { for (let q = 0; q < 40; q++) { const a = rng.range(0, 6.28), X = Math.round(x + Math.cos(a) * 6), Z = Math.round(z + Math.sin(a) * 6); if (free(X, Z, 3, 1)) { for (let j = Z - 1; j < Z + 4; j++) for (let i = X - 1; i < X + 4; i++) used[j * n + i] = 1; camps.push({ x: X, z: Z }); break; } } }
+  }
+  let chests = 0; for (let t = 0; t < 500 && chests < 9; t++) { const x = rng.int(5, n - 6), z = rng.int(5, n - 6); if (farFromStarts(x, z) > 20 && free(x, z, 1, 1)) { place('chest', x, z, 1); chests++; } }
+  // леса
+  const dens = desert ? 0.7 : info.biome === 'winter' ? 0.57 : 0.55;
+  for (let z = 3; z < n - 3; z++) for (let x = 3; x < n - 3; x++) {
+    const f = fbm(x * 0.075, z * 0.075, 3, seed + 300); const fs = farFromStarts(x, z); if (fs < 16) continue;
+    const p = sm(dens, dens + 0.09, f) * 0.72 + (desert ? 0.002 : 0.008); if (rng.next() < p && free(x, z, 1) && height[at(x, z)] > 0.3) { used[z * n + x] = 1; nodes.push({ type: 'tree', x, z, v: rng.next() }); }
+  }
+  // лес не должен запирать игроков
+  carve(terrain, nodes, n, starts);
+  return { info, n, seed, height, terrain, starts, nodes, camps };
+}
+
+/** Гарантирует сушу между стартами: прокладывает проход, если карта разорвана. */
+function connect(ter: Uint8Array, h: Float32Array, n: number, starts: { x: number; z: number }[]) {
+  for (let k = 1; k < starts.length; k++) {
+    if (flood(ter, n, starts[0])[starts[k].z * n + starts[k].x]) continue;
+    const a = starts[0], b = starts[k], steps = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z));
+    for (let s = 0; s <= steps; s++) { const x = Math.round(a.x + ((b.x - a.x) * s) / steps), z = Math.round(a.z + ((b.z - a.z) * s) / steps);
+      for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { const X = Math.max(3, Math.min(n - 4, x + i)), Z = Math.max(3, Math.min(n - 4, z + j)); ter[Z * n + X] = 0; const o = Z * (n + 1) + X; h[o] = Math.min(1.4, Math.max(0.2, h[o])); } }
+  }
+}
+export function flood(blocked: Uint8Array, n: number, s: { x: number; z: number }): Uint8Array {
+  const seen = new Uint8Array(n * n), q = [s.z * n + s.x]; seen[q[0]] = 1;
+  while (q.length) { const c = q.pop()!; for (const d of [1, -1, n, -n]) { const e = c + d; if (e >= 0 && e < n * n && !seen[e] && !blocked[e]) { seen[e] = 1; q.push(e); } } } return seen;
+}
+function carve(ter: Uint8Array, nodes: MapNode[], n: number, starts: { x: number; z: number }[]) {
+  // путь наименьшей стоимости: дерево дороже, вода и скалы запрещены
+  const treeAt = new Map<number, MapNode>(); const solid = new Uint8Array(ter);
+  for (const q of nodes) if (q.type === 'tree') treeAt.set(q.z * n + q.x, q); else if (q.type !== 'chest') { const s = q.type === 'berries' ? 1 : 2; for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) solid[(q.z + j) * n + q.x + i] = 1; }
+  const kill = new Set<MapNode>();
+  for (let k = 1; k < starts.length; k++) {
+    const dist = new Float32Array(n * n).fill(1e9), prev = new Int32Array(n * n).fill(-1), S = starts[0].z * n + starts[0].x, G = starts[k].z * n + starts[k].x;
+    const buckets: number[][] = [[S]]; dist[S] = 0;
+    for (let d = 0; d < buckets.length; d++) for (const c of buckets[d] ?? []) { if (dist[c] !== d) continue; for (const o of [1, -1, n, -n]) { const e = c + o; if (e < 0 || e >= n * n || solid[e]) continue; const nd = d + (treeAt.has(e) ? 5 : 1); if (nd < dist[e]) { dist[e] = nd; prev[e] = c; (buckets[nd] ??= []).push(e); } } }
+    for (let c = G; c >= 0 && c !== S; c = prev[c]) for (const o of [0, 1, -1, n, -n, n + 1, -n - 1]) { const t = treeAt.get(c + o); if (t) kill.add(t); }
+  }
+  for (let i = nodes.length - 1; i >= 0; i--) if (kill.has(nodes[i])) nodes.splice(i, 1);
+}
