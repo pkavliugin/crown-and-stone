@@ -1,0 +1,80 @@
+import * as THREE from 'three';
+
+/** Общие для всех материалов uniform-переменные. */
+export const G = {
+  uTime: { value: 0 }, uFow: { value: null as THREE.Texture | null }, uN: { value: 128 }, uSnow: { value: 0 }, uFowOn: { value: 1 }, uHeight: { value: null as THREE.Texture | null }, uGround: { value: null as THREE.Texture | null },
+  uSun: { value: new THREE.Vector3(0.5, 0.8, 0.3) }, uCloud: { value: 0.22 },
+};
+export const GLSL_NOISE = /* glsl */ `
+float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
+float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }
+float fbm(vec2 p){ float s=0.,a=.5; for(int i=0;i<4;i++){ s+=a*vn(p); p=mat2(1.6,1.2,-1.2,1.6)*p; a*=.5; } return s; }`;
+export const GLSL_FOW = /* glsl */ `
+uniform sampler2D uFow; uniform float uN; uniform float uFowOn; uniform float uCloud;
+vec3 applyFow(vec3 c, vec3 wp){
+  if(uFowOn<.5) return c;
+  vec2 uv=wp.xz/uN; float t=1./uN; vec2 f=(texture2D(uFow,uv).rg*2.+texture2D(uFow,uv+vec2(t,0)).rg+texture2D(uFow,uv-vec2(t,0)).rg+texture2D(uFow,uv+vec2(0,t)).rg+texture2D(uFow,uv-vec2(0,t)).rg)/6.;
+  float cl=smoothstep(.35,.7,vn(wp.xz*.045+vec2(uTime*.018,uTime*.011))*.65+vn(wp.xz*.11+uTime*.02)*.35); c*=1.-uCloud*cl;
+  float ex=smoothstep(.15,.85,f.r), vi=smoothstep(.1,.9,f.g); float l=dot(c,vec3(.3,.55,.15)); vec3 dim=mix(c,vec3(l)*vec3(.8,.92,1.1),.55)*.42; c=mix(dim,c,vi);
+  float m=fbm(wp.xz*.09+vec2(uTime*.02,-uTime*.013)); vec3 mist=mix(vec3(.018,.024,.038),vec3(.07,.085,.115),m*m*1.5); return mix(mist,c,ex);
+}`;
+const VERT_PARS = /* glsl */ `attribute vec4 acol; varying vec4 vCol; varying vec3 vWP; varying vec3 vWN; uniform float uTime;`;
+const FRAG_PARS = /* glsl */ `varying vec4 vCol; varying vec3 vWP; varying vec3 vWN; uniform float uTime; uniform float uSnow; uniform vec3 uTeam; ${GLSL_NOISE} ${GLSL_FOW}
+vec3 lin(vec3 c){ return pow(c,vec3(2.2)); }`;
+
+export interface MatOpt { team?: THREE.Color; wind?: number; tint?: boolean; snow?: number; unit?: { tex: THREE.Texture }; ghost?: boolean; rough?: number; emissive?: number; leaf?: boolean }
+const UNIT_PARS = /* glsl */ `
+attribute vec4 aJoint; attribute vec4 aWeight; attribute float aTool; attribute vec4 iA; attribute vec4 iB; attribute vec4 iC; uniform highp sampler2D uBones; varying vec4 vI;
+mat4 boneAt(float j,int f){ int x=int(j+.5)*3; vec4 a=texelFetch(uBones,ivec2(x,f),0),b=texelFetch(uBones,ivec2(x+1,f),0),c=texelFetch(uBones,ivec2(x+2,f),0); return mat4(a.x,b.x,c.x,0.,a.y,b.y,c.y,0.,a.z,b.z,c.z,0.,a.w,b.w,c.w,1.); }
+mat4 skinAt(int f){ mat4 m=boneAt(aJoint.x,f)*aWeight.x; if(aWeight.y>0.) m+=boneAt(aJoint.y,f)*aWeight.y; if(aWeight.z>0.) m+=boneAt(aJoint.z,f)*aWeight.z; if(aWeight.w>0.) m+=boneAt(aJoint.w,f)*aWeight.w; m[3][3]=1.; return m; }
+mat4 unitM(){ mat4 m=skinAt(int(iB.x+.5)); if(iB.z>.001){ mat4 q=skinAt(int(iB.y+.5)); m=m*(1.-iB.z)+q*iB.z; } float c=cos(iA.w),s=sin(iA.w); return mat4(c,0.,-s,0.,0.,1.,0.,0.,s,0.,c,0.,iA.x,iA.y,iA.z,1.)*m; }`;
+
+function patch(m: THREE.Material, o: MatOpt, depth: boolean) {
+  const team = { value: o.team ?? new THREE.Color(1, 1, 1) };
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, { uTime: G.uTime, uFow: G.uFow, uN: G.uN, uFowOn: G.uFowOn, uCloud: G.uCloud, uTeam: team, uSnow: o.snow === 0 ? { value: 0 } : G.uSnow }); if (o.unit) s.uniforms.uBones = { value: o.unit.tex };
+    const wind = o.wind ? `{ vec3 wp0=(modelMatrix${o.unit ? '' : '\n#ifdef USE_INSTANCING\n*instanceMatrix\n#endif\n'}*vec4(0.,0.,0.,1.)).xyz; float k=max(0.,transformed.y); float w=sin(uTime*1.7+wp0.x*.35+wp0.z*.27)*.6+sin(uTime*3.1+wp0.x*1.3+position.x*2.)*.25; transformed.xz+=vec2(.8,.5)*w*k*k*${o.wind.toFixed(4)}; }` : '';
+    if (o.leaf) s.uniforms.uLeaf = { value: leafTexture() };
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${o.leaf ? 'attribute vec2 aUv; varying vec2 vLeaf;' : ''}${depth ? 'uniform float uTime;' : VERT_PARS}\n${o.unit ? UNIT_PARS : ''}${o.tint && !depth ? 'attribute vec4 aTint; varying vec4 vTint;' : ''}`);
+    s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n${o.leaf ? 'vLeaf=aUv;' : ''}${o.unit ? `if(aTool>.5&&abs(aTool-iB.w)>.5) transformed=vec3(0.,-99.,0.); else transformed=(unitM()*vec4(position,1.)).xyz;` : ''}${wind}`);
+    if (o.unit && !depth) s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal=normalize(mat3(unitM())*normal);');
+    if (depth) { if (o.leaf) s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vLeaf; uniform sampler2D uLeaf;').replace('#include <map_fragment>', '#include <map_fragment>\nif(vLeaf.x>=0.&&texture2D(uLeaf,vLeaf).a<.45) discard;'); return; }
+    s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>\n vCol=acol; ${o.unit ? 'vI=iC;' : ''}${o.tint ? 'vTint=aTint;' : ''} { vec4 w=vec4(transformed,1.); vec3 nn=objectNormal;\n#ifdef USE_INSTANCING\n w=instanceMatrix*w; nn=mat3(instanceMatrix)*nn;\n#endif\n vWP=(modelMatrix*w).xyz; vWN=normalize(mat3(modelMatrix)*nn); }`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${FRAG_PARS}\n${o.tint ? 'varying vec4 vTint;' : ''}${o.unit ? 'varying vec4 vI;' : ''}${o.leaf ? 'varying vec2 vLeaf; uniform sampler2D uLeaf;' : ''}`);
+    if (o.leaf) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal=normalize(vNormal);');
+    s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', /* glsl */ `
+      ${o.leaf ? 'float lf=1.; if(vLeaf.x>=0.){ vec4 lt=texture2D(uLeaf,vLeaf); if(lt.a<.42) discard; lf=.55+.75*lt.r; }' : ''}
+      vec3 base=vCol.rgb; ${o.tint ? 'if(vCol.g>vCol.r*1.08&&vCol.g>vCol.b*1.12&&vCol.a<.5){ base=vTint.rgb*(.42+.85*vCol.g); } if(vTint.a>1.5) base=vTint.rgb*(.3+1.25*vCol.g); else base*=vTint.a;' : ''}
+      vec3 tc=${o.unit ? 'vI.rgb' : 'uTeam'}; vec3 alb=lin(base); alb=mix(alb,tc*pow(base.r,1.7)*1.05,smoothstep(.4,.6,vCol.a));
+      float gr=vn(vWP.xz*3.1+vWP.y*2.3)*.6+vn(vWP.xy*7.+vWP.z*5.)*.4; alb*=.86+.28*gr;
+      float sn=uSnow*smoothstep(.45,.75,normalize(vWN).y+(gr-.5)*.35); alb=mix(alb,vec3(.86,.91,.98),sn*${(o.unit ? 0 : (o.snow ?? 1)).toFixed(2)});
+      ${o.unit ? 'alb=mix(alb,vec3(1.,.25,.15),vI.a*.6);' : ''}
+      ${o.leaf ? 'alb*=lf;' : ''}
+      diffuseColor.rgb=alb;`);
+    s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `#include <opaque_fragment>
+      { float rim=pow(1.-max(0.,dot(normal,normalize(vViewPosition))),3.)*max(0.,normalize(vWN).y*.6+.4); gl_FragColor.rgb+=diffuseColor.rgb*rim*${o.unit ? '.9' : '.35'}; }
+      ${o.ghost ? '' : 'gl_FragColor.rgb=applyFow(gl_FragColor.rgb,vWP);'}`);
+  };
+  m.customProgramCacheKey = () => JSON.stringify([depth, o.wind, o.tint, o.snow, !!o.unit, o.ghost, o.leaf]);
+}
+export function makeMaterial(o: MatOpt = {}): THREE.MeshStandardMaterial { const m = new THREE.MeshStandardMaterial({ roughness: o.rough ?? 0.82, metalness: 0 }); if (o.ghost) { m.transparent = true; m.opacity = 0.6; m.depthWrite = false; } if (o.leaf) m.side = THREE.DoubleSide; patch(m, o, false); return m; }
+export function makeDepth(o: MatOpt): THREE.MeshDepthMaterial { const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.BasicDepthPacking }); if (o.leaf) m.side = THREE.DoubleSide; patch(m, o, true); return m; }
+
+let leafTex: THREE.Texture | null = null;
+/** Веточка с листьями: r хранит светотень, a хранит форму. */
+function leafTexture(): THREE.Texture {
+  if (leafTex) return leafTex; const S = 128, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d')!; let k = 7; const rnd = () => ((k = (k * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 80; i++) { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * S * 0.4, l = S * (0.075 + rnd() * 0.05), v = Math.round(90 + (i / 80) * 165); x.save(); x.translate(S / 2 + Math.cos(a) * r, S / 2 + Math.sin(a) * r); x.rotate(a + (rnd() - 0.5) * 1.6); x.fillStyle = `rgb(${v},${v},${v})`; x.beginPath(); x.moveTo(-l, 0); x.quadraticCurveTo(0, -l * 0.62, l, 0); x.quadraticCurveTo(0, l * 0.62, -l, 0); x.fill(); x.restore(); }
+  const t = new THREE.CanvasTexture(c); t.anisotropy = 4; t.colorSpace = THREE.NoColorSpace; return (leafTex = t);
+}
+
+/** Набор одинаковых предметов: матрицы и оттенки обновляются только для видимых. */
+export class Batch {
+  readonly mesh: THREE.InstancedMesh; private tint: THREE.InstancedBufferAttribute; count = 0;
+  constructor(geo: THREE.BufferGeometry, mat: THREE.Material, depth: THREE.Material | null, readonly cap: number, shadow = true) {
+    const g = geo.clone(); this.tint = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); this.tint.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aTint', this.tint); this.mesh = new THREE.InstancedMesh(g, mat, cap); this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.mesh.frustumCulled = false; this.mesh.castShadow = shadow; this.mesh.receiveShadow = true; if (depth) this.mesh.customDepthMaterial = depth;
+  }
+  begin() { this.count = 0; }
+  add(m: THREE.Matrix4, r = 1, g = 1, b = 1, a = 1) { if (this.count >= this.cap) return; m.toArray(this.mesh.instanceMatrix.array, this.count * 16); const t = this.tint.array as Float32Array, o = this.count++ * 4; t[o] = r; t[o + 1] = g; t[o + 2] = b; t[o + 3] = a; }
+  end() { this.mesh.count = this.count; this.mesh.visible = this.count > 0; if (this.count) { this.mesh.instanceMatrix.clearUpdateRanges(); this.mesh.instanceMatrix.addUpdateRange(0, this.count * 16); this.mesh.instanceMatrix.needsUpdate = true; this.tint.clearUpdateRanges(); this.tint.addUpdateRange(0, this.count * 4); this.tint.needsUpdate = true; } }
+}
