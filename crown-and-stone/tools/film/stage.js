@@ -77,7 +77,7 @@ export async function stage(canvas) {
   api.march = (us, dx, dz, sp) => { for (const u of us) { u.px = u.x; u.pz = u.z; u.x += dx * sp * DT; u.z += dz * sp * DT; } };
   // камни катапульт: круглые и горящие
   const bp = v.boulderB.mesh.geometry.attributes.position; for (let i = 0; i < bp.count; i++) { const q = new THREE.Vector3().fromBufferAttribute(bp, i), l = q.length() || 1; q.multiplyScalar(0.1 / l); bp.setXYZ(i, q.x, q.y, q.z); }
-  v.boulderB.mesh.material.emissive?.set(0xff5a14).multiplyScalar(1.1);
+  v.boulderB.mesh.material.emissive?.set(0xff7a2a).multiplyScalar(3);
   api.trails = () => { for (const [i, p] of v.boulderB.spots.entries()) { v.fx.fire(p.x, p.y, p.z, 1.3); v.fx.fire(p.x, p.y, p.z, 0.9); if (i % 2 === (Math.random() * 2 | 0)) v.fx.smoke(p.x, p.y, p.z, 0.9, 0.7); } };
   const badd = v.boulderB.add.bind(v.boulderB), bbeg = v.boulderB.begin.bind(v.boulderB); v.boulderB.spots = []; v.boulderB.begin = () => { v.boulderB.spots = []; bbeg(); }; v.boulderB.add = (m, ...a) => { v.boulderB.spots.push(new THREE.Vector3().setFromMatrixPosition(m)); badd(m, ...a); };
   return api;
@@ -89,9 +89,9 @@ const hosts = (S) => { const T = Math.PI; for (const x of [62, 81, 100]) { S.blo
 /** Кадры ролика: подготовка, длина в секундах и положение камеры в доле k от 0 до 1. Для вертикального экрана q.tall подвигает камеру. */
 export const SHOTS = {
   river: { sec: 6.5, prep: (S) => S.run(1), cam: (k, tall) => ({ p: L3([27, 3.4, 131], [47, 12, 102], ease(k)), l: L3([62, 7, 70], [80, 9, 57], ease(k)), R: 46, f: L3([46, 0, 108], [70, 0, 76], k), fov: tall ? 56 : 38 }) },
-  castle: { sec: 6, prep: (S) => S.run(1), cam: (k, tall) => { const a = mix(0.95, 0.28, ease(k)), r = mix(33, 27, k); const o = tall ? 0 : mix(7.6, 6.2, k); /* замок справа: слева название игры */ return { p: [80 + Math.sin(a) * r, mix(11, 17, k), 57 + Math.cos(a) * r], l: [80 - Math.cos(a) * o, mix(9.4, 11.4, k), 57 + Math.sin(a) * o], R: 34, f: [80, 0, 62], fov: tall ? 54 : 40 }; } },
+  castle: { sec: 6, prep: (S) => S.run(1), cam: (k, tall) => { const a = mix(0.95, 0.28, ease(k)), r = mix(33, 27, k); const o = tall ? 0 : mix(7.6, 6.2, k); /* замок справа: слева название игры */ return { p: [80 + Math.sin(a) * r, mix(11, 17, k), 57 + Math.cos(a) * r], l: [80 - Math.cos(a) * o, mix(10.2, 12.6, k), 57 + Math.sin(a) * o], R: 34, f: [80, 0, 62], fov: tall ? 54 : 40 }; } },
   march: { sec: 6, prep: (S) => { hosts(S); for (const u of S.w.units) if (u.owner) S.w.give(u, { t: 'move', x: u.x, z: u.z - 28 }); S.run(0.6); }, cam: (k, tall) => ({ p: L3([106, 3, 131], [96, 7.5, 126], ease(k)), l: L3([78, 5, 88], [79, 5, 80], k), R: 38, f: L3([88, 0, 116], [84, 0, 106], k), fov: tall ? 56 : 38 }) },
   battle: { sec: 7.5, prep: (S) => { hosts(S); for (const u of S.w.units) { if (u.owner) { u.z -= 13; u.pz = u.z; } S.w.give(u, { t: 'amove', x: u.x, z: u.owner ? 90 : 110 }); } const walls = S.w.buildings.filter((b) => b.z > 84 && (b.type === 'wall' || b.type === 'tower')); S.w.units.filter((u) => u.type === 'catapult').forEach((u, i) => { u.z = u.pz = 107.5; u.def = { ...u.def, range: 30, minRange: 0, cooldown: 2.6 }; S.w.give(u, { t: 'attack', id: walls[(i * 7 + 5) % walls.length].id }); }); S.run(4.5); },
     /** Пожары на поле и в городе. */ fires: [[70, 101, 0.8], [88, 98, 0.7], [79, 106, 0.6], [94, 104, 0.6], [62, 84, 1.2], [72, 80, 1.5], [90, 81, 1.4], [84, 73, 1.3]],
-    cam: (k, tall) => ({ p: L3([107, 5.5, 111], [98, 15, 121], ease(k)), l: L3([80, 2.5, 95], [79, 4, 82], ease(k)), R: 40, f: [82, 0, 99], fov: tall ? 56 : 38 }) },
+    cam: (k, tall) => ({ p: L3([107, 5.5, 111], [97, 13, 119], ease(k)), l: L3([80, 4, 95], [79, 6.4, 82], ease(k)), R: 40, f: [82, 0, 99], fov: tall ? 56 : 38 }) },
 };

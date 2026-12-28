@@ -27,5 +27,5 @@ async function play(c: Choice) {
 }
 const click = () => { sound.unlock(); sound.play('click'); };
 function campaign(pick?: number) { showCampaign(ui, (c) => void play(c), menu, click, pick); }
-function menu() { showMenu(ui, (c) => void play(c), click, () => campaign(), load()); }
+function menu() { const ready = load(); ready.catch(() => {}); showMenu(ui, (c) => void play(c), click, () => campaign(), ready); }
 const q = new URLSearchParams(location.search); if (import.meta.env.DEV && q.has('dev')) void import('./dev').then((m) => m.dev(canvas, BASE, q)); else menu();
