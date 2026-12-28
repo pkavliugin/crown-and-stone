@@ -24,8 +24,8 @@ function terrain(w) {
   for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) { const h = (H[at(x, z)] + H[at(x + 1, z + 1)]) / 2; m.terrain[z * n + x] = rock[at(x, z)] > 0.34 ? 2 : h < -0.22 ? 1 : 0; }
 }
 
-function town(w) {
-  const add = (t, x, z, o = 0, lvl = 3) => { const b = w.addBuilding(t, o, x, z, true); while (b.lvl < lvl && w.raise) { const l = b.lvl; w.raise(b, l + 1); if (b.lvl === l) break; } return b; };
+function town(w, own) {
+  const add = (t, x, z, o = own, lvl = 3) => { const b = w.addBuilding(t, o, x, z, true); while (b.lvl < lvl && w.raise) { const l = b.lvl; w.raise(b, l + 1); if (b.lvl === l) break; } return b; };
   add('castle', CX - 2, CZ - 2);
   for (let x = X0; x < X1; x += 2) { if ((x - X0) % 12) add('wall', x, Z0); else add('tower', x, Z0); if (x === 78 || x === 82) add('tower', x, Z1); else if (x === 80) add('gate', x, Z1); else if ((x - X0) % 12) add('wall', x, Z1); else add('tower', x, Z1); }
   for (let z = Z0 + 2; z < Z1; z += 2) for (const x of [X0, X1]) add((z - Z0) % 10 ? 'wall' : 'tower', x, z);
@@ -33,42 +33,53 @@ function town(w) {
   const spots = [['church', 66, 66], ['townhall', 88, 68], ['fountain', 80, 70], ['column', 80, 75], ['academy', 91, 47], ['market', 70, 76], ['tavern', 86, 77], ['barracks', 60, 47], ['blacksmith', 98, 76], ['stables', 98, 64], ['masters', 74, 71]];
   for (const [t, x, z] of spots) add(t, x, z);
   const free = (x, z) => { for (let j = z - 0; j < z + 2; j++) for (let i = x; i < x + 2; i++) if (w.occ[j * w.n + i]) return false; return Math.abs(x + 1 - 81) > 3 && Math.hypot(x + 1 - CX, (z + 1 - CZ) * 1.1) > 11; };
-  for (const z of [47, 52, 57, 62, 67, 72, 77, 81]) for (const dz of [0]) for (let x = X0 + 3; x < X1 - 3; x += 2) if (((x - X0) % 9) !== 7 && free(x, z + dz) && rnd() > 0.07) add('house', x, z + dz, 0, 1 + (rnd() * 3 | 0));
+  for (const z of [47, 52, 57, 62, 67, 72, 77, 81]) for (const dz of [0]) for (let x = X0 + 3; x < X1 - 3; x += 2) if (((x - X0) % 9) !== 7 && free(x, z + dz) && rnd() > 0.07) add('house', x, z + dz, own, 1 + (rnd() * 3 | 0));
   // деревни и поля за стеной
-  const V = [[112, 70, 'windmill'], [116, 84, 'windmill'], [48, 70, 'windmill'], [122, 58, 'granary'], [112, 50, 'windmill'], [46, 92, 'lumbermill']]; for (const [x, z, t] of V) { add(t, x, z); for (const [i, j] of [[4, 0], [4, 4], [0, 4], [-4, 1], [-4, 5], [0, -4], [4, -4], [8, 1], [8, 5]]) if (land(w, x + i, z + j, 3)) add('farm', x + i, z + j, 0, 1); for (let k = 0; k < 14; k++) { const i = x + (rnd() * 22 - 9 | 0), j = z + (rnd() * 18 - 8 | 0); if (land(w, i, j, 2)) add('house', i, j, 0, 1 + (rnd() * 2 | 0)); } }
+  const V = [[112, 70, 'windmill'], [116, 84, 'windmill'], [48, 70, 'windmill'], [122, 58, 'granary'], [112, 50, 'windmill'], [46, 92, 'lumbermill']]; for (const [x, z, t] of V) { add(t, x, z); for (const [i, j] of [[4, 0], [4, 4], [0, 4], [-4, 1], [-4, 5], [0, -4], [4, -4], [8, 1], [8, 5]]) if (land(w, x + i, z + j, 3)) add('farm', x + i, z + j, own, 1); for (let k = 0; k < 14; k++) { const i = x + (rnd() * 22 - 9 | 0), j = z + (rnd() * 18 - 8 | 0); if (land(w, i, j, 2)) add('house', i, j, own, 1 + (rnd() * 2 | 0)); } }
 }
 const land = (w, x, z, s) => { for (let j = z; j < z + s; j++) for (let i = x; i < x + s; i++) if (i < 4 || j < 4 || i > w.n - 4 || j > w.n - 4 || w.map.terrain[j * w.n + i] || w.occ[j * w.n + i] || (Math.abs(i - 81) < 34 && j > 86 && s < 9) || (i > X0 - 2 && i < X1 + 4 && j > Z0 - 2 && j < Z1 + 4)) return false; return true; };
-function woods(w) {
-  const n = w.n, H = w.map.height; for (let z = 3; z < n - 3; z++) for (let x = 3; x < n - 3; x++) { const f = fbm(x * 0.07, z * 0.07, 3, 300), c = z * n + x; if (w.map.terrain[c] || w.occ[c] || H[z * (n + 1) + x] < 0.3) continue; const inTown = x > X0 - 4 && x < X1 + 6 && z > Z0 - 4 && z < Z1 + 6, field = Math.abs(x - 82) < 36 && z > 86; const p = inTown ? (x > X0 + 2 && x < X1 && z > Z0 + 2 && z < Z1 ? 0.03 : 0) : field ? (Math.abs(x - 82) > 30 ? 0.12 : 0) : sm(0.42, 0.56, f) * 0.75 + 0.02; if (rnd() < p) w.addNode('tree', x, z, rnd()); }
+function woods(w, dens = 1) {
+  const n = w.n, H = w.map.height; for (let z = 3; z < n - 3; z++) for (let x = 3; x < n - 3; x++) { const f = fbm(x * 0.07, z * 0.07, 3, 300), c = z * n + x; if (w.map.terrain[c] || w.occ[c] || H[z * (n + 1) + x] < 0.3) continue; const inTown = x > X0 - 4 && x < X1 + 6 && z > Z0 - 4 && z < Z1 + 6, field = Math.abs(x - 82) < 36 && z > 86; const p = inTown ? (x > X0 + 2 && x < X1 && z > Z0 + 2 && z < Z1 ? 0.03 : 0) : field ? (Math.abs(x - 82) > 30 ? 0.12 : 0) : sm(0.42, 0.56, f) * 0.75 + 0.02; if (rnd() < p * dens) w.addNode('tree', x, z, rnd()); }
 }
 
+/** Цвета неба по краям: у горизонта вдали от солнца и у солнца, середина, верх, облака, блеск солнца, дымка. */
+export const SKIES = {
+  dusk: { lo0: [0.62, 0.46, 0.44], lo1: [1.7, 0.86, 0.36], mi0: [0.3, 0.38, 0.52], mi1: [0.86, 0.62, 0.46], top: [0.1, 0.19, 0.36], cl0: [0.33, 0.3, 0.38], cl1: [1.5, 0.82, 0.46], glow: [1.6, 0.75, 0.26], hz0: [0.5, 0.46, 0.52], hz1: [1.5, 0.82, 0.42], sunC: 0xffb872, sunI: 6.2, hemi: 0xa9b8e0, grade: [1.05, 0.99, 0.93] },
+  day: { lo0: [0.72, 0.8, 0.84], lo1: [1.25, 1.12, 0.86], mi0: [0.36, 0.55, 0.74], mi1: [0.62, 0.74, 0.82], top: [0.12, 0.3, 0.55], cl0: [0.55, 0.6, 0.68], cl1: [1.35, 1.25, 1.08], glow: [0.9, 0.7, 0.4], hz0: [0.6, 0.7, 0.78], hz1: [1.1, 0.98, 0.78], sunC: 0xffe0ae, sunI: 6, hemi: 0xb4cdf0, grade: [1.02, 1, 0.97] },
+  gold: { lo0: [0.66, 0.7, 0.72], lo1: [1.6, 1.05, 0.62], mi0: [0.34, 0.5, 0.64], mi1: [0.8, 0.72, 0.62], top: [0.1, 0.25, 0.44], cl0: [0.5, 0.5, 0.58], cl1: [1.5, 1.1, 0.76], glow: [1.3, 0.8, 0.4], hz0: [0.56, 0.62, 0.68], hz1: [1.4, 1.0, 0.68], sunC: 0xffcf92, sunI: 7.4, hemi: 0xa8c4ee, grade: [1.05, 1, 0.93] },
+  sand: { lo0: [0.86, 0.66, 0.46], lo1: [1.6, 1.0, 0.5], mi0: [0.4, 0.55, 0.62], mi1: [0.95, 0.76, 0.5], top: [0.1, 0.32, 0.48], cl0: [0.6, 0.45, 0.38], cl1: [1.5, 1.05, 0.66], glow: [1.4, 0.8, 0.3], hz0: [0.78, 0.6, 0.44], hz1: [1.45, 0.92, 0.5], sunC: 0xffcb85, sunI: 6.2, hemi: 0xaecae8, grade: [1.04, 1, 0.94] },
+  frost: { lo0: [0.42, 0.52, 0.68], lo1: [1.3, 0.8, 0.62], mi0: [0.2, 0.32, 0.5], mi1: [0.6, 0.58, 0.66], top: [0.05, 0.13, 0.3], cl0: [0.28, 0.34, 0.46], cl1: [1.2, 0.84, 0.72], glow: [1.2, 0.6, 0.35], hz0: [0.38, 0.5, 0.68], hz1: [1.05, 0.76, 0.66], sunC: 0xffc09a, sunI: 5.4, hemi: 0x9dbcf2, grade: [0.97, 1, 1.06] },
+};
 const SKY = /* glsl */ `
+uniform vec3 lo0,lo1,mi0,mi1,top,cl0,cl1,glow,hz0,hz1;
 vec3 sky(vec3 d, vec3 s, float T){
   float sd=max(0.,dot(d,s)), e=max(d.y,0.), w=pow(max(0.,dot(normalize(d.xz+1e-5),normalize(s.xz)))*.5+.5,3.);
-  vec3 low=mix(vec3(.62,.46,.44),vec3(1.7,.86,.36),w), mid=mix(vec3(.30,.38,.52),vec3(.86,.62,.46),w*.8), top=vec3(.10,.19,.36);
-  vec3 c=mix(low,mid,smoothstep(0.,.16,e)); c=mix(c,top,smoothstep(.08,.62,e)); c+=vec3(1.6,.75,.26)*pow(sd,9.)*.55+vec3(3.,1.9,.9)*pow(sd,90.)*.9+vec3(14.,10.,6.)*smoothstep(.9993,.9997,sd);
+  vec3 low=mix(lo0,lo1,w), mid=mix(mi0,mi1,w*.8);
+  vec3 c=mix(low,mid,smoothstep(0.,.16,e)); c=mix(c,top,smoothstep(.08,.62,e)); c+=glow*pow(sd,9.)*.55+vec3(3.,1.9,.9)*pow(sd,90.)*.9+vec3(14.,10.,6.)*smoothstep(.9993,.9997,sd);
   vec2 q=d.xz/(e+.09)*.55; q+=T*vec2(.012,.004); float a=fbm(q*1.1+3.),b=fbm(q*2.7+a*2.); float cl=smoothstep(.46,.78,a*.68+b*.42)*smoothstep(.0,.10,e); float edge=clamp((a*.68+b*.42-.46)*2.6,0.,1.);
-  vec3 lit=mix(vec3(1.5,.82,.46)*(.5+1.1*w),vec3(.33,.30,.38),edge); c=mix(c,lit+vec3(2.,1.,.4)*pow(sd,14.)*(1.-edge),cl*.86); return c; }
+  vec3 lit=mix(cl1*(.5+1.1*w),cl0,edge); c=mix(c,lit+vec3(2.,1.,.4)*pow(sd,14.)*(1.-edge),cl*.86); return c; }
 float ridge(float a,float f,float s){ float p=a*f; return fbm(vec2(p,s))*.75+abs(fbm(vec2(p*2.3,s+7.))-.5)*.55; }`;
 
-export async function stage(canvas) {
-  const w = new World({ map: 'valley', seed: 7, opponents: 1, difficulty: 'normal', big: true }); for (const p of w.players) p.ai = null;
+/** o.map: край (valley, lakes, dunes, passes); o.sky: из SKIES; o.owner: чей город; o.sun: откуда светит; o.build(w): своя местность вместо города у реки; o.view(v): правки до первого кадра. */
+export async function stage(canvas, o = {}) {
+  const K = SKIES[o.sky ?? 'dusk'], cols = {}; for (const k of ['lo0', 'lo1', 'mi0', 'mi1', 'top', 'cl0', 'cl1', 'glow', 'hz0', 'hz1']) cols[k] = { value: new THREE.Vector3(...K[k]) }; if (o.sun) SUN.set(...o.sun).normalize(); if (o.seed) seed = o.seed;
+  const w = new World({ map: o.map ?? 'valley', seed: 7, opponents: 1, difficulty: 'normal', big: true }); for (const p of w.players) p.ai = null;
   for (const q of [...w.nodes]) w.removeNode(q); w.sites.length = 0; for (const b of [...w.buildings]) w.removeBuilding(b); for (const u of [...w.units]) w.leave(u); w.map.camps.length = 0;
-  terrain(w); w.occ.fill(0); for (let i = 0; i < w.pass.length; i++) { w.pass[i] = w.map.terrain[i] ? 0 : 1; w.sea[i] = w.map.terrain[i] === 1 ? 1 : 0; } w.groundVersion++; w.reveal = true; w.conclude = () => {};
-  town(w); woods(w); w.recount?.(); w.events.length = 0;
-  const v = new View(w, await Assets.load('/assets/'), canvas, 'high'); G.uSun.value.copy(SUN); G.uFowOn.value = 0;
+  (o.build?.terrain ?? terrain)(w); w.occ.fill(0); for (let i = 0; i < w.pass.length; i++) { w.pass[i] = w.map.terrain[i] ? 0 : 1; w.sea[i] = w.map.terrain[i] === 1 ? 1 : 0; } w.groundVersion++; w.reveal = true; w.conclude = () => {};
+  if (o.build) o.build.fill(w, (t, x, z, p = 0, lvl = 3) => { const b = w.addBuilding(t, p, x, z, true); while (b.lvl < lvl) { const l = b.lvl; w.raise(b, l + 1); if (b.lvl === l) break; } return b; }, rnd); else { town(w, o.owner ?? 0); woods(w, o.trees ?? 1); } w.recount?.(); w.events.length = 0;
+  const v = new View(w, await Assets.load('/assets/'), canvas, 'high'); o.view?.(v, w); G.uSun.value.copy(SUN); G.uFowOn.value = 0;
   // небо, дальние горы и воздушная дымка
-  v.scene.background = null; const T = { value: 0 }, sun = { value: SUN }; const dome = new THREE.Mesh(new THREE.SphereGeometry(520, 48, 32), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { T, sun }, vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: `varying vec3 d; uniform float T; uniform vec3 sun; ${GLSL_NOISE} ${SKY}
-    void main(){ vec3 r=normalize(d); vec3 c=sky(r,sun,T); float a=atan(r.x,-r.z), w=pow(max(0.,dot(normalize(r.xz),normalize(sun.xz)))*.5+.5,3.); vec3 hz=mix(vec3(.55,.47,.50),vec3(1.45,.80,.42),w);
-      for(int i=0;i<4;i++){ float k=float(i); float h=(.15-.032*k)*pow(ridge(a,3.2+k*1.9,k*13.+2.),1.35)*1.9+.012-.012*k; float m=smoothstep(h+.0012,h-.0012,r.y); vec3 rock=mix(vec3(.16,.17,.25),vec3(.30,.20,.20),w); float sh=.75+.5*fbm(vec2(a*60.,r.y*160.)+k); float snow=smoothstep(.07,.12,r.y+.03*(sh-1.))*step(k,1.5); c=mix(c,mix(mix(rock*sh,vec3(.8,.62,.58),snow*.55),hz,.80-.14*k+.25*smoothstep(.06,0.,r.y)),m); }
+  v.scene.background = null; const T = { value: 0 }, sun = { value: SUN }; const dome = new THREE.Mesh(new THREE.SphereGeometry(520, 48, 32), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { T, sun, ...cols }, vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: `varying vec3 d; uniform float T; uniform vec3 sun; ${GLSL_NOISE} ${SKY}
+    void main(){ vec3 r=normalize(d); vec3 c=sky(r,sun,T); float a=atan(r.x,-r.z), w=pow(max(0.,dot(normalize(r.xz),normalize(sun.xz)))*.5+.5,3.); vec3 hz=mix(hz0,hz1,w);
+      for(int i=0;i<${o.peaks ?? 4};i++){ float k=float(i); float h=(.15-.032*k)*pow(ridge(a,3.2+k*1.9,k*13.+2.),1.35)*1.9+.012-.012*k; float m=smoothstep(h+.0012,h-.0012,r.y); vec3 rock=mix(vec3(.16,.17,.25),vec3(.30,.20,.20),w); float sh=.75+.5*fbm(vec2(a*60.,r.y*160.)+k); float snow=smoothstep(.07,.12,r.y+.03*(sh-1.))*step(k,1.5); c=mix(c,mix(mix(rock*sh,vec3(.8,.62,.58),snow*.55),hz,.80-.14*k+.25*smoothstep(.06,0.,r.y)),m); }
       gl_FragColor=vec4(c,1.); }` })); dome.frustumCulled = false; dome.renderOrder = -5; v.scene.add(dome);
-  v.scene.traverse((o) => { if (o.isDirectionalLight && o.castShadow) { o.color.set(0xffb872); o.intensity = 6.2; } else if (o.isHemisphereLight) { o.color.set(0xa9b8e0); o.groundColor.set(0x8a6a50); o.intensity = 1.55; } });
-  const m = v.post.mOut, u = m.uniforms; u.tD = { value: null }; u.uInvV = { value: new THREE.Matrix4() }; u.uCam = { value: new THREE.Vector3() }; u.sun = sun; u.uGrade.value.set(1.05, 0.99, 0.93); u.uSat.value = 1.12; u.uBloom.value = 0.2; u.uExp.value = 0.6;
-  m.fragmentShader = m.fragmentShader.replace('uniform vec3 uGrade;', 'uniform vec3 uGrade; uniform highp sampler2D tD; uniform mat4 uInvV; uniform vec3 uCam,sun;').replace('c+=texture2D(tB', `{ float z=texture2D(tD,vUv).r; vec4 p=uInvV*vec4(vec3(vUv,z)*2.-1.,1.); vec3 q=p.xyz/p.w-uCam; float L=length(q); if(z<.99999){ vec3 r=q/L; float w=pow(max(0.,dot(normalize(r.xz),normalize(sun.xz)))*.5+.5,3.); float low=exp(-max(0.,uCam.y+q.y)*.10); float f=1.-exp(-L*(.0016+.0042*low)); vec3 hz=mix(vec3(.50,.46,.52),vec3(1.5,.82,.42),w); c=mix(c,hz,min(f,.93)); } }\n c+=texture2D(tB`); m.needsUpdate = true;
+  v.scene.traverse((o) => { if (o.isDirectionalLight && o.castShadow) { o.color.set(K.sunC); o.intensity = K.sunI; } else if (o.isHemisphereLight) { o.color.set(K.hemi); o.groundColor.set(0x8a6a50); o.intensity = 1.55; } });
+  const m = v.post.mOut, u = m.uniforms; u.tD = { value: null }; u.uInvV = { value: new THREE.Matrix4() }; u.uCam = { value: new THREE.Vector3() }; u.sun = sun; u.hz0 = cols.hz0; u.hz1 = cols.hz1; u.uHaze = { value: o.haze ?? 1 }; u.uGrade.value.set(...K.grade); u.uSat.value = 1.12; u.uBloom.value = 0.2; u.uExp.value = o.exp ?? 0.6;
+  m.fragmentShader = m.fragmentShader.replace('uniform vec3 uGrade;', 'uniform vec3 uGrade; uniform highp sampler2D tD; uniform mat4 uInvV; uniform vec3 uCam,sun,hz0,hz1; uniform float uHaze;').replace('c+=texture2D(tB', `{ float z=texture2D(tD,vUv).r; vec4 p=uInvV*vec4(vec3(vUv,z)*2.-1.,1.); vec3 q=p.xyz/p.w-uCam; float L=length(q); if(z<.99999){ vec3 r=q/L; float w=pow(max(0.,dot(normalize(r.xz),normalize(sun.xz)))*.5+.5,3.); float low=exp(-max(0.,uCam.y+q.y)*.10); float f=1.-exp(-L*uHaze*(.0016+.0042*low)); vec3 hz=mix(hz0,hz1,w); c=mix(c,hz,min(f,.93)); } }\n c+=texture2D(tB`); m.needsUpdate = true;
   v.overlays = () => {}; v.ringB.visible = v.barB.visible = false; v.cam.near = 0.6; v.cam.far = 700;
   let pose = null; const S = new THREE.Vector3(); v.updateCam = () => { const { p, l, fov = 34, R = 30 } = pose; v.cam.fov = fov; v.cam.position.set(...p); v.cam.lookAt(...l); v.cam.updateProjectionMatrix(); v.cam.updateMatrixWorld(); dome.position.copy(v.cam.position); dome.updateMatrixWorld(); u.tD.value = v.post.main.depthTexture; u.uCam.value.copy(v.cam.position); u.uInvV.value.multiplyMatrices(v.cam.matrixWorld, v.cam.projectionMatrixInverse); T.value = v.time;
     v.tx = l[0]; v.tz = l[2]; v.dist = Math.max(R, 24); const s = v.sun, c = s.shadow.camera; c.left = c.bottom = -R; c.right = c.top = R; c.near = 1; c.far = 240; c.updateProjectionMatrix(); const f = pose.f ?? l; S.set(f[0], 0, f[2]); const g = (2 * R) / 4096, rt = new THREE.Vector3(0, 1, 0).cross(SUN).normalize(), up = SUN.clone().cross(rt), a = S.dot(rt), e = S.dot(up); S.addScaledVector(rt, Math.round(a / g) * g - a).addScaledVector(up, Math.round(e / g) * g - e); s.target.position.copy(S); s.position.copy(S).addScaledVector(SUN, 120); s.target.updateMatrixWorld(); s.updateMatrixWorld(); };
-  const grow = () => { for (const b of v.bv.values()) if (b.b.type === 'castle') b.group.scale.setScalar(1.55); };
+  const grow = () => { for (const b of v.bv.values()) if (b.b.type === 'castle') b.group.scale.setScalar(o.keep ?? 1.55); };
   let acc = 0; const flush = () => { for (const e of w.events) v.handle(e); w.events.length = 0; };
   const api = { w, v, G, add: (t, o, x, z) => w.addUnit(t, o, x, z), h: (x, z) => v.terrain.h(x, z), run: (s) => { for (let i = 0; i < s / DT; i++) { w.tick(); flush(); } }, step: (dt) => { acc += dt; while (acc >= DT) { w.tick(); acc -= DT; } flush(); }, frame: (dt, q) => { pose = q; grow(); v.flash = 0; for (const u of w.units) u.hurtAt = -9; v.render(dt, Math.min(1, acc / DT), new Set(), null); } };
   /** Прямоугольный строй: ряды лицом к направлению dir. */
