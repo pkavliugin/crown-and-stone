@@ -18,13 +18,13 @@ export const LOOK: Record<Biome, BiomeLook> = {
 
 /** Рельеф, вода и трава. */
 export class Terrain {
-  readonly group = new THREE.Group(); readonly mesh: THREE.Mesh; private hi: Float32Array; private H: number; readonly look: BiomeLook; private ground: Uint8Array; private groundTex: THREE.DataTexture; private gv = -1; private grassMeshes: THREE.Mesh[] = [];
+  readonly group = new THREE.Group(); private hi: Float32Array; private H: number; readonly look: BiomeLook; private ground: Uint8Array; private groundTex: THREE.DataTexture; private gv = -1; private grassMeshes: THREE.Mesh[] = [];
   constructor(private w: World, grassK: number, private streets: Streets) {
     const n = w.n, look = (this.look = LOOK[w.map.info.biome]); this.H = n * 2 + 1; const H = this.H; this.hi = new Float32Array(H * H); const src = w.map.height, W = n + 1, seed = w.map.seed;
     const at = (x: number, z: number) => src[Math.max(0, Math.min(n, z)) * W + Math.max(0, Math.min(n, x))]; const cub = (a: number, b: number, c: number, d: number) => (-a + 9 * b + 9 * c - d) / 16;
     for (let j = 0; j < H; j++) for (let i = 0; i < H; i++) {
       const x = i >> 1, z = j >> 1; const row = (zz: number) => (i & 1 ? cub(at(x - 1, zz), at(x, zz), at(x + 1, zz), at(x + 2, zz)) : at(x, zz)); let h = j & 1 ? cub(row(z - 1), row(z), row(z + 1), row(z + 2)) : row(z);
-      const c = Math.min(n - 1, z) * n + Math.min(n - 1, x); if (w.map.terrain[c] === 2) { h += (vnoise(i * 0.55, j * 0.55, seed) - 0.5) * 1.3; } this.hi[j * H + i] = h;
+      const c = Math.min(n - 1, z) * n + Math.min(n - 1, x); if (this.stony(c)) { h += (vnoise(i * 0.55, j * 0.55, seed) - 0.5) * 1.3; } this.hi[j * H + i] = h;
     }
     // край ровный между целыми точками, чтобы местность за картой (makeApron) примыкала без щелей
     for (let i = 1; i < H; i += 2) for (const [o, d] of [[i, 1], [(H - 1) * H + i, 1], [i * H, H], [i * H + H - 1, H]]) this.hi[o] = (this.hi[o - d] + this.hi[o + d]) / 2;
@@ -62,9 +62,16 @@ export class Terrain {
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=bumpNormal(-vViewPosition,normal,gH);')
         .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.rgb=applyFow(gl_FragColor.rgb,vWP);');
     };
-    this.mesh = new THREE.Mesh(geo, mat); this.mesh.receiveShadow = true; this.mesh.castShadow = true; this.group.add(this.mesh); this.makeApron(mat); this.makeWater(); if (look.grass * grassK > 0) this.makeGrass(look.grass * grassK); this.syncGround(true);
+    // на огромных картах видна лишь малая часть земли: режем её на куски с общими вершинами, лишние видеокарта не рисует
+    const cut = 32, Q = H - 1; for (let cz = 0; cz < Q; cz += cut) for (let cx = 0; cx < Q; cx += cut) {
+      const idx: number[] = []; let lo = 1e9, hi = -1e9; for (let j = cz; j < Math.min(Q, cz + cut); j++) for (let i = cx; i < Math.min(Q, cx + cut); i++) { const a = j * H + i, b = a + H; idx.push(a, b, a + 1, b, b + 1, a + 1); lo = Math.min(lo, this.hi[a]); hi = Math.max(hi, this.hi[a], this.hi[b + 1]); }
+      const g = new THREE.BufferGeometry(); for (const k of ['position', 'normal']) g.setAttribute(k, geo.attributes[k]); g.setIndex(idx); const box = new THREE.Box3(new THREE.Vector3(cx / 2, lo - 1, cz / 2), new THREE.Vector3(Math.min(Q, cx + cut) / 2, hi + 1, Math.min(Q, cz + cut) / 2)); g.boundingBox = box; g.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); const m = new THREE.Mesh(g, mat); m.receiveShadow = m.castShadow = true; this.group.add(m);
+    }
+    this.makeApron(mat); this.makeWater(); if (look.grass * grassK > 0) this.makeGrass(look.grass * grassK); this.syncGround(true);
     const skirt = new THREE.Mesh(new THREE.PlaneGeometry(n * 6, n * 6).rotateX(-Math.PI / 2).translate(n / 2, -2.6, n / 2), new THREE.MeshBasicMaterial({ color: 0x05070b })); this.group.add(skirt);
   }
+  /** Скала на суше. Край карты под водой непроходим, но камнем не выглядит. */
+  private stony(c: number) { const { terrain, height } = this.w.map, n = this.w.n, x = c % n, z = (c / n) | 0; return terrain[c] === 2 && Math.max(height[z * (n + 1) + x], height[(z + 1) * (n + 1) + x + 1]) > -0.1; }
   /** За краем карты местность продолжается холмами и уходит в туман. Вода остаётся водой. */
   hOut(x: number, z: number) { const n = this.w.n, d = Math.hypot(Math.max(0, -x, x - n), Math.max(0, -z, z - n)), h = this.h(x, z); if (!d) return h; const land = Math.max(0, Math.min(1, h * 2 - 0.3)), k = Math.min(1, d / 9); return h * (1 - 0.35 * k * land) + land * k * (vnoise(x * 0.13, z * 0.13, 3) * 3.4 + vnoise(x * 0.4, z * 0.4, 4) * 0.7); }
   private makeApron(mat: THREE.Material) {
@@ -75,7 +82,7 @@ export class Terrain {
   h(x: number, z: number) { const H = this.H, m = H - 1.001; x = Math.max(0, Math.min(m, x * 2)); z = Math.max(0, Math.min(m, z * 2)); const i = x | 0, j = z | 0, fx = x - i, fz = z - j, o = j * H + i, a = this.hi; return (a[o] * (1 - fx) + a[o + 1] * fx) * (1 - fz) + (a[o + H] * (1 - fx) + a[o + H + 1] * fx) * fz; }
   /** Перерисовать карту почвы: утоптанная земля у зданий, лесная подстилка у деревьев. */
   syncGround(force = false) {
-    if (!force && this.gv === this.w.groundVersion) return; this.gv = this.w.groundVersion; const w = this.w, n = w.n, g = this.ground; for (let i = 0; i < n * n; i++) { g[i * 4] = g[i * 4 + 1] = g[i * 4 + 3] = 0; g[i * 4 + 2] = w.map.terrain[i] === 2 ? 255 : 0; }
+    if (!force && this.gv === this.w.groundVersion) return; this.gv = this.w.groundVersion; const w = this.w, n = w.n, g = this.ground; for (let i = 0; i < n * n; i++) { g[i * 4] = g[i * 4 + 1] = g[i * 4 + 3] = 0; g[i * 4 + 2] = this.stony(i) ? 255 : 0; }
     const add = (cx: number, cz: number, r: number, ch: number, v: number) => { for (let j = Math.floor(cz - r); j <= cz + r; j++) for (let i = Math.floor(cx - r); i <= cx + r; i++) { if (i < 0 || j < 0 || i >= n || j >= n) continue; const d = Math.hypot(i + 0.5 - cx, j + 0.5 - cz); if (d > r) continue; const o = (j * n + i) * 4 + ch; g[o] = Math.min(255, Math.max(g[o], v * Math.min(1, ((r - d) / r) * 2.2))); } };
     this.streets.sync(); for (const [c, v] of this.streets.paving) { g[c * 4 + 3] = v; g[c * 4] = 235; } for (const b of w.buildings) if (b.type !== 'wall' && b.type !== 'gate' ? true : false) add(b.x, b.z, b.size * 0.5 + (b.type === 'farm' ? 0.9 : 1.7), 0, b.type === 'farm' ? 255 : 235); else add(b.x, b.z, 1.7, 0, 170);
     // тропинки от замка и ратуши к зданиям того же игрока

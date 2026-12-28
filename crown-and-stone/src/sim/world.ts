@@ -27,7 +27,7 @@ export type Order =
   | { t: 'gather'; id: number } | { t: 'build'; id: number } | { t: 'return' }
   /** Приручить зверя; отвести своего зверя жить на звериный двор. */ | { t: 'tame'; id: number } | { t: 'pen'; id: number } | /** Самому обходить неизведанное. */ { t: 'scout' }
   /** Сесть на транспорт, который подойдёт к точке берега (x, z). */ | { t: 'board'; id: number; x: number; z: number }
-  /** Транспорт: встать у берега и ждать пассажиров до времени until; подойти к берегу и высадить всех, а потом послать их к точке. */ | { t: 'pick'; x: number; z: number; until: number } | { t: 'land'; x: number; z: number; attack: boolean; out: Unit[] };
+  /** Транспорт: встать у берега и ждать пассажиров до времени until; подойти к берегу и высадить всех, а потом послать их к точке. */ | { t: 'pick'; x: number; z: number; until: number } | { t: 'land'; x: number; z: number; attack: boolean; out: Unit[]; /** Чем заняться после высадки. */ job?: Order };
 export type Activity = 'idle' | 'walk' | 'chop' | 'mine' | 'farm' | 'build' | 'attack' | 'tame';
 
 export interface Unit {
@@ -629,11 +629,21 @@ export class World {
     const R = u.def.projectile ? this.rangeOf(u) - 0.4 : 1.2, h = t.kind === 'building' ? t.size / 2 : 0, x0 = Math.max(0, (t.x - h - R) | 0), x1 = Math.min(n - 1, (t.x + h + R) | 0), z0 = Math.max(0, (t.z - h - R) | 0), z1 = Math.min(n - 1, (t.z + h + R) | 0);
     for (let j = z0; j <= z1; j++) for (let i = x0; i <= x1; i++) if (reg[j * n + i] === my && Math.hypot(Math.max(Math.abs(i + 0.5 - t.x) - h, 0), Math.max(Math.abs(j + 0.5 - t.z) - h, 0)) <= R) return true; return false;
   }
-  /** Причал: ближайшая к точке клетка воды, рядом с которой можно сойти на берег. */
-  dock(body: number, land: number, x: number, z: number, owner: number, taken: { x: number; z: number }[] = []): { x: number; z: number; lx: number; lz: number } | null {
-    const n = this.n; let best = null, bd = 1e9; for (let c = 0; c < n * n; c++) {
+  /** Связные куски проходимой земли: полянка за сплошным лесом или скалами получает свой номер. Обновляется раз в секунду. */
+  private pockets(owner: number): { at: Int32Array; size: number[]; tick: number } {
+    const old = this.pocketOf[owner]; if (old && this.tickNo - old.tick < 20 && this.tickNo >= old.tick) return old; const n = this.n, at = new Int32Array(n * n), size = [0], q: number[] = [];
+    for (let c = 0; c < n * n; c++) { if (at[c] || !this.land[c] || !this.canPass(c, owner)) continue; const id = size.length; let k = 0; at[c] = id; q.push(c); while (q.length) { const i = q.pop()!, x = i % n; k++; for (const j of [x > 0 ? i - 1 : -1, x < n - 1 ? i + 1 : -1, i - n, i + n]) if (j >= 0 && j < n * n && !at[j] && this.land[j] && this.canPass(j, owner)) { at[j] = id; q.push(j); } } size.push(k); }
+    return (this.pocketOf[owner] = { at, size, tick: this.tickNo });
+  }
+  private pocketOf: { at: Int32Array; size: number[]; tick: number }[] = [];
+  /**
+   * Причал: ближайшая к точке клетка воды, рядом с которой можно сойти на берег. Берег, запертый лесом или скалами, берём, только если другого рядом нет.
+   * @param walk откуда к причалу пойдут пешком: предпочтём берег, куда оттуда есть дорога.
+   */
+  dock(body: number, land: number, x: number, z: number, owner: number, taken: { x: number; z: number }[] = [], walk?: { x: number; z: number }): { x: number; z: number; lx: number; lz: number } | null {
+    const n = this.n, P = this.pockets(owner), from = walk ? P.at[this.cell(walk.x, walk.z)] : 0; let best = null, bd = 1e9; for (let c = 0; c < n * n; c++) {
       if (this.body[c] !== body || !this.sea[c]) continue; const i = c % n, j = (c / n) | 0, d = Math.hypot(i + 0.5 - x, j + 0.5 - z); if (d >= bd || taken.some((q) => Math.hypot(q.x - i - 0.5, q.z - j - 0.5) < 2.2)) continue;
-      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]]) { const X = i + a, Z = j + b; if (X < 0 || Z < 0 || X >= n || Z >= n || this.land[Z * n + X] !== land || !this.canPass(Z * n + X, owner)) continue; bd = d; best = { x: i + 0.5, z: j + 0.5, lx: X + 0.5, lz: Z + 0.5 }; break; }
+      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]]) { const X = i + a, Z = j + b; if (X < 0 || Z < 0 || X >= n || Z >= n || this.land[Z * n + X] !== land || !this.canPass(Z * n + X, owner)) continue; const p = P.at[Z * n + X], w = d + (P.size[p] < 80 ? 40 : 0) + (from && p !== from ? 80 : 0); if (w >= bd) continue; bd = w; best = { x: i + 0.5, z: j + 0.5, lx: X + 0.5, lz: Z + 0.5 }; }
     } return best;
   }
   /** Сколько мест занято и сколько ещё обещано тем, кто идёт к причалу. */
@@ -642,24 +652,26 @@ export class World {
   /** Посадить бойцов на этот транспорт: он подойдёт к берегу. @returns сколько поместилось. */
   embark(us: Unit[], ship: Unit, near?: { x: number; z: number }, taken: { x: number; z: number }[] = []): number {
     us = us.filter((u) => !u.def.naval && !u.dead); if (!us.length || !ship.def.seats) return 0; const mx = near?.x ?? us.reduce((s, u) => s + u.x, 0) / us.length, mz = near?.z ?? us.reduce((s, u) => s + u.z, 0) / us.length, land = this.land[this.cell(us[0].x, us[0].z)];
-    const d = this.dock(this.body[this.cell(ship.x, ship.z)], land, mx, mz, ship.owner, taken); if (!d) return 0; taken.push(d); let room = ship.def.seats - this.load(ship, true), k = 0;
+    const d = this.dock(this.body[this.cell(ship.x, ship.z)], land, mx, mz, ship.owner, taken, us[0]); if (!d) return 0; taken.push(d); let room = ship.def.seats - this.load(ship, true), k = 0;
     for (const u of us) { if (this.land[this.cell(u.x, u.z)] !== land || this.seat(u) > room) continue; room -= this.seat(u); this.give(u, { t: 'board', id: ship.id, x: d.lx, z: d.lz }); k++; }
     if (k) this.give(ship, { t: 'pick', x: d.x, z: d.z, until: this.time + 90 }); return k;
   }
   /** Переправить отряд за воду: погрузить на свободные транспорты, высадить у точки и повести к ней. @returns сколько бойцов взяли, 0 если кораблей нет. */
-  ferry(us: Unit[], x: number, z: number, attack: boolean, shore?: { x: number; z: number }): number {
+  ferry(us: Unit[], x: number, z: number, attack: boolean, shore?: { x: number; z: number }, job?: Order): number {
     if (!us.length) return 0; const owner = us[0].owner, to = this.landAt(x, z), from = this.land[this.cell(us[0].x, us[0].z)]; if (!to || !from) return 0; const mx = us.reduce((s, u) => s + u.x, 0) / us.length, mz = us.reduce((s, u) => s + u.z, 0) / us.length, goal = shore ?? { x, z };
     const ships = this.units.filter((u) => u.owner === owner && u.def.seats && (!u.order || u.order.t === 'move') && this.load(u) < u.def.seats).sort((a, b) => Math.hypot(a.x - mx, a.z - mz) - Math.hypot(b.x - mx, b.z - mz)), here: { x: number; z: number }[] = [], there: { x: number; z: number }[] = []; let left = us.filter((u) => this.land[this.cell(u.x, u.z)] === from), k = 0;
     for (const s of ships) {
-      if (!left.length) break; const out = this.dock(this.body[this.cell(s.x, s.z)], to, goal.x, goal.z, owner, there); if (!out) continue; const n = this.embark(left, s, { x: mx, z: mz }, here); if (!n) continue; there.push(out); k += n;
-      this.give(s, { t: 'land', x, z, attack, out: [] }, true); this.shores.set(s.id, out); left = left.filter((u) => u.order?.t !== 'board' || u.order.id !== s.id);
+      if (!left.length) break; const out = this.dock(this.body[this.cell(s.x, s.z)], to, goal.x, goal.z, owner, there, { x, z }); if (!out) continue; const n = this.embark(left, s, { x: mx, z: mz }, here); if (!n) continue; there.push(out); k += n;
+      this.give(s, { t: 'land', x, z, attack, out: [], job }, true); this.shores.set(s.id, out); left = left.filter((u) => u.order?.t !== 'board' || u.order.id !== s.id);
     } return k;
   }
   /** Куда именно пристанет транспорт, если место выбрано заранее. */
   private shores = new Map<number, { x: number; z: number; lx: number; lz: number }>();
+  /** Отделены ли эти бойцы от точки водой. */
+  overseas(us: Unit[], x: number, z: number) { const to = this.landAt(x, z); return this.vast && to > 0 && us.some((u) => !u.def.naval && this.land[this.cell(u.x, u.z)] !== to && this.land[this.cell(u.x, u.z)] > 0); }
   /** Высадить всех у этой точки. @returns false, если к ней не пристать. */
   unload(ship: Unit, x: number, z: number, attack = false, queue = false): boolean {
-    const land = this.landAt(x, z, 6), d = land ? this.dock(this.body[this.cell(ship.x, ship.z)], land, x, z, ship.owner) : null; if (!d || !ship.cargo.length) return false; if (!queue) this.shores.set(ship.id, d); this.give(ship, { t: 'land', x, z, attack, out: [] }, queue); return true;
+    const land = this.landAt(x, z, 6), d = land ? this.dock(this.body[this.cell(ship.x, ship.z)], land, x, z, ship.owner, [], { x, z }) : null; if (!d || !ship.cargo.length) return false; if (!queue) this.shores.set(ship.id, d); this.give(ship, { t: 'land', x, z, attack, out: [] }, queue); return true;
   }
   private board(u: Unit, o: { id: number; x: number; z: number }) {
     const s = this.unit(o.id); if (!s || s.owner !== u.owner || s.order?.t !== 'pick' || this.load(s) + this.seat(u) > (s.def.seats ?? 0)) { this.next(u); return; }
@@ -671,9 +683,9 @@ export class World {
     if (Math.hypot(s.x - o.x, s.z - o.z) > 1.2) { this.go(s, { x0: o.x | 0, z0: o.z | 0, x1: o.x | 0, z1: o.z | 0 }, 0, `p${o.x}:${o.z}`); if (!this.follow(s)) return; if (Math.hypot(s.x - o.x, s.z - o.z) > 1.5) { o.x = s.x; o.z = s.z; } } this.setAct(s, 'idle');
     if (this.tickNo % 10 === s.id % 10 && (this.time > o.until || !this.units.some((u) => u.order?.t === 'board' && u.order.id === s.id))) { if (!s.cargo.length) s.queue = []; this.next(s); }
   }
-  private disembark(s: Unit, o: { x: number; z: number; attack: boolean; out: Unit[] }) {
-    if (!s.cargo.length) { if (o.out.length) this.orderMove(o.out.filter((u) => !u.dead), o.x, o.z, o.attack); this.shores.delete(s.id); this.next(s); return; }
-    let d = this.shores.get(s.id); if (!d) { const land = this.landAt(o.x, o.z, 6), q = land ? this.dock(this.body[this.cell(s.x, s.z)], land, o.x, o.z, s.owner) : null; if (!q) { this.next(s); return; } this.shores.set(s.id, (d = q)); }
+  private disembark(s: Unit, o: { x: number; z: number; attack: boolean; out: Unit[]; job?: Order }) {
+    if (!s.cargo.length) { const l = o.out.filter((u) => !u.dead); if (l.length) this.orderMove(l, o.x, o.z, o.attack); if (o.job) for (const u of l) if (u.type === 'worker' || o.job.t === 'attack') this.give(u, o.job); this.shores.delete(s.id); this.next(s); return; }
+    let d = this.shores.get(s.id); if (!d) { const land = this.landAt(o.x, o.z, 6), q = land ? this.dock(this.body[this.cell(s.x, s.z)], land, o.x, o.z, s.owner, [], o) : null; if (!q) { this.next(s); return; } this.shores.set(s.id, (d = q)); }
     if (!o.out.length && Math.hypot(s.x - d.x, s.z - d.z) > 1.2) { this.go(s, { x0: d.x | 0, z0: d.z | 0, x1: d.x | 0, z1: d.z | 0 }, 0, `l${d.x}:${d.z}`); if (!this.follow(s)) return; if (Math.hypot(s.x - d.x, s.z - d.z) > 5) { this.shores.delete(s.id); this.next(s); return; } }
     this.setAct(s, 'idle'); if (this.tickNo % 4) return; const u = s.cargo.shift()!, land = this.land[this.cell(d.lx, d.lz)], k = o.out.length, p = this.nearestFree(d.lx + Math.cos(k * 2.4) * Math.sqrt(k) * 0.5, d.lz + Math.sin(k * 2.4) * Math.sqrt(k) * 0.5, u.owner, undefined, false, land); if (!p) { s.cargo.unshift(u); this.shores.delete(s.id); this.next(s); return; }
     u.dead = false; u.x = u.px = u.lastX = p.x; u.z = u.pz = u.lastZ = p.z; u.homeX = p.x; u.homeZ = p.z; u.stuck = 0; this.units.push(u); this.byId.set(u.id, u); o.out.push(u); this.recount();
