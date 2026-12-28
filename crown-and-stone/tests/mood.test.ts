@@ -28,5 +28,5 @@ describe('налоги', () => {
 
 describe('памятники', () => {
   it('мастерам: улучшение идёт быстрее', () => { const t = (m: boolean) => { const w = make(), h = put(w, 'house'); if (m) put(w, 'masters'); w.recount(); w.upgrade(h); let s = 0; while (h.lvl < 2) { run(w, 0.05); s += 0.05; } return s; }; expect(t(false) / t(true)).toBeCloseTo(1.15, 1); });
-  it('колонна ускоряет воинов, но не крестьян', () => { const w = make(); const b = put(w, 'barracks'); put(w, 'column'); w.recount(); expect(w.pace(b, 'spearman')).toBeCloseTo(1.15); expect(w.pace(w.castle(0)!, 'worker')).toBe(1); expect(w.pace(b, 'armor1')).toBe(1); });
+  it('колонна ускоряет воинов, но не крестьян', () => { const w = make(); const b = put(w, 'barracks'); put(w, 'column'); w.recount(); expect(w.workOf(b, true)).toBeCloseTo(1.15); expect(w.workOf(b, false)).toBe(1); });
 });

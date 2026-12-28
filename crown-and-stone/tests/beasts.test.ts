@@ -48,14 +48,14 @@ describe('приручение', () => {
   it('охрана не бьёт зверя, пока его приручают', () => { const w = make(), g = glade(w), l = w.addDen('wolf', g.x, g.z), u = add(w, 'tamer', g.x + 5, g.z)[0]; add(w, 'swordsman', g.x + 5.5, g.z + 1, 4); tame(w, [u], l[0]); run(w, 40); expect(l.filter((e) => e.owner === 0).length).toBe(3); });
   it('без места в населении приручить нельзя', () => { const w = make(), g = glade(w), e = w.addDen('bear', g.x, g.z)[0], u = add(w, 'tamer', g.x + 5, g.z)[0]; for (const b of [...w.buildings]) if (b.type === 'house') w.removeBuilding(b); add(w, 'spearman', g.x + 30, g.z, 4); w.recount(); tame(w, [u], e); const ev = run(w, 5); expect(e.owner).toBe(WILD); expect(ev.some((q) => q.t === 'note')).toBe(true); });
   it('приручённые слушаются, дерутся и сильнее с лучшим двором', () => {
-    const w = make(), y = put(w, 'kennel'), c = w.castle(0)!, b = w.addUnit('bear', 0, c.x, c.z + 10); expect(w.atkOf(b)).toBe(25); w.raise(y); expect(w.atkOf(b)).toBe(28); w.raise(y); expect(w.atkOf(b)).toBe(31);
+    const w = make(), y = put(w, 'kennel'), c = w.castle(0)!, b = w.addUnit('bear', 0, c.x, c.z + 10); expect(w.atkOf(b)).toBe(25); w.raise(y); expect(w.atkOf(b)).toBe(28); w.raise(y); /* третий уровень и «Вожак стаи» */ expect(w.atkOf(b)).toBe(33);
     const foe = w.addUnit('swordsman', 1, b.x + 3, b.z); foe.hold = true; run(w, 12); expect(foe.dead).toBe(true); b.hp = 100; b.x = y.x; b.z = y.z + 4; w.give(b, null); run(w, 8); expect(b.hp).toBeGreaterThan(110);
   });
   it('двор кормит, место ограничено, зверя можно вывести', () => {
     const w = make(), y = put(w, 'kennel'), us = Array.from({ length: 5 }, (_, i) => { const s = w.nearestFree(y.x, y.z + 2.6, 0)!; return w.addUnit(i ? 'buffalo' : 'boar', 0, s.x, s.z); }), pop = (w.recount(), w.players[0].pop); us.forEach((u) => w.give(u, { t: 'pen', id: y.id })); const ev = run(w, 12); expect(y.pen).toHaveLength(4); expect(ev.some((e) => e.t === 'note')).toBe(true); expect(w.players[0].pop).toBe(pop);
     const food = w.players[0].res.food; run(w, 10.1); expect(w.players[0].res.food).toBeGreaterThan(food); const u = w.unpen(y, 0)!; expect(isBeast(u.type)).toBe(true); expect(y.pen).toHaveLength(3); const n = w.units.length; w.demolish(y); expect(w.units.length).toBe(n + 3);
   });
-  it('укротителя обучают на дворе в первую эпоху', () => { const w = make(), y = put(w, 'kennel'); expect(w.train(y, 'tamer')).toBe(true); run(w, 17); expect(w.units.some((u) => u.owner === 0 && u.type === 'tamer')).toBe(true); });
+  it('укротителя обучают на дворе', () => { const w = make(), y = put(w, 'kennel'); expect(w.train(y, 'tamer')).toBe(true); run(w, 17); expect(w.units.some((u) => u.owner === 0 && u.type === 'tamer')).toBe(true); });
 });
 
 describe('сильные стороны', () => {
