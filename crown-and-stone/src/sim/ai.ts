@@ -65,7 +65,7 @@ export class Ai {
       if (!w.bodySize.some((k) => k >= SEA_MIN)) return null; let best = null, bd = 34; for (let z = Math.max(2, cz - 34); z < Math.min(w.n - 6, cz + 34); z++) for (let x = Math.max(2, cx - 34); x < Math.min(w.n - 6, cx + 34); x++) { const d = Math.hypot(x + 2 - cx, z + 2 - cz); if (d < bd && d > 7 && w.canPlace('port', x, z, this.p)) { bd = d; best = { x, z }; } } return best;
     }
     if (id === 'townhall') {
-      const foes = w.players.filter((q) => q.id !== this.p && !q.defeated).map((q) => w.castle(q.id)).filter((q): q is Building => !!q); let best, bs = 48;
+      const foes = w.players.filter((q) => w.hostile(q.id, this.p) && !q.defeated).map((q) => w.castle(q.id)).filter((q): q is Building => !!q); let best, bs = 48;
       for (const q of w.nodes) { if (q.type !== 'gold' && q.type !== 'stone') continue; const d = Math.hypot(q.x - cx, q.z - cz); if (d < 22 || d >= bs || foes.some((e) => Math.hypot(q.x - e.x, q.z - e.z) < d + 6) || w.buildings.some((b) => (b.owner === this.p || b.type === 'camp') && Math.hypot(b.x - q.x, b.z - q.z) < 9)) continue; bs = d; best = q; }
       if (!best) return null; const L = Math.hypot(cx - best.x, cz - best.z) || 1; cx = best.x + ((cx - best.x) / L) * 4; cz = best.z + ((cz - best.z) / L) * 4; r0 = 0; r1 = 6;
     } else if (id === 'granary') { const f = this.mine('farm'); if (f.length) { cx = f.reduce((a, b) => a + b.x, 0) / f.length; cz = f.reduce((a, b) => a + b.z, 0) / f.length; r0 = 0; r1 = 7; } }
@@ -103,7 +103,7 @@ export class Ai {
     if (this.threat && t - this.threat.at < 8) { const f = home.filter((u) => !u.target && u.def.cls !== 'siege'); if (f.length) w.orderMove(f, this.threat.x, this.threat.z, true); return; }
     const idle = home.filter((u) => !u.order && !u.target && Math.hypot(u.x - rx, u.z - rz) > 9); if (idle.length) w.orderMove(idle, rx, rz, true);
     const size = this.d.wave + this.wave * this.d.waveGrow; if (this.raids && t > this.nextAttack && home.length >= Math.min(size, 45)) {
-      const foes = w.players.filter((q) => q.id !== this.p && !q.defeated && w.castle(q.id)); if (!foes.length) return; foes.sort((a, b) => { const A = w.castle(a.id)!, B = w.castle(b.id)!; return Math.hypot(A.x - castle.x, A.z - castle.z) - Math.hypot(B.x - castle.x, B.z - castle.z); }); this.target = foes[w.rng.next() < 0.65 ? 0 : Math.min(foes.length - 1, 1)].id;
+      const foes = w.players.filter((q) => w.hostile(q.id, this.p) && !q.defeated && w.castle(q.id)); if (!foes.length) return; foes.sort((a, b) => { const A = w.castle(a.id)!, B = w.castle(b.id)!; return Math.hypot(A.x - castle.x, A.z - castle.z) - Math.hypot(B.x - castle.x, B.z - castle.z); }); this.target = foes[w.rng.next() < 0.65 ? 0 : Math.min(foes.length - 1, 1)].id;
       const e = w.castle(this.target)!; home.forEach((u) => this.attackers.add(u.id)); w.orderMove(home, e.x, e.z + 5, true); this.wave++; this.lastWave = t; this.nextAttack = t + this.d.pause;
     }
     if (this.attackers.size) { const e = w.castle(this.target); if (e && home.length >= 6 && t - this.lastWave > 45 && this.attackers.size < size) { home.forEach((u) => this.attackers.add(u.id)); w.orderMove(home, e.x, e.z + 5, true); this.lastWave = t; } const list = [...this.attackers].map((id) => w.unit(id)!).filter(Boolean); if (!e) { this.attackers.clear(); return; } const lazy = list.filter((u) => !u.order && !u.target); if (lazy.length) w.orderMove(lazy, e.x, e.z + (w.rng.next() - 0.5) * 6, true); if (list.length && list.length < 3 && this.wave < 6) { w.orderMove(list, rx, rz); this.attackers.clear(); } }

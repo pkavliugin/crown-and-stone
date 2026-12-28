@@ -10,6 +10,8 @@ import { Line, Mission, MissionStart, missionDef } from './campaign';
 
 export const DT = 1 / 20;
 export const BANDIT = 8;
+/** Ничьё: храм в кампании. Ни с кем не враждует. */
+export const NEUTRAL = 7;
 /** Время от начала замаха до удара, сек. */
 export const WINDUP: Record<UnitId, number> = { worker: 0.48, spearman: 0.6, swordsman: 0.45, archer: 1.1, cavalry: 0.48, catapult: 1.5, bandit: 0.8, horsearcher: 0.8, fishboat: 1, tradeship: 1, cart: 1 };
 const BUILD_ARMOR: Partial<Record<BuildingId, number>> = { castle: 6, wall: 7, gate: 6, tower: 5, barracks: 3 };
@@ -29,6 +31,8 @@ export interface QueueItem { kind: 'unit' | 'tech'; id: UnitId | TechId; t: numb
 export interface Building {
   kind: 'building'; id: number; type: BuildingId; def: BuildingDef; owner: number; cx: number; cz: number; size: number; x: number; z: number; hp: number; maxHp: number;
   progress: number; done: boolean; queue: QueueItem[]; rally: { x: number; z: number; id: number } | null; cd: number; dead: boolean; seen: boolean; hurtAt: number; tax: number; open: number; v: number; born: number;
+  /** Храм: его задевают камни катапульт, даже если целились рядом. */
+  sacred?: boolean;
   /** Уровень от 1 до 3 и идущее улучшение. Пока оно идёт, здание работает как обычно. */
   lvl: number; up: { t: number; total: number } | null;
   /** Во сколько раз лучше урожай поля рядом с амбаром, 1 без амбара. */ rich: number; /** Водоём, на котором стоит порт. */ body: number;
@@ -120,7 +124,11 @@ export class World {
   cell(x: number, z: number) { return Math.max(0, Math.min(this.n - 1, z | 0)) * this.n + Math.max(0, Math.min(this.n - 1, x | 0)); }
   isVisible(x: number, z: number) { return this.reveal || this.visible[this.cell(x, z)] > 0; }
   isExplored(x: number, z: number) { return this.reveal || this.explored[this.cell(x, z)] > 0; }
-  hostile(a: number, b: number) { return a !== b; }
+  /** Союзы: у союзников одинаковый номер. */
+  private team = [0, 1, 2, 3, 4, 5, 6, NEUTRAL, BANDIT];
+  ally(a: number, b: number) { this.team[a] = this.team[b]; }
+  friends(a: number, b: number) { return this.team[a] === this.team[b]; }
+  hostile(a: number, b: number) { return a !== NEUTRAL && b !== NEUTRAL && this.team[a] !== this.team[b]; }
   canAfford(p: number, c: Cost, k = 1) { const r = this.players[p].res; return RES.every((q) => r[q] >= (c[q] ?? 0) * k); }
   private pay(p: number, c: Cost, k = 1) { for (const q of RES) this.players[p].res[q] -= (c[q] ?? 0) * k; }
   rectDist(x: number, z: number, e: { cx: number; cz: number; size: number }) { const dx = Math.max(e.cx - x, 0, x - e.cx - e.size), dz = Math.max(e.cz - z, 0, z - e.cz - e.size); return Math.hypot(dx, dz); }
@@ -324,7 +332,7 @@ export class World {
     for (const b of this.buildings) { if (!this.hostile(u.owner, b.owner) || b.type === 'camp' && !human || (!active && !b.def.atk)) continue; if (b.type === 'farm' || (b.type === 'wall' && !siege)) continue; const d = this.rectDist(u.x, u.z, b); if (d > r + 1) continue; const s = d + (b.type === 'tower' ? -3 : b.type === 'castle' ? -1.5 : b.type === 'wall' ? 5 : 2); if (s < bs) { bs = s; best = b; } }
     return best;
   }
-  private nearestBuilding(u: Unit, r: number) { let best: Building | undefined, bd = r; for (const b of this.buildings) { if (b.owner === u.owner || b.type === 'camp') continue; const d = this.rectDist(u.x, u.z, b); if (d < bd) { bd = d; best = b; } } return best; }
+  private nearestBuilding(u: Unit, r: number) { let best: Building | undefined, bd = r; for (const b of this.buildings) { if (!this.hostile(u.owner, b.owner) || b.type === 'camp') continue; const d = this.rectDist(u.x, u.z, b); if (d < bd) { bd = d; best = b; } } return best; }
   private fight(u: Unit, t: Unit | Building): boolean {
     if (!this.hostile(u.owner, t.owner)) return false; const range = this.rangeOf(u), d = this.distTo(u, t);
     if (d <= range + (t.kind === 'building' ? 0.45 : 0.05)) {
@@ -352,7 +360,7 @@ export class World {
       p.t += DT; const t = this.byId.get(p.target); if (p.type === 'arrow' && t?.kind === 'unit') { p.x1 = t.x; p.z1 = t.z; } if (p.t < p.dur) continue;
       if (p.splash) {
         this.events.push({ t: 'impact', x: p.x1, z: p.z1 }); this.near(p.x1, p.z1, p.splash, (u) => { if (this.hostile(u.owner, p.owner) && Math.hypot(u.x - p.x1, u.z - p.z1) < p.splash + u.def.radius) this.hurt(u, p.dmg - this.armorOf(u, true) * 0.5, p.owner, p.src); });
-        for (const b of [...this.buildings]) if (this.hostile(b.owner, p.owner) && this.rectDist(p.x1, p.z1, b) < 0.4) this.damageB(b, p.dmg + p.bonusB, p.owner);
+        for (const b of [...this.buildings]) if ((this.hostile(b.owner, p.owner) && this.rectDist(p.x1, p.z1, b) < 0.4) || (b.sacred && this.rectDist(p.x1, p.z1, b) < p.splash)) this.damageB(b, p.dmg + p.bonusB, p.owner);
       } else if (t?.kind === 'unit') { this.hurt(t, p.dmg - this.armorOf(t, true), p.owner, p.src); this.events.push({ t: 'hit', x: t.x, z: t.z, metal: false }); } else if (t?.kind === 'building') this.damageB(t, p.dmg * 0.25 - 1, p.owner);
     }
     this.projectiles = this.projectiles.filter((p) => p.t < p.dur);
@@ -480,7 +488,7 @@ export class World {
   // ---------- туман войны и находки ----------
   private updateFog() {
     this.visible.fill(0); const n = this.n, far = this.players[0].techs.has('maps') ? 3 : 0; const see = (x: number, z: number, r: number) => { const r2 = r * r, x0 = Math.max(0, (x - r) | 0), x1 = Math.min(n - 1, (x + r) | 0), z0 = Math.max(0, (z - r) | 0), z1 = Math.min(n - 1, (z + r) | 0); for (let j = z0; j <= z1; j++) for (let i = x0; i <= x1; i++) if ((i + 0.5 - x) ** 2 + (j + 0.5 - z) ** 2 <= r2) { const c = j * n + i; this.visible[c] = 1; this.explored[c] = 1; } };
-    for (const u of this.units) if (u.owner === 0) see(u.x, u.z, u.def.sight + (isCivil(u.def) ? 0 : far)); for (const b of this.buildings) if (b.owner === 0) see(b.x, b.z, (b.done ? b.def.sight + (b.type === 'outpost' || b.type === 'tower' ? far : 0) : 3) + b.size / 2);
+    for (const u of this.units) if (this.friends(u.owner, 0)) see(u.x, u.z, u.def.sight + (isCivil(u.def) ? 0 : far)); for (const b of this.buildings) if (this.friends(b.owner, 0)) see(b.x, b.z, (b.done ? b.def.sight + (b.type === 'outpost' || b.type === 'tower' ? far : 0) : 3) + b.size / 2);
     for (const b of this.buildings) if (!b.seen && this.isVisible(b.x, b.z)) b.seen = true; for (const q of this.nodes) if (!q.seen && this.explored[q.cz * n + q.cx]) q.seen = true; this.fogVersion++;
     for (const q of [...this.nodes]) if (q.type === 'chest') { let f: Unit | null = null; this.near(q.x, q.z, 1.4, (u) => { if (u.owner !== BANDIT && Math.hypot(u.x - q.x, u.z - q.z) < 1.4) f = u; }); const u = f as Unit | null; if (u) { const p = this.players[u.owner], r = this.rng.pick(RES), k = r === 'gold' ? 120 : 160; p.res[r] += k; if (r === 'gold') p.earned += k; this.removeNode(q); this.events.push({ t: 'fell', n: q }, { t: 'loot', x: q.x, z: q.z, owner: u.owner, text: `Сундук: +${k} ${({ wood: 'дерева', food: 'еды', stone: 'камня', gold: 'золота' })[r]}` }); } }
   }
