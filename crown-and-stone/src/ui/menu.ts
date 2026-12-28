@@ -17,7 +17,7 @@ export const css = (c: number[], k = 1) => `rgb(${c.map((v) => Math.round(Math.m
 export const AUTHOR = `<div class="author"><span>Автор игры <b>Petr Kavliugin</b></span><a href="https://t.me/Petr_Kavliugin" target="_blank" rel="noopener" title="Написать автору в Telegram">${I.telegram}@Petr_Kavliugin</a></div>`;
 
 export function showMenu(ui: HTMLElement, start: (c: Choice) => void, sound: () => void, campaign: () => void) {
-  const saved = JSON.parse(store.get('cs-opt2') ?? '{}') as Partial<Choice>; const st: Choice = { map: MAPS.some((m) => m.id === saved.map) ? saved.map! : 'valley', opponents: saved.opponents ?? 1, difficulty: saved.difficulty && DIFF[saved.difficulty] ? saved.difficulty : 'easy', quality: saved.quality ?? suggestQuality(), seed: 1 + Math.floor(Math.random() * 99999) };
+  const saved = JSON.parse(store.get('cs-opt2') ?? '{}') as Partial<Choice>; const st: Choice = { map: MAPS.some((m) => m.id === saved.map) ? saved.map! : 'valley', opponents: saved.opponents ?? 1, difficulty: saved.difficulty && DIFF[saved.difficulty] ? saved.difficulty : 'easy', quality: saved.quality ?? suggestQuality(), seed: 1 + Math.floor(Math.random() * 99999), big: saved.big ?? true };
   const save = () => store.set('cs-opt2', JSON.stringify(st));
   /** Ряд переключателей; возвращает сам ряд и функцию, которая отмечает выбранное. */
   const seg = (items: [string, string][], get: () => string, set: (v: string) => void) => {
@@ -40,13 +40,14 @@ export function showMenu(ui: HTMLElement, start: (c: Choice) => void, sound: () 
   const cards = el('div', 'maps'), cvs: HTMLCanvasElement[] = []; for (const q of MAPS) { const b = el('button', 'mapc'), c = el('canvas'); b.append(c, q.name); b.dataset.id = q.id; b.onclick = () => { sound(); st.map = q.id; draw(); }; cards.append(b); cvs.push(c); }
   const about = el('div', 'about'), desc = el('p'), other = el('button', 'btn', 'Другая местность'); other.title = 'Новый вариант этих же карт'; other.onclick = () => { sound(); st.seed = 1 + Math.floor(Math.random() * 99999); draw(); }; about.append(desc, other);
   const foes = seg([['1', '1'], ['2', '2'], ['3', '3']], () => String(st.opponents), (v) => (st.opponents = +v)), diff = seg(Object.entries(DIFF).map(([k, d]) => [k, d.name]), () => st.difficulty, (v) => (st.difficulty = v as Difficulty));
+  const size = seg([['', 'Обычная'], ['1', 'Большая']], () => (st.big ? '1' : ''), (v) => (st.big = !!v));
   const opts = el('div', 'opts'), named = (title: string, e: HTMLElement) => { const b = el('div', '', `<h3>${title}</h3>`); b.append(e); return b; }, go = el('button', 'btn go', 'В бой'), hint = el('div', 'hint'); go.onclick = () => { save(); m.remove(); start(st); };
-  opts.append(named('Соперники', foes.box), named('Сложность', diff.box), go); box.append(head, cards, about, opts, hint);
+  opts.append(named('Размер карты', size.box), named('Соперники', foes.box), named('Сложность', diff.box), go); box.append(head, cards, about, opts, hint);
 
   let last = ''; const draw = () => {
-    const mp = MAPS.find((q) => q.id === st.map)!; st.opponents = Math.min(st.opponents, mp.maxPlayers - 1); gfx.mark(); foes.mark(); diff.mark();
+    const mp = MAPS.find((q) => q.id === st.map)!; st.opponents = Math.min(st.opponents, mp.maxPlayers - 1); gfx.mark(); foes.mark(); diff.mark(); size.mark();
     cards.querySelectorAll<HTMLElement>('.mapc').forEach((c) => c.classList.toggle('on', c.dataset.id === st.map)); foes.box.querySelectorAll('button').forEach((b) => (b.disabled = +b.dataset.v! > mp.maxPlayers - 1)); desc.textContent = mp.desc; hint.textContent = DIFF[st.difficulty].desc;
-    if (setup.style.display === 'none') return; const k = st.seed + ':' + st.opponents; if (k !== last) { last = k; /* по карте за кадр, чтобы меню не замирало */ const foes = st.opponents, seed = st.seed, next = (i: number) => { if (last !== k || i >= MAPS.length || !m.isConnected) return; paintPreview(cvs[i], generateMap(MAPS[i].id, seed), Math.min(MAPS[i].maxPlayers, foes + 1)); setTimeout(next, 0, i + 1); }; next(0); }
+    if (setup.style.display === 'none') return; const k = st.seed + ':' + st.opponents + st.big; if (k !== last) { last = k; /* по карте за кадр, чтобы меню не замирало */ const foes = st.opponents, seed = st.seed, next = (i: number) => { if (last !== k || i >= MAPS.length || !m.isConnected) return; paintPreview(cvs[i], generateMap(MAPS[i].id, seed, st.big), Math.min(MAPS[i].maxPlayers, foes + 1)); setTimeout(next, 0, i + 1); }; next(0); }
   };
   draw(); return m;
 }

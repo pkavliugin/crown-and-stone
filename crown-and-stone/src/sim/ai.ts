@@ -1,4 +1,4 @@
-import { BUILDINGS, BuildingId, DIFF, SEA_MIN, TRADE, isCivil, NODES, Res, TechId, UnitId } from './defs';
+import { BUILDINGS, BuildingId, DIFF, SEA_MIN, TRADE, isCivil, isOre, NODES, Res, TechId, UnitId } from './defs';
 import type { Building, Unit, World } from './world';
 
 type Diff = (typeof DIFF)[keyof typeof DIFF];
@@ -70,7 +70,7 @@ export class Ai {
       if (!best) return null; const L = Math.hypot(cx - best.x, cz - best.z) || 1; cx = best.x + ((cx - best.x) / L) * 4; cz = best.z + ((cz - best.z) / L) * 4; r0 = 0; r1 = 6;
     } else if (id === 'granary') { const f = this.mine('farm'); if (f.length) { cx = f.reduce((a, b) => a + b.x, 0) / f.length; cz = f.reduce((a, b) => a + b.z, 0) / f.length; r0 = 0; r1 = 7; } }
     if (id === 'lumbermill' || id === 'mine') {
-      const res: Res[] = id === 'lumbermill' ? ['wood'] : ['gold', 'stone']; let best, bs = 1e9; for (const q of w.nodes) { if (!res.includes(NODES[q.type].res) || q.type === 'chest') continue; const d = Math.hypot(q.x - castle.x, q.z - castle.z); if (d > 38) continue; let near = 0; for (const b of w.buildings) if (b.owner === this.p && b.type === id && Math.hypot(b.x - q.x, b.z - q.z) < 9) near = 1; if (near) continue; if (d < 7 && id === 'lumbermill') continue; const sc = d + (q.type === 'stone' ? 3 : 0); if (sc < bs) { bs = sc; best = q; } }
+      const res: Res[] = id === 'lumbermill' ? ['wood'] : ['gold', 'stone']; let best, bs = 1e9; for (const q of w.nodes) { if (!res.includes(NODES[q.type].res) || !isOre(q.type)) continue; const d = Math.hypot(q.x - castle.x, q.z - castle.z); if (d > 38) continue; let near = 0; for (const b of w.buildings) if (b.owner === this.p && b.type === id && Math.hypot(b.x - q.x, b.z - q.z) < 9) near = 1; if (near) continue; if (d < 7 && id === 'lumbermill') continue; const sc = d + (q.type === 'stone' ? 3 : 0); if (sc < bs) { bs = sc; best = q; } }
       if (!best) return null; const dx = castle.x - best.x, dz = castle.z - best.z, L = Math.hypot(dx, dz) || 1; cx = best.x + (dx / L) * 2.5; cz = best.z + (dz / L) * 2.5; r0 = 0; r1 = 7;
     } else if (id === 'windmill') { const b = w.findNode(this.p, castle.x, castle.z, 'food', 18); if (b) { cx = b.x; cz = b.z; r0 = 1; } r1 = 14; } else if (id === 'farm') { const m = this.mine('windmill')[0]; if (m) { cx = m.x; cz = m.z; r0 = 2; r1 = 11; } }
     else if (id === 'tower' || id === 'barracks' || id === 'archery' || id === 'stables' || id === 'nomads') { const c = w.n / 2, dx = c - castle.x, dz = c - castle.z, L = Math.hypot(dx, dz); const k = id === 'tower' ? 11 : 9; cx += (dx / L) * k + (this.mine(id).length % 2 ? 4 : -2); cz += (dz / L) * k - (this.mine(id).length % 2 ? 4 : -2); r0 = 0; r1 = 13; }
