@@ -6,7 +6,7 @@ import { BANDIT, DT, WINDUP } from '../sim/world';
 import { Assets, UnitModel } from './assets';
 import { Fx } from './fx';
 import { Batch, G, makeDepth, makeMaterial } from './materials';
-import { BLOOK, farmGeo, fishGeo, leafy, nodeGeos, portGeo, rockGeo, wallPost } from './models';
+import { BLOOK, farmGeo, fishGeo, leafy, nodeGeos, portGeo, rockGeo, wallPost, levelProps } from './models';
 import { Post } from './post';
 import { Terrain } from './terrain';
 
@@ -26,7 +26,7 @@ class UnitBatch {
   add(x: number, y: number, z: number, dir: number, f0: number, f1: number, mix: number, tool: number, c: THREE.Color, hurt: number) { if (this.n >= this.cap) return; const i = this.n++; this.a[0].setXYZW(i, x, y, z, dir); this.a[1].setXYZW(i, f0, f1, mix, tool); this.a[2].setXYZW(i, c.r, c.g, c.b, hurt); }
   end() { this.geo.instanceCount = this.n; this.mesh.visible = this.n > 0; for (const a of this.a) a.needsUpdate = true; }
 }
-interface BView { b: Building; group: THREE.Group; stage: number; spin: { o: THREE.Object3D; axis: 'x' | 'z' | 'y'; v: number }[]; doors: THREE.Object3D[]; pop: number; shape: string }
+interface BView { b: Building; group: THREE.Group; stage: number; spin: { o: THREE.Object3D; axis: 'x' | 'z' | 'y'; v: number }[]; doors: THREE.Object3D[]; pop: number; shape: string; lvl: number }
 interface Corpse { u: Unit; t: number; y: number }
 interface Ruin { x: number; z: number; t: number; mesh: THREE.Object3D; s: number }
 export interface Marker { x: number; z: number; t: number; c: number }
@@ -135,16 +135,22 @@ export class View {
     for (const [m, x, z, r, s] of L?.extra ?? []) { const o = this.mesh(this.assets.merged(m), mat); o.position.set(x, 0, z); o.rotation.y = r; o.scale.setScalar(s); g.add(o); } return { g, spin, doors };
   }
   private portG?: THREE.BufferGeometry; private made = new Map<BuildingId, THREE.BufferGeometry>();
+  /** Приметы уровня: здание выше, у входа знамёна, на третьем уровне золото. Идёт улучшение: вокруг леса. */
+  private dress(b: Building, m: THREE.Group, to: THREE.Group) {
+    const l = b.lvl, mat = this.mats[b.owner], h = b.size / 2, flat = b.type === 'farm'; if (l > 1) { if (b.type === 'wall' || b.type === 'gate') m.scale.set(1, 1 + 0.12 * (l - 1), 1); else if (!flat) m.scale.multiplyScalar(1 + 0.05 * (l - 1)); }
+    if (l > 1 && b.type !== 'wall') { const t = levelProps(b.type, b.size, l); const o = this.mesh(t, mat); if (b.type === 'gate') o.rotation.y = m.children[0].rotation.y; to.add(o); }
+    if (b.up && !flat && b.type !== 'wall' && b.type !== 'gate') for (const s of [-1, 1]) { const q = this.mesh(this.assets.merged('scaffolding'), mat); q.scale.setScalar(b.size * 0.3); q.position.set(s * h * 0.55, 0, h * 0.62); q.rotation.y = s * 0.12; to.add(q); }
+  }
   private links(b: { cx: number; cz: number; owner: number }) { const w = this.w, f = (x: number, z: number) => { if (x < 0 || z < 0 || x >= w.n || z >= w.n) return 0; const o = w.building(w.occ[z * w.n + x]); return o && o.owner === b.owner && (o.type === 'wall' || o.type === 'gate' || o.type === 'tower') ? 1 : 0; }; return f(b.cx + 2, b.cz) | (f(b.cx - 1, b.cz) << 1) | (f(b.cx, b.cz + 2) << 2) | (f(b.cx, b.cz - 1) << 3); }
   /** Высота настила порта: чуть выше воды и не ниже берега под ним. */
   private quay(b: { cx: number; cz: number }) { let s = 0, k = 0; for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { const h = this.terrain.h(b.cx + i + 0.5, b.cz + j + 0.5); if (h > 0) { s += h; k++; } } return Math.max(0.15, Math.min(0.7, k ? s / k : 0)); }
   private syncBuildings(dt: number) {
     const w = this.w; if (this.wallShape !== w.groundVersion) { this.wallShape = w.groundVersion; for (const v of this.bv.values()) if (v.b.type === 'wall' || v.b.type === 'gate') v.shape = ''; }
     for (const b of w.buildings) {
-      let v = this.bv.get(b.id); if (!v) { v = { b, group: new THREE.Group(), stage: -1, spin: [], doors: [], pop: 0, shape: '' }; this.bv.set(b.id, v); this.scene.add(v.group); } v.group.visible = this.shows(b) && this.inView(b.x, b.z, b.size + 5); if (!v.group.visible) continue;
-      const stage = b.done ? 3 : Math.min(2, (b.progress * 3) | 0), shape = stage + (b.type === 'wall' || b.type === 'gate' ? ':' + this.links(b) : ''); if (shape !== v.shape) {
-        if (v.stage >= 0 && v.stage < 3 && stage === 3) v.pop = 1; v.shape = shape; v.stage = stage; v.group.clear(); v.spin = []; v.doors = []; const y0 = b.type === 'farm' ? this.terrain.h(b.x, b.z) + 0.02 : Math.min(this.terrain.h(b.cx, b.cz), this.terrain.h(b.cx + b.size, b.cz), this.terrain.h(b.cx, b.cz + b.size), this.terrain.h(b.cx + b.size, b.cz + b.size), this.terrain.h(b.x, b.z)) * 0.4 + this.terrain.h(b.x, b.z) * 0.6; const y = b.type === 'port' ? this.quay(b) : y0; v.group.position.set(b.x, y, b.z);
-        if (stage === 3 || b.type === 'farm' || b.type === 'wall') { const m = this.model(b.type, this.mats[b.owner], b.v, b.type === 'port' ? w.seaSide(b.cx, b.cz, b.size) : this.links(b)); v.group.add(m.g); v.spin = m.spin; v.doors = m.doors; } else { const s = this.mesh(this.assets.merged(['stageA', 'stageB', 'stageC'][stage]), this.mats[b.owner]); s.scale.setScalar(b.size * 0.82); v.group.add(s); if (b.size > 2) { const q = this.mesh(this.assets.merged('scaffolding'), this.mats[b.owner]); q.scale.setScalar(b.size * 0.46); q.rotation.y = b.v * 6; v.group.add(q); } }
+      let v = this.bv.get(b.id); if (!v) { v = { b, group: new THREE.Group(), stage: -1, spin: [], doors: [], pop: 0, shape: '', lvl: 0 }; this.bv.set(b.id, v); this.scene.add(v.group); } v.group.visible = this.shows(b) && this.inView(b.x, b.z, b.size + 5); if (!v.group.visible) continue;
+      const stage = b.done ? 3 : Math.min(2, (b.progress * 3) | 0), shape = stage + (b.type === 'wall' || b.type === 'gate' ? ':' + this.links(b) : '') + (b.done ? `:${b.lvl}${b.up ? '+' : ''}` : ''); if (shape !== v.shape) {
+        if (stage === 3 && ((v.stage >= 0 && v.stage < 3) || (v.lvl && b.lvl > v.lvl))) v.pop = 1; v.lvl = b.done ? b.lvl : 0; v.shape = shape; v.stage = stage; v.group.clear(); v.spin = []; v.doors = []; const y0 = b.type === 'farm' ? this.terrain.h(b.x, b.z) + 0.02 : Math.min(this.terrain.h(b.cx, b.cz), this.terrain.h(b.cx + b.size, b.cz), this.terrain.h(b.cx, b.cz + b.size), this.terrain.h(b.cx + b.size, b.cz + b.size), this.terrain.h(b.x, b.z)) * 0.4 + this.terrain.h(b.x, b.z) * 0.6; const y = b.type === 'port' ? this.quay(b) : y0; v.group.position.set(b.x, y, b.z);
+        if (stage === 3 || b.type === 'farm' || b.type === 'wall') { const m = this.model(b.type, this.mats[b.owner], b.v, b.type === 'port' ? w.seaSide(b.cx, b.cz, b.size) : this.links(b)); v.group.add(m.g); if (b.done) this.dress(b, m.g, v.group); v.spin = m.spin; v.doors = m.doors; } else { const s = this.mesh(this.assets.merged(['stageA', 'stageB', 'stageC'][stage]), this.mats[b.owner]); s.scale.setScalar(b.size * 0.82); v.group.add(s); if (b.size > 2) { const q = this.mesh(this.assets.merged('scaffolding'), this.mats[b.owner]); q.scale.setScalar(b.size * 0.46); q.rotation.y = b.v * 6; v.group.add(q); } }
       }
       if (!b.done) { if (b.type === 'farm') v.group.children[0].getObjectByName('wheat')!.scale.y = 0.05 + b.progress * 0.4; if (b.type === 'wall') v.group.scale.y = 0.15 + 0.85 * b.progress; } else if (b.type === 'wall' && !v.pop) v.group.scale.y = 1; if (b.type === 'farm' && b.done) { const o = v.group.children[0].getObjectByName('wheat'); if (o) o.scale.y = 0.75 + 0.35 * Math.sin(w.time * 0.05 + b.v * 20); }
       if (v.pop > 0) { v.pop = Math.max(0, v.pop - dt * 2.2); const k = 1 - v.pop, e = 1 + Math.sin(k * 9) * 0.06 * (1 - k); v.group.scale.set(1 + (1 - e) * 0.5, (0.55 + 0.45 * Math.min(1, k * 2.2)) * e, 1 + (1 - e) * 0.5); if (!v.pop) v.group.scale.setScalar(1); } for (const s of v.spin) s.o.rotation[s.axis] += s.v * dt; v.doors.forEach((d, i) => (d.rotation.y = (i ? 1 : -1) * b.open * 1.45));
@@ -194,7 +200,7 @@ export class View {
       case 'hit': if (w.isVisible(e.x, e.z)) { const y = h(e.x, e.z) + 0.75; if (e.metal) this.fx.sparks(e.x, y, e.z, 5); else this.fx.chips(e.x, y, e.z, [0.6, 0.5, 0.42], 3); } break;
       case 'impact': if (w.isVisible(e.x, e.z)) { const y = Math.max(0, h(e.x, e.z)); this.fx.dust(e.x, y, e.z, 16, 2.4, [0.5, 0.45, 0.4], 1.0); this.fx.chips(e.x, y + 0.5, e.z, [0.55, 0.55, 0.55], 14); if (this.near(e.x, e.z)) this.shake = Math.min(3, this.shake + 1.6); } break;
       case 'collapse': { const b = e.b; if (!b.seen && b.owner !== 0) break; const y = h(b.x, b.z); if (w.isVisible(b.x, b.z) || b.owner === 0) { this.fx.dust(b.x, y, b.z, 14 + b.size * 10, 1.2 + b.size * 0.6, [0.55, 0.5, 0.45], 1.1 + b.size * 0.15); this.fx.chips(b.x, y + 1, b.z, [0.5, 0.36, 0.25], 10 + b.size * 5); if (this.near(b.x, b.z)) this.shake = Math.min(5, this.shake + b.size); } if (b.type !== 'farm') { const m = this.mesh(this.assets.merged('ruin'), this.mats[b.owner] ?? this.mats[BANDIT]); m.scale.setScalar(b.size * 0.6); m.position.set(b.x, y - 0.05, b.z); m.rotation.y = b.v * 6; this.scene.add(m); this.ruins.push({ x: b.x, z: b.z, t: 0, mesh: m, s: b.size }); } break; }
-      case 'built': if (w.isVisible(e.b.x, e.b.z)) this.fx.dust(e.b.x, h(e.b.x, e.b.z), e.b.z, 8 + e.b.size * 4, 0.8 + e.b.size * 0.35, this.dustC, 0.8); break; case 'placed': if (e.b.owner === 0) this.fx.dust(e.b.x, h(e.b.x, e.b.z), e.b.z, 5, 1, this.dustC, 0.6); break;
+      case 'upgraded': case 'built': if (w.isVisible(e.b.x, e.b.z)) this.fx.dust(e.b.x, h(e.b.x, e.b.z), e.b.z, 8 + e.b.size * 4, 0.8 + e.b.size * 0.35, this.dustC, 0.8); break; case 'placed': if (e.b.owner === 0) this.fx.dust(e.b.x, h(e.b.x, e.b.z), e.b.z, 5, 1, this.dustC, 0.6); break;
       case 'work': if (w.isVisible(e.x, e.z) && this.near(e.x, e.z, 30)) { const y = h(e.x, e.z) + 0.55; if (e.act === 'chop') this.fx.chips(e.x, y, e.z, [0.72, 0.5, 0.3], 4); else if (e.act === 'mine') this.fx.sparks(e.x, y, e.z, 3); else if (e.act === 'build') this.fx.dust(e.x, y - 0.4, e.z, 2, 0.4, this.dustC, 0.35); } break;
       case 'fell': if (e.n.type === 'tree') { const it = this.treeItems.find((t) => t.q === e.n); if (it && w.isExplored(e.n.x, e.n.z)) this.falling.push({ it, x: e.n.x, z: e.n.z, t: 0, a: e.n.v * 6.28 }); } else for (let i = 0; i < 14; i++) this.fx.glint(e.n.x, h(e.n.x, e.n.z) + 0.2, e.n.z); break; case 'loot': for (let i = 0; i < 20; i++) this.fx.glint(e.x, h(e.x, e.z) + 0.2 + Math.random() * 0.6, e.z); break; case 'attacked': this.flash = 1; break;
     }

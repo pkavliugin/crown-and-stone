@@ -4,6 +4,7 @@ import { Assets } from './render/assets';
 import { View } from './render/view';
 import { BUILDINGS, BuildingId, NODES, Res, TECHS, UnitId, isCivil } from './sim/defs';
 import { Building, DT, Entity, GameEvent, Unit, World } from './sim/world';
+import { ROMAN } from './sim/levels';
 import { Hud } from './ui/hud';
 import { Choice, el } from './ui/menu';
 import { Talk, forkHtml, starRow } from './ui/campaign';
@@ -25,6 +26,7 @@ const QUESTS: Quest[] = [
   { title: 'Разведка', text: 'Отправьте отряд за туман: найдите сундук с сокровищами или разгромите лагерь разбойников.', reward: '100 камня', give: { stone: 100 }, ok: (g) => g.looted },
   { title: 'Из деревни в город', text: 'Изучите эпоху «Город» в замке. Откроются рыцари, конница и кузница.', reward: '150 дерева, 100 золота', give: { wood: 150, gold: 100 }, ok: (g) => g.w.players[0].age >= 2 },
   { title: 'Свет науки', text: 'Постройте академию (вкладка «Город») и изучите в ней любую науку.', reward: '150 еды, 100 золота', give: { food: 150, gold: 100 }, ok: (g) => BUILDINGS.academy.techs!.some((t) => g.w.players[0].techs.has(t)) },
+  { title: 'Крепче прежнего', text: 'Выберите любое здание и улучшите его до второго уровня. Двойной щелчок выбирает все такие же здания сразу.', touch: 'Коснитесь любого здания и улучшите его до второго уровня.', reward: '150 камня', give: { stone: 150 }, ok: (g) => g.w.buildings.some((b) => b.owner === 0 && b.lvl > 1) },
   { title: 'Корона', text: 'Разрушьте замки всех соперников. Против стен лучше всего катапульты из эпохи «Королевство».', reward: 'победа', give: {}, ok: () => false },
 ];
 
@@ -64,7 +66,7 @@ export class Game {
     this.view.handle(e); const at = (x: number, z: number): [number, number] => { const d = Math.hypot(x - this.view.tx, z - this.view.tz); return [this.w.isVisible(x, z) ? Math.max(0, 1 - d / (this.view.dist * 1.5)) : 0, (x - this.view.tx) / 22]; }; const s = (k: Sfx, x: number, z: number, m = 1) => { const [v, p] = at(x, z); this.sound.play(k, v * m, p); };
     switch (e.t) {
       case 'work': s(e.act === 'chop' ? 'chop' : e.act === 'mine' ? 'mine' : e.act === 'build' ? 'build' : 'farm', e.x, e.z, 0.7); break; case 'shoot': s(e.type === 'arrow' ? 'arrow' : 'boulder', e.x, e.z); if (at(e.x, e.z)[0] > 0.2) this.combat = this.w.time; break; case 'hit': s(e.metal ? 'clash' : 'thud', e.x, e.z); if (at(e.x, e.z)[0] > 0.2) this.combat = this.w.time; break; case 'impact': s('impact', e.x, e.z); break; case 'death': s('death', e.u.x, e.u.z); break;
-      case 'collapse': s('collapse', e.b.x, e.b.z); if (e.b.owner === 0 && !this.w.over) this.hud.toast(`Потеряно: ${e.b.def.name}`, 'bad'); break; case 'built': if (e.b.owner === 0) { this.sound.play('built'); if (e.b.type !== 'wall') this.hud.toast(`Построено: ${e.b.def.name}`); } break; case 'trained': if (e.u.owner === 0) this.sound.play('trained', 0.7); break;
+      case 'collapse': s('collapse', e.b.x, e.b.z); if (e.b.owner === 0 && !this.w.over) this.hud.toast(`Потеряно: ${e.b.def.name}`, 'bad'); break; case 'built': if (e.b.owner === 0) { this.sound.play('built'); if (e.b.type !== 'wall') this.hud.toast(`Построено: ${e.b.def.name}`); } break; case 'upgraded': if (e.b.owner === 0) { this.sound.play('built'); if (e.b.type !== 'wall') this.hud.toast(`${e.b.def.name}: уровень ${ROMAN[e.b.lvl]}`); } break; case 'trained': if (e.u.owner === 0) this.sound.play('trained', 0.7); break;
       case 'tech': if (e.owner === 0) { this.sound.play('tech'); const age = e.id === 'age2' || e.id === 'age3'; if (age) this.sound.play('horn'); this.hud.toast(age ? TECHS[e.id].name : `Изучено: ${TECHS[e.id].name}`, age ? 'big' : '', age ? 4500 : 3200); } break;
       case 'attacked': this.sound.play('alarm'); this.hud.toast('На нас напали! Пробел покажет место', 'bad', 4500); this.lastAlert = { x: e.x, z: e.z }; this.hud.ping(e.x, e.z); break; case 'loot': if (e.owner === 0) { this.looted = true; this.sound.play('coin'); this.hud.toast(e.text); } break; case 'deposit': if (e.owner === 0) { this.hud.float(e.x, this.view.terrain.h(e.x, e.z) + 1.4, e.z, `+${e.n}`, { wood: '#d9a066', food: '#ff9d8a', stone: '#d5dbe4', gold: '#ffd75e' }[e.res]); } break;
       case 'talk': this.talk?.add(e.line); if (e.line.at) this.hud.ping(e.line.at.x, e.line.at.z); break; case 'goal': this.sound.play(e.ok ? 'coin' : 'error'); if (!e.ok) this.hud.toast(`Не удалось: ${e.text}`, 'bad'); break;
@@ -95,6 +97,8 @@ export class Game {
   startAttack() { this.setMode({ t: 'amove' }); } doAttackMove(x: number, z: number, queue = false) { const us = this.mine(); this.w.orderMove(us, x, z, true, queue); this.sound.play('attack'); this.view.marker(x, z, 0xff5533); if (!queue) this.setMode(null); }
   stopUnits() { this.mine().forEach((u) => this.w.give(u, null)); this.sound.play('click'); } holdUnits() { this.mine().forEach((u) => { this.w.give(u, null); u.hold = true; }); this.sound.play('click'); }
   trainUnit(bs: Building[], id: UnitId) { const b = [...bs].filter((q) => q.done).sort((a, c) => a.queue.length - c.queue.length)[0]; if (!b) return; const n = this.keys.has('ShiftLeft') ? 5 : 1; let ok = 0; for (let i = 0; i < n; i++) if (this.w.train(b, id)) ok++; if (ok) { this.sound.play('click'); const p = this.w.players[0]; if (p.pop >= p.popCap) this.hud.toast('Предел населения: стройте дома', 'bad'); } else this.deny(this.w.whyNotTrain(b, id)); }
+  /** Улучшить всё выбранное, на что хватает ресурсов. */
+  upgrade(bs: Building[]) { let n = 0; for (const b of bs) if (this.w.upgrade(b)) n++; if (!n) { this.deny(bs[0] && this.w.whyNotUpgrade(bs[0])); return; } this.sound.play('build'); if (n < bs.length) this.hud.toast(`Улучшаются ${n} из ${bs.length}: на остальные не хватает ресурсов`); }
   demolish(bs: Building[]) { for (const b of bs) this.w.demolish(b); this.sel.clear(); }
   nextIdle() { const l = this.w.units.filter((u) => u.owner === 0 && isCivil(u.def) && !u.order); if (!l.length) { this.hud.toast('Все крестьяне при деле'); return; } const cur = l.findIndex((u) => this.sel.has(u.id)), u = l[(cur + 1) % l.length]; this.select([u.id]); this.view.focus(u.x, u.z); }
   selectArmy() { const l = this.w.units.filter((u) => u.owner === 0 && !isCivil(u.def)); if (l.length) this.select(l.map((u) => u.id)); else this.hud.toast('Войска пока нет'); }

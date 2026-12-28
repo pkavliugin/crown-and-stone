@@ -58,6 +58,18 @@ export function wallPost(): THREE.BufferGeometry {
   const L: THREE.BufferGeometry[] = [box(1.12, 1.55, 1.12, 0, 0.6, 0, STONE), box(1.3, 0.22, 1.3, 0, 1.42, 0, [0.68, 0.7, 0.73]), box(1.36, 0.24, 1.36, 0, 0.02, 0, [0.5, 0.52, 0.56]), box(1.0, 0.06, 1.0, 0, 1.55, 0, [0.62, 0.4, 0.28])];
   for (const [x, z] of [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]]) L.push(box(0.27, 0.3, 0.27, x * 0.51, 1.66, z * 0.51, [0.66, 0.68, 0.71])); for (let i = 0; i < 10; i++) { const a = (i * 1.571) % 6.283, u = hash2(i, 3) - 0.5, y = 0.25 + hash2(i, 5); const q = new THREE.BoxGeometry(0.3, 0.16, 0.05).translate(u * 0.7, y, 0.575).rotateY(a); L.push(paint(q, [0.52 + 0.1 * hash2(i, 7), 0.55, 0.58])); } return mergeGeos(L);
 }
+const props = new Map<string, THREE.BufferGeometry>();
+/** Знамёна по углам двора: два на втором уровне, на третьем они выше и с золотом. У поля вместо них пугало и улей. */
+export function levelProps(type: BuildingId, size: number, lvl: number): THREE.BufferGeometry {
+  const key = `${type}:${lvl}`, old = props.get(key); if (old) return old; const top = lvl > 2, L: THREE.BufferGeometry[] = [], h = size / 2 - 0.12, W: C3 = [0.95, 0.95, 0.95], WOOD: C3 = [0.45, 0.28, 0.18], AU: C3 = [0.98, 0.76, 0.24];
+  const flag = (x: number, z: number, k: number, s: number) => { const H = 1.75 * k; L.push(paint(new THREE.CylinderGeometry(0.035, 0.045, H, 6).translate(x, H / 2, z), WOOD), box(0.2, 0.12, 0.2, x, 0.05, z, STONE), box(0.42 * k, 0.045, 0.045, x + 0.19 * k * s, H - 0.1, z, WOOD), paint(new THREE.IcosahedronGeometry(top ? 0.085 : 0.06, 1).translate(x, H + 0.04, z), top ? AU : STONE));
+    const w = 0.34 * k, l = 0.72 * k, sh = new THREE.Shape([[0, 0], [w, 0], [w, -l], [w / 2, -l * 0.78], [0, -l]].map(([a, b]) => new THREE.Vector2(a, b))); const x0 = s > 0 ? x + 0.05 : x - 0.05 - w; L.push(paint(new THREE.ExtrudeGeometry(sh, { depth: 0.03, bevelEnabled: false }).translate(x0, H - 0.12, z - 0.015), W, 1)); if (top) L.push(box(w, 0.05, 0.05, x0 + w / 2, H - 0.16, z, AU), paint(new THREE.CylinderGeometry(0.075, 0.075, 0.05, 10).rotateX(Math.PI / 2).translate(x0 + w / 2, H - 0.38 * k, z), AU)); };
+  if (type === 'farm') {
+    L.push(box(0.05, 1.05, 0.05, 0.25, 0.5, 0.1, WOOD), box(0.72, 0.05, 0.05, 0.25, 0.78, 0.1, WOOD), box(0.26, 0.4, 0.14, 0.25, 0.68, 0.1, W), box(0.5, 0.13, 0.12, 0.25, 0.78, 0.1, W), paint(new THREE.IcosahedronGeometry(0.11, 1).translate(0.25, 1.02, 0.1), [0.86, 0.72, 0.42]), paint(new THREE.ConeGeometry(0.19, 0.2, 8).translate(0.25, 1.16, 0.1), [0.62, 0.42, 0.2])); L[2] = box(0.26, 0.4, 0.14, 0.25, 0.68, 0.1, [0.62, 0.3, 0.22]);
+    if (top) for (const [x, z] of [[-1.15, 1.15], [1.15, -1.15]]) L.push(box(0.3, 0.12, 0.3, x, 0.08, z, WOOD), paint(new THREE.SphereGeometry(0.19, 8, 5, 0, 6.2832, 0, Math.PI / 2).scale(1, 1.5, 1).translate(x, 0.14, z), AU), box(0.08, 0.06, 0.03, x, 0.2, z + 0.18, [0.2, 0.12, 0.08]));
+  } else { const k = type === 'castle' ? 1.7 : size < 3 ? (top ? 0.85 : 0.7) : top ? 1.25 : 1; for (const s of [-1, 1]) flag(s * h, h, k, s > 0 ? -1 : 1); if (top) for (const s of [-1, 1]) flag(s * h, -h, k, s > 0 ? -1 : 1); }
+  const g = mergeGeos(L); props.set(key, g); return g;
+}
 /** Пшеничное поле 3×3 с бороздами и изгородью. */
 export function farmGeo(a: Assets): { soil: THREE.BufferGeometry; wheat: THREE.BufferGeometry } {
   const L: THREE.BufferGeometry[] = []; for (let i = 0; i < 6; i++) L.push(paint(new THREE.CylinderGeometry(0.2, 0.24, 2.7, 5, 1).rotateX(Math.PI / 2).scale(1, 0.38, 1).translate(-1.2 + i * 0.48, 0.03, 0), [0.4 + (i % 2) * 0.03, 0.27, 0.17]));
