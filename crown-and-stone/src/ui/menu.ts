@@ -5,7 +5,7 @@ import { I } from './icons';
 import { progress } from '../progress';
 import { MISSIONS } from '../sim/campaign';
 import { DIFF, Difficulty } from '../sim/defs';
-import { MAPS, generateMap } from '../sim/maps';
+import { MAPS, MapSize, SIZES, generateMap } from '../sim/maps';
 import type { GameOptions } from '../sim/world';
 import { paintPreview } from '../render/preview';
 import type { Quality } from '../render/view';
@@ -28,7 +28,7 @@ function film(after: Promise<unknown>): { box: HTMLElement; hold: HTMLButtonElem
 }
 
 export function showMenu(ui: HTMLElement, start: (c: Choice) => void, sound: () => void, campaign: () => void, ready: Promise<unknown>) {
-  const saved = JSON.parse(store.get('cs-opt2') ?? '{}') as Partial<Choice>; const st: Choice = { map: MAPS.some((m) => m.id === saved.map) ? saved.map! : 'valley', opponents: saved.opponents ?? 1, difficulty: saved.difficulty && DIFF[saved.difficulty] ? saved.difficulty : 'easy', quality: saved.quality ?? suggestQuality(), seed: 1 + Math.floor(Math.random() * 99999), big: saved.big ?? true };
+  const saved = JSON.parse(store.get('cs-opt2') ?? '{}') as Partial<Choice>; const st: Choice = { map: MAPS.some((m) => m.id === saved.map) ? saved.map! : 'valley', opponents: saved.opponents ?? 1, difficulty: saved.difficulty && DIFF[saved.difficulty] ? saved.difficulty : 'easy', quality: saved.quality ?? suggestQuality(), seed: 1 + Math.floor(Math.random() * 99999), size: saved.size && SIZES[saved.size] ? saved.size : 'big' };
   const save = () => store.set('cs-opt2', JSON.stringify(st));
   /** Ряд переключателей; возвращает сам ряд и функцию, которая отмечает выбранное. */
   const seg = (items: [string, string][], get: () => string, set: (v: string) => void) => {
@@ -52,7 +52,7 @@ export function showMenu(ui: HTMLElement, start: (c: Choice) => void, sound: () 
   for (const q of MAPS) { const b = el('button', '', q.name); b.dataset.id = q.id; b.onclick = () => { sound(); st.map = q.id; save(); draw(); }; names.append(b); }
   other.onclick = () => { sound(); st.seed = 1 + Math.floor(Math.random() * 99999); draw(); }; word.append(title, desc, other);
   const foes = seg([['1', '1'], ['2', '2'], ['3', '3']], () => String(st.opponents), (v) => (st.opponents = +v)), diff = seg(Object.entries(DIFF).map(([k, d]) => [k, d.name]), () => st.difficulty, (v) => (st.difficulty = v as Difficulty));
-  const size = seg([['', 'Обычная'], ['1', 'Большая']], () => (st.big ? '1' : ''), (v) => (st.big = !!v));
+  const size = seg(Object.entries(SIZES), () => st.size!, (v) => (st.size = v as MapSize));
   const aims = el('div', 'aims'), play = el('div', 'play'), named = (t: string, e: HTMLElement) => { const b = el('div', '', `<h3>${t}</h3>`); b.append(e); return b; }, start1 = el('div', 'start'), go = el('button', 'btn go', 'В бой'), hint = el('div', 'hint'); go.onclick = () => { save(); leave(); start(st); };
   start1.append(go); aims.append(named('Размер карты', size.box), named('Соперники', foes.box)); play.append(named('Сложность', diff.box), hint, start1); brief.append(word, aims, play); setup.append(views, el('div', 'shade'), head, names, plan, brief);
 
@@ -62,8 +62,8 @@ export function showMenu(ui: HTMLElement, start: (c: Choice) => void, sound: () 
   const draw = () => {
     const mp = MAPS.find((q) => q.id === st.map)!; st.opponents = Math.min(st.opponents, mp.maxPlayers - 1); gfx.mark(); foes.mark(); diff.mark(); size.mark(); title.textContent = mp.name; desc.textContent = mp.desc; hint.textContent = DIFF[st.difficulty].desc;
     names.querySelectorAll<HTMLElement>('button').forEach((c) => { const on = c.dataset.id === st.map; c.classList.toggle('on', on); c.setAttribute('aria-pressed', String(on)); }); foes.box.querySelectorAll('button').forEach((b) => (b.disabled = +b.dataset.v! > mp.maxPlayers - 1));
-    if (setup.style.display === 'none') return; look(mp.biome); const k = [st.map, st.seed, st.opponents, st.big].join(); if (k === last) return; last = k;
-    setTimeout(() => { if (last !== k || !m.isConnected) return; paintPreview(plan, generateMap(mp.id, st.seed, st.big), Math.min(mp.maxPlayers, st.opponents + 1)); plan.classList.remove('laid'); void plan.offsetWidth; plan.classList.add('laid'); }, 30);
+    if (setup.style.display === 'none') return; look(mp.biome); const k = [st.map, st.seed, st.opponents, st.size].join(); if (k === last) return; last = k;
+    setTimeout(() => { if (last !== k || !m.isConnected) return; paintPreview(plan, generateMap(mp.id, st.seed, st.size), Math.min(mp.maxPlayers, st.opponents + 1)); plan.classList.remove('laid'); void plan.offsetWidth; plan.classList.add('laid'); }, 30);
   };
   draw(); return m;
 }

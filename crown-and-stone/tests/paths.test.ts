@@ -47,7 +47,8 @@ describe('здания открываются постепенно', () => {
     const s = spot(w, 'kennel'); expect(w.place(0, 'kennel', s.x, s.z, [])).toBeNull(); expect(w.whyNotBuild(0, 'kennel')).toContain('Город'); expect(w.whyNotBuild(0, 'barracks')).toContain('Дом');
   });
   it('каждую постройку можно открыть, и требования не ждут поздней эпохи', () => {
-    const w = make(), left = new Set((Object.keys(BUILDINGS) as BuildingId[]).filter((t) => t !== 'camp')); for (let k = 0; k < 10; k++) for (const t of [...left]) if (!w.whyNotBuild(0, t)) { left.delete(t); w.players[0].built.add(t); } expect([...left]).toEqual([]);
+    const w = make(), left = new Set((Object.keys(BUILDINGS) as BuildingId[]).filter((t) => t !== 'camp')); for (let k = 0; k < 10; k++) for (const t of [...left]) if (!w.whyNotBuild(0, t)) { left.delete(t); w.players[0].built.add(t); } expect([...left], 'верфь нужна только там, где есть море').toEqual(['shipyard']);
+    const sea = new World({ map: 'isles', seed: 5, opponents: 1, difficulty: 'easy' }); sea.players[0].age = 3; for (const t of Object.keys(BUILDINGS) as BuildingId[]) if (t !== 'shipyard') sea.players[0].built.add(t); expect(sea.whyNotBuild(0, 'shipyard')).toBeNull();
     for (const d of Object.values(BUILDINGS)) for (const q of d.needs ?? []) expect(BUILDINGS[q].age, d.id).toBeLessThanOrEqual(d.age);
   });
   it('стройка объявляет, что открылось, и потеря здания ничего не закрывает', () => {

@@ -50,11 +50,11 @@ const LOCAL: Record<Biome, BeastId[]> = {
 export interface Den { x: number; z: number; type: BeastId; n: number }
 interface Pt { x: number; z: number }
 /** Логова: до каждого можно дойти от первого старта, все вдали от замков, лагерей, мест находок и друг от друга. */
-export function dens(n: number, open: (c: number) => boolean, starts: Pt[], away: Pt[], biome: Biome, level: Difficulty, seed: number): Den[] {
+export function dens(n: number, open: (c: number) => boolean, starts: Pt[], away: Pt[], biome: Biome, level: Difficulty, seed: number, over = false): Den[] {
   const rng = new Rng(seed ^ 0xbea57), S = starts[0], seen = new Uint8Array(n * n), q = [S.z * n + S.x + 4], want = Math.round(n / 15), out: Pt[] = []; seen[q[0]] = 1;
-  while (q.length) { const c = q.pop()!; for (const d of [1, -1, n, -n]) { const e = c + d; if (e >= 0 && e < n * n && !seen[e] && open(e)) { seen[e] = 1; q.push(e); } } }
+  if (over) for (let c = 0; c < n * n; c++) if (open(c)) seen[c] = 1; while (q.length) { const c = q.pop()!; for (const d of [1, -1, n, -n]) { const e = c + d; if (e >= 0 && e < n * n && !seen[e] && open(e)) { seen[e] = 1; q.push(e); } } }
   const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.z - b.z), safe = level === 'novice' ? 29 : 25;
-  for (let soft = 0; soft < 4 && out.length < want; soft++) for (let t = 0; t < 500 && out.length < want; t++) {
+  for (let soft = 0; soft < (over ? 7 : 4) && out.length < want; soft++) for (let t = 0; t < 500 && out.length < want; t++) {
     const p = { x: rng.int(5, n - 6), z: rng.int(5, n - 6) }, k = 1 - soft * 0.13; if (starts.some((s) => dist(p, s) < safe) || away.some((e) => dist(p, e) < 12 * k) || out.some((e) => dist(p, e) < n * 0.17 * k)) continue;
     let ok = true; for (let j = -1; ok && j <= 1; j++) for (let i = -1; i <= 1; i++) if (!seen[(p.z + j) * n + p.x + i]) { ok = false; break; } if (ok) out.push(p);
   }

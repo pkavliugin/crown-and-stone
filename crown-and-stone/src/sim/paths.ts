@@ -5,7 +5,7 @@ import { levelDef } from './levels';
 export type PathId =
   | 'vault' | 'oil' | 'forester' | 'joinery' | 'deep' | 'smelter' | 'bakery' | 'apiary' | 'caravans' | 'guild' | 'inn' | 'bards' | 'pilgrims' | 'blessing'
   | 'temper' | 'levy' | 'keeneye' | 'longbow' | 'trotters' | 'barding' | 'steppe' | 'hotiron' | 'heavyshot' | 'farsight' | 'forge' | 'edge' | 'library' | 'council'
-  | 'garden' | 'stalls' | 'masons' | 'hostel' | 'parade' | 'trophies' | 'nets' | 'tradehouse' | 'taxes' | 'watch' | 'slits' | 'reachfar' | 'pens' | 'alpha' | 'saltmeat' | 'farfields';
+  | 'garden' | 'stalls' | 'masons' | 'hostel' | 'parade' | 'trophies' | 'nets' | 'tradehouse' | 'taxes' | 'watch' | 'slits' | 'reachfar' | 'pens' | 'alpha' | 'saltmeat' | 'farfields' | 'oaken' | 'drydock';
 
 /** Прибавки к числам воина, которого обучили в этом здании. hp считается долей, building это прибавка к урону по зданиям. */
 export interface Trait { hp?: number; atk?: number; range?: number; speed?: number; armor?: number; building?: number }
@@ -36,6 +36,7 @@ export const PATHS: Partial<Record<BuildingId, [Path, Path]>> = {
   blacksmith: [P('forge', 'Большой горн', 'b:blacksmith', 'Все улучшения кузницы на 20% дешевле.'), P('edge', 'Заточка', 'u:swordsman', 'Все ваши воины бьют сильнее: +1 к урону.')],
   academy: [P('library', 'Библиотека', 'b:academy', 'Все науки академии на 20% дешевле.'), P('council', 'Учёный совет', 'f:gears', 'Науки изучаются ещё заметно быстрее.', { add: { work: 0.5 } })],
   port: [P('nets', 'Частые сети', 'n:fish', 'Лодки ловят рыбу на 25% быстрее.'), P('tradehouse', 'Торговый дом', 'u:tradeship', 'Корабли привозят в этот порт на 25% больше золота.')],
+  shipyard: [P('oaken', 'Морёный дуб', 'u:cog', 'Новые корабли этой верфи на 20% прочнее.', { unit: { hp: 0.2 } }), P('drydock', 'Сухой док', 'r:wood', 'Корабли этой верфи стоят на 15% дешевле.', { add: { cut: 0.15 } })],
   townhall: [P('taxes', 'Сбор податей', 'r:gold', 'Ратуша приносит 8 золота каждые 10 секунд.', { add: { coin: 8 } }), P('watch', 'Городская стража', 'u:archer', 'Лучники на балконе обстреливают врагов, по две стрелы за залп.', { add: { atk: 12, range: 9, arrows: 2, cooldown: 1.6 } })],
   tower: [P('slits', 'Бойницы', 'u:archer', 'На одну стрелу больше в каждом залпе.', { add: { arrows: 1 } }), P('reachfar', 'Дальнобойные луки', 'b:outpost', 'Башня стреляет на полторы клетки дальше и видит на 3 клетки дальше.', { add: { range: 1.5, sight: 3 } })],
   kennel: [P('pens', 'Просторные вольеры', 'b:kennel', 'На дворе живут ещё два зверя.', { add: { beds: 2 } }), P('alpha', 'Вожак стаи', 'u:wolf', 'Все приручённые звери бьют сильнее: ещё +2 к урону.', { add: { fang: 2 } })],
