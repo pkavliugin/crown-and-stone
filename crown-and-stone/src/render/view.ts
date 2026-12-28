@@ -69,6 +69,11 @@ export class View {
 
   // ---------- камера ----------
   pan(dx: number, dz: number) { const c = Math.cos(this.yaw), s = Math.sin(this.yaw); this.gx += dx * c + dz * s; this.gz += -dx * s + dz * c; this.clampCam(); }
+  /** Тянем карту за точку: сдвиг в пикселях переводится так, чтобы земля шла вместе с курсором. */
+  grab(dx: number, dy: number) {
+    const c = this.cam, d = c.position.distanceTo(new THREE.Vector3(this.tx, this.terrain.h(this.tx, this.tz), this.tz)), k = (2 * d * Math.tan((c.fov * Math.PI) / 360)) / this.H;
+    const tilt = Math.max(0.35, -c.getWorldDirection(new THREE.Vector3()).y); this.pan(-dx * k, (-dy * k) / tilt);
+  }
   zoom(k: number) { this.gd = Math.max(this.minD, Math.min(44, this.gd * k)); }
   focus(x: number, z: number, snap = false) { this.gx = x; this.gz = z; this.clampCam(); if (snap) { this.tx = this.gx; this.tz = this.gz; this.dist = this.gd; } }
   private clampCam() { const n = this.w.n; this.gx = Math.max(6, Math.min(n - 6, this.gx)); this.gz = Math.max(6, Math.min(n - 4, this.gz)); }
