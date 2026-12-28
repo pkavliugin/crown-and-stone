@@ -27,7 +27,19 @@ export class Game {
   constructor(assets: Assets, readonly canvas: HTMLCanvasElement, readonly ui: HTMLElement, c: Choice, readonly sound: Sound, private exit: (again: boolean) => void) {
     this.w = new World(c); this.view = new View(this.w, assets, canvas, c.quality); if (innerWidth < innerHeight) this.view.zoom(1.5); /* на вертикальном экране отодвигаем камеру */ this.hud = new Hud(this, ui, this.view.icons()); this.boxEl = el('div', 'box'); this.boxEl.style.display = 'none'; ui.append(this.boxEl); this.bind(); this.showQuest(); this.sound.play('horn'); this.hud.toast(this.w.map.info.name, 'big', 3500);
   }
-  start() { this.last = performance.now(); const loop = (t: number) => { this.raf = requestAnimationFrame(loop); this.frame(Math.min(0.1, (t - this.last) / 1000)); this.last = t; }; this.raf = requestAnimationFrame(loop); }
+  start() {
+    this.last = performance.now(); let slow = 0, seen = 0;
+    const loop = (t: number) => {
+      const ms = t - this.last; this.last = t;
+      try { this.frame(Math.min(0.1, ms / 1000)); } catch (e) { this.onCrash(e); return; }
+      // первые кадры уходят на подготовку шейдеров, скрытая вкладка тоже не в счёт
+      if (++seen > 20 && ms < 2000) { slow = ms > 40 ? slow + 1 : Math.max(0, slow - 1); if (slow > 25) { slow = 0; seen = 0; this.view.ease(); } }
+      this.raf = requestAnimationFrame(loop);
+    };
+    this.canvas.addEventListener('webglcontextlost', () => { cancelAnimationFrame(this.raf); this.onCrash(new Error('WebGL context lost')); }, { signal: this.ab.signal });
+    this.raf = requestAnimationFrame(loop);
+  }
+  onCrash: (e: unknown) => void = (e) => console.error(e);
   destroy() { cancelAnimationFrame(this.raf); this.ab.abort(); this.view.dispose(); this.ui.innerHTML = ''; }
 
   frame(dt: number) {
