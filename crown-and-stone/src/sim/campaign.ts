@@ -40,7 +40,7 @@ const WAR = [...HUNT, 'tower', 'wall', 'gate'];
 const TOWN = [...WAR, 'age2', 'swordsman', 'stables', 'cavalry', 'blacksmith', 'blades1', 'armor1', 'arrows1', 'masonry', 'upgrade'];
 const TRADE = [...TOWN, 'market', 'port', 'fishboat', 'tradeship'];
 const SANDS = [...TRADE, 'church', 'tavern', 'nomads', 'horsearcher', 'granary', 'outpost'];
-const REALM = [...Object.keys(BUILDINGS), ...Object.keys(UNITS), ...Object.keys(TECHS), 'upgrade'];
+const REALM = [...Object.keys(BUILDINGS), ...Object.keys(UNITS), ...Object.keys(TECHS), 'upgrade', 'tax'];
 export const missionDef = (id: string) => MISSIONS.find((m) => m.id === id)!;
 
 /** Ход одной миссии. Мир вызывает update() дважды в секунду игрового времени. */
