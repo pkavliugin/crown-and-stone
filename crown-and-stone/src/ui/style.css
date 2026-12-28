@@ -15,6 +15,7 @@
   font-family: 'Alegreya Sans', system-ui, sans-serif; font-size: 16px; font-variant-numeric: lining-nums; color: var(--text);
 }
 * { box-sizing: border-box; margin: 0; }
+* { scrollbar-width: thin; scrollbar-color: #8b6a3a99 transparent; }
 html, body { height: 100%; overflow: hidden; background: var(--navy); overscroll-behavior: none; -webkit-user-select: none; user-select: none; }
 #view { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
 #ui { position: fixed; inset: 0; pointer-events: none; }
@@ -338,8 +339,10 @@ h2, h3 { font-family: var(--title); font-weight: 800; color: var(--text); }
 .pin.on > b { transform: scale(1.25); filter: drop-shadow(0 0 7px #ffd96f) drop-shadow(0 3px 3px #0007); }
 .pin.on > span { margin-top: 6px; }
 .pin:not(:disabled):hover > b { filter: brightness(1.15) drop-shadow(0 3px 3px #0007); }
-.page { align-self: center; max-height: 100%; padding: 22px 26px 26px; overflow: auto; display: flex; flex-direction: column; }
-.page > * { flex: none; }
+.page { align-self: center; max-height: 100%; padding: 22px 26px 26px; overflow: hidden; display: flex; flex-direction: column; }
+.page .body { flex: 0 1 auto; min-height: 0; overflow: hidden auto; margin-right: -14px; padding-right: 14px; }
+.page .foot { flex: none; padding-top: 2px; }
+.page .foot .seg { display: flex; } .page .foot .seg button { flex: 1; padding-inline: 4px; }
 .page h2 { font: 400 31px/1.08 'Ruslan Display', serif; margin: 5px 0 3px; }
 .page h3 { font-size: 19px; margin: 14px 0 4px; }
 .page .act, .page .where { color: var(--ink2); font-size: 16px; }
@@ -350,8 +353,7 @@ h2, h3 { font-family: var(--title); font-weight: 800; color: var(--text); }
 .letter p + p { margin-top: 7px; }
 .letter cite { display: block; font: 800 17px var(--title); margin-top: 8px; color: var(--wax); }
 .page .gift { color: #7c4a08; font-size: 16px; margin-top: 10px; line-height: 1.3; }
-.page .seg { align-self: flex-start; }
-.page .btn.go { margin-top: 18px; font-size: 22px; position: sticky; bottom: 0; box-shadow: inset 0 1.5px 0 #fff6d0, inset 0 -4px 0 #a8650e80, 0 7px 0 4px #e2cc98; }
+.page .btn.go { margin-top: 18px; font-size: 22px; width: 100%; }
 
 /* ---------- экраны поменьше ---------- */
 @media (max-width: 1180px) {
@@ -385,7 +387,7 @@ h2, h3 { font-family: var(--title); font-weight: 800; color: var(--text); }
   .menu > .author { top: 10px; left: 10px; right: 10px; justify-content: center; font-size: 15px; }
   .setup { padding: 12px; } .setup .work { --side: min(100vw - 24px, 58vh); grid-template-columns: minmax(0, 1fr); gap: 14px; width: 100%; max-width: 560px; justify-items: center; } .setup .vellum { padding: 18px 18px 20px; width: 100%; } .setup h2 { font-size: 26px; } .mapc { font-size: 14px; } .about p { min-height: 0; }
   .seg button { padding: 7px 9px; }
-  .camp { display: flex; flex-direction: column; padding: 10px; gap: 12px; } .camp header .btn { padding: 5px 13px 8px; } .cmap { width: 100%; flex: none; } .page { overflow: visible; flex: none; padding: 14px 15px; } .pin { transform: translate(-50%, -14px); } .pin > b { width: 26px; height: 29px; font-size: 14px; padding-bottom: 3px; } .pin > span { display: none; }
+  .camp { display: flex; flex-direction: column; padding: 10px; gap: 12px; } .camp header .btn { padding: 5px 13px 8px; } .cmap { width: 100%; flex: none; } .page { overflow: visible; flex: none; max-height: none; padding: 14px 15px; } .pin { transform: translate(-50%, -14px); } .pin > b { width: 26px; height: 29px; font-size: 14px; padding-bottom: 3px; } .pin > span { display: none; }
   .dlg { padding: 18px 18px 20px; } .dlg .btns.fork { grid-template-columns: 1fr; } .keys { gap: 5px 10px; font-size: 15px; } .keys b { white-space: normal; } .dlg td, .dlg th { padding: 6px 4px; font-size: 14px; }
 }
 @media (max-width: 480px) { .moodc { min-width: 0; padding: 0 2px; } .moodc b, .res.pop > svg { display: none; } .res.pop { padding: 0 2px; } .res { font-size: 13px; letter-spacing: -0.2px; } .res img { width: 18px; height: 18px; } .ib { width: 23px; } }
