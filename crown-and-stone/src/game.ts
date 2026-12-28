@@ -2,9 +2,10 @@ import { store } from './store';
 import { Sound, Sfx } from './audio';
 import { Assets } from './render/assets';
 import { View } from './render/view';
-import { BUILDINGS, BuildingId, NODES, Res, TECHS, UnitId, isCivil } from './sim/defs';
-import { Building, DT, Entity, GameEvent, Unit, World } from './sim/world';
+import { BUILDINGS, BuildingId, NODES, Res, TECHS, UNITS, UnitId, isCivil } from './sim/defs';
+import { Building, DT, Entity, GameEvent, Unit, WILD, World } from './sim/world';
 import { ROMAN } from './sim/levels';
+import { BEASTS, YARD, isBeast } from './sim/beasts';
 import { LORE, SITE_INFO, isHero, isSite } from './sim/finds';
 import { Hud } from './ui/hud';
 import { AUTHOR, Choice, el } from './ui/menu';
@@ -14,7 +15,7 @@ import { saveWin } from './progress';
 
 /** Куда уйти из партии: повторить, в меню, на карту кампании или в следующую миссию. */
 export type Exit = 'again' | 'menu' | 'campaign' | 'next';
-type Mode = { t: 'place'; id: BuildingId } | { t: 'amove' } | null;
+type Mode = { t: 'place'; id: BuildingId } | { t: 'amove' } | { t: 'tame' } | null;
 interface Quest { title: string; text: string; touch?: string; reward: string; give: Partial<Record<Res, number>>; ok: (g: Game) => boolean }
 const has = (g: Game, t: BuildingId) => g.w.buildings.some((b) => b.owner === 0 && b.type === t && b.done); const count = (g: Game, f: (u: Unit) => boolean) => g.w.units.filter((u) => u.owner === 0 && f(u)).length;
 const QUESTS: Quest[] = [
@@ -26,6 +27,7 @@ const QUESTS: Quest[] = [
   { title: 'К оружию', text: 'Постройте казарму (вкладка «Война») и обучите пять воинов.', reward: '100 еды, 50 золота', give: { food: 100, gold: 50 }, ok: (g) => count(g, (u) => !isCivil(u.def)) >= 5 },
   { title: 'Разведка', text: 'Отправьте отряд за туман: найдите сундук с сокровищами или разгромите лагерь разбойников.', reward: '100 камня', give: { stone: 100 }, ok: (g) => g.looted },
   { title: 'Следы древних', text: 'В тумане скрыты три места: алтарь с артефактом, библиотека со знанием и темница с героем. Найдите любое. Библиотеку и темницу стерегут, берите пятерых воинов.', reward: '100 дерева, 100 еды', give: { wood: 100, food: 100 }, ok: (g) => g.w.players[0].finds.size > 0 || !!g.w.players[0].hero },
+  { title: 'Друг человека', text: 'Постройте звериный двор (вкладка «Город») и обучите укротителя. Выберите его и нажмите правой кнопкой на дикого зверя.', touch: 'Постройте звериный двор (вкладка «Город»), обучите укротителя, выберите его и коснитесь дикого зверя.', reward: '150 еды', give: { food: 150 }, ok: (g) => count(g, (u) => isBeast(u.type)) > 0 || g.w.buildings.some((b) => b.owner === 0 && b.pen.length > 0) },
   { title: 'Из деревни в город', text: 'Изучите эпоху «Город» в замке. Откроются рыцари, конница и кузница.', reward: '150 дерева, 100 золота', give: { wood: 150, gold: 100 }, ok: (g) => g.w.players[0].age >= 2 },
   { title: 'Свет науки', text: 'Постройте академию (вкладка «Город») и изучите в ней любую науку.', reward: '150 еды, 100 золота', give: { food: 150, gold: 100 }, ok: (g) => BUILDINGS.academy.techs!.some((t) => g.w.players[0].techs.has(t)) },
   { title: 'Крепче прежнего', text: 'Выберите любое здание и улучшите его до второго уровня. Двойной щелчок выбирает все такие же здания сразу.', touch: 'Коснитесь любого здания и улучшите его до второго уровня.', reward: '150 камня', give: { stone: 150 }, ok: (g) => g.w.buildings.some((b) => b.owner === 0 && b.lvl > 1) },
@@ -62,7 +64,7 @@ export class Game {
   selected(): Entity[] { const a: Entity[] = []; for (const id of this.sel) { const e = this.w.get(id); if (e) a.push(e); } return a; }
   private mine() { return this.selected().filter((e): e is Unit => e.kind === 'unit' && e.owner === 0); }
   select(ids: number[], add = false) { if (!add) this.sel.clear(); for (const i of ids) this.sel.add(i); this.setMode(null); if (ids.length) this.sound.play('click'); }
-  private setMode(m: Mode) { this.mode = m; this.line = null; if (m?.t !== 'place') this.view.setGhost(null); this.canvas.style.cursor = m?.t === 'amove' ? 'crosshair' : ''; }
+  private setMode(m: Mode) { this.mode = m; this.line = null; if (m?.t !== 'place') this.view.setGhost(null); this.canvas.style.cursor = m?.t === 'amove' || m?.t === 'tame' ? 'crosshair' : ''; }
   deny(why: string | null) { this.sound.play('error'); if (why) this.hud.toast(why, 'bad', 2000); }
 
   // ---------- события мира ----------
@@ -75,6 +77,9 @@ export class Game {
       case 'collapse': s('collapse', e.b.x, e.b.z); if (e.b.owner === 0 && !this.w.over) this.hud.toast(`Потеряно: ${e.b.def.name}`, 'bad'); break; case 'built': if (e.b.owner === 0) { this.sound.play('built'); if (e.b.type !== 'wall') this.hud.toast(`Построено: ${e.b.def.name}`); } break; case 'upgraded': if (e.b.owner === 0) { this.sound.play('built'); if (e.b.type !== 'wall') this.hud.toast(`${e.b.def.name}: уровень ${ROMAN[e.b.lvl]}`); } break; case 'trained': if (e.u.owner === 0) this.sound.play('trained', 0.7); break;
       case 'tech': if (e.owner === 0) { this.sound.play('tech'); const age = e.id === 'age2' || e.id === 'age3'; if (age) this.sound.play('horn'); this.hud.toast(age ? TECHS[e.id].name : `Изучено: ${TECHS[e.id].name}`, age ? 'big' : '', age ? 4500 : 3200); } break;
       case 'attacked': this.sound.play('alarm'); this.hud.toast('На нас напали! Пробел покажет место', 'bad', 4500); this.lastAlert = { x: e.x, z: e.z }; this.hud.ping(e.x, e.z); break; case 'loot': if (e.owner === 0) { this.looted = true; this.sound.play('coin'); this.hud.toast(e.text); } break; case 'deposit': if (e.owner === 0) { this.hud.float(e.x, this.view.terrain.h(e.x, e.z) + 1.4, e.z, `+${e.n}`, { wood: '#d9a066', food: '#ff9d8a', stone: '#d5dbe4', gold: '#ffd75e' }[e.res]); } break;
+      case 'beasts': { const id = e.u.type; if (!isBeast(id)) break; this.sound.play('growl', 0.8); this.hud.toast(`Рядом ${BEASTS[id].many}! ${id === 'buffalo' ? 'Не подходите вплотную' : 'Нападают, если подойти близко'}. Диких зверей можно приручить`, '', 7000); this.hud.ping(e.u.x, e.u.z); break; }
+      case 'growl': s('growl', e.u.x, e.u.z); break; case 'tamed': if (e.owner === 0) { this.sound.play('tech'); this.hud.toast(`Теперь служит вам: ${e.u.def.name.toLowerCase()}`); } break;
+      case 'penned': if (e.b.owner === 0) { const k = BEASTS[e.id].keep; this.sound.play('built', 0.6); this.hud.toast(`${UNITS[e.id].name} ${k.how}: +${k.n} ${k.res === 'gold' ? 'золота' : 'еды'} раз в ${YARD.every} секунд`, '', 4500); } break; case 'note': if (e.owner === 0) this.deny(e.text); break;
       case 'talk': this.talk?.add(e.line); if (e.line.at) this.hud.ping(e.line.at.x, e.line.at.z); break; case 'goal': this.sound.play(e.ok ? 'coin' : 'error'); if (!e.ok) this.hud.toast(`Не удалось: ${e.text}`, 'bad'); break;
       case 'defeat': if (e.owner !== 0) { this.sound.play('horn'); this.hud.toast(`${['', 'Красные', 'Жёлтые', 'Зелёные'][e.owner]} повержены`, 'big', 4500); } break; case 'end': setTimeout(() => this.end(e.win), 2600); this.sound.play(e.win ? 'win' : 'lose'); break;
     }
@@ -91,6 +96,8 @@ export class Game {
     if (us.length) {
       if (sea) { this.deny(e.type === 'fish' ? 'Рыбу ловят лодки. Постройте порт' : 'К купцу ходят торговые корабли. Постройте порт'); return; }
       if (e?.kind === 'node' && isSite(e.type)) { if (e.amount > 0 && e.type !== 'altar' && !us.some((u) => w.fights(u))) { this.deny('Это место стерегут: нужны воины или ополчение'); return; } w.orderMove(us, e.x, e.z + e.size / 2 + 0.6, e.type !== 'altar', queue); this.sound.play('order'); this.view.marker(e.x, e.z, 0xffcc44); return; }
+      if (e?.kind === 'unit' && e.owner === WILD && us.some((u) => u.type === 'tamer')) { this.tameBeast(e, us, queue); return; }
+      if (e?.kind === 'building' && e.owner === 0 && e.type === 'kennel' && e.done && us.some((u) => isBeast(u.type))) { us.filter((u) => isBeast(u.type)).forEach((u) => w.give(u, { t: 'pen', id: e.id }, queue)); this.sound.play('order'); this.view.marker(e.x, e.z, 0xffcc44); return; }
       const army = us.filter((u) => u.type !== 'worker'), work = us.filter((u) => u.type === 'worker'); if (e && e.kind !== 'node' && w.hostile(0, e.owner)) { us.filter((u) => u.type !== 'cart').forEach((u) => { const job = u.order; w.give(u, { t: 'attack', id: e.id }, queue); /* крестьянин добьёт врага и вернётся к делу */ if (!queue && !u.armed && u.type === 'worker' && (job?.t === 'gather' || job?.t === 'build')) w.give(u, job, true); }); this.sound.play('attack'); this.view.marker(e.x, e.z, 0xff4433); return; }
       if (e?.kind === 'node' && work.length) { this.spread(work, e, queue); if (army.length) w.orderMove(army, x, z, false, queue); this.sound.play('order'); this.view.marker(e.x, e.z, 0xffcc44); return; }
       if (e?.kind === 'building' && work.length) { if (!e.done || (e.hp < e.maxHp && e.type !== 'farm')) { work.forEach((u) => w.give(u, { t: 'build', id: e.id }, queue)); this.sound.play('order'); this.view.marker(e.x, e.z, 0xffcc44); return; } if (e.type === 'farm') { this.farmers(work, e, queue); this.sound.play('order'); this.view.marker(e.x, e.z, 0xffcc44); return; } const full = work.filter((u) => !u.armed && u.carry > 0 && u.carryRes && e.def.drop?.includes(u.carryRes)); if (full.length) { full.forEach((u) => w.give(u, { t: 'return' }, queue)); this.sound.play('order'); return; } }
@@ -102,6 +109,16 @@ export class Game {
   private farmers(us: Unit[], f: Building, queue: boolean) { const free = this.w.buildings.filter((b) => b.owner === 0 && b.type === 'farm' && Math.hypot(b.x - f.x, b.z - f.z) < 14 && (b === f || !this.w.usersOf(b.id))).sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z)); us.forEach((u, i) => this.w.give(u, { t: 'gather', id: (free[i] ?? f).id }, queue)); }
   startPlace(id: BuildingId) { const d = BUILDINGS[id], p = this.w.players[0]; if (p.age < d.age) return this.deny('Нужна следующая эпоха'); if (!this.w.canAfford(0, d.cost)) return this.deny('Не хватает ресурсов'); this.setMode({ t: 'place', id }); this.sound.play('click'); if (id === 'port') this.hud.toast('Порт ставят на берегу: одной стороной на суше, другой в воде', '', 5000); else if (this.touchUi) this.hud.toast('Коснитесь места для стройки'); }
   startAttack() { this.setMode({ t: 'amove' }); } doAttackMove(x: number, z: number, queue = false) { const us = this.mine(); this.w.orderMove(us, x, z, true, queue); this.sound.play('attack'); this.view.marker(x, z, 0xff5533); if (!queue) this.setMode(null); }
+  startTame() { this.setMode({ t: 'tame' }); if (this.touchUi) this.hud.toast('Коснитесь дикого зверя'); }
+  private doTame(e: Entity | null, queue = false) { if (e?.kind !== 'unit' || e.owner !== WILD) { this.deny('Укажите дикого зверя'); return; } this.tameBeast(e, this.mine(), queue); if (!queue) this.setMode(null); }
+  /** Укротители идут к зверям одного логова, охрана встаёт рядом. Без укротителя зверя ослабляют и приручают сами воины. */
+  private tameBeast(e: Unit, us: Unit[], queue: boolean) {
+    const w = this.w, why = w.whyNotTame(0, e); if (why) { this.deny(why); return; } const masters = us.filter((u) => u.type === 'tamer'), hands = masters.length ? masters : us.filter((u) => w.canTame(u)); if (!hands.length) { this.deny('Нужен укротитель или звериный двор'); return; }
+    const den = [e, ...w.units.filter((o) => o !== e && o.owner === WILD && o.camp === e.camp)]; hands.forEach((u, i) => w.give(u, { t: 'tame', id: (masters.length ? den[i % den.length] : e).id }, queue));
+    const rest = us.filter((u) => !hands.includes(u)); if (rest.length) { const h = hands[0], L = Math.hypot(h.x - e.x, h.z - e.z) || 1, k = Math.min(1, 4 / L); w.orderMove(rest, e.x + (h.x - e.x) * k, e.z + (h.z - e.z) * k, false, queue); } this.sound.play('order'); this.view.marker(e.x, e.z, 0xffcc44);
+  }
+  /** Отвести выбранных зверей на ближайший двор, где есть место. */
+  penBeasts() { const w = this.w, us = this.mine().filter((u) => isBeast(u.type)), l = w.buildings.filter((b) => b.owner === 0 && b.type === 'kennel' && b.done), room = new Map(l.map((b) => [b, (b.def.beds ?? 0) - b.pen.length])); let n = 0; for (const u of us) { const b = l.filter((q) => room.get(q)! > 0).sort((p, q) => Math.hypot(p.x - u.x, p.z - u.z) - Math.hypot(q.x - u.x, q.z - u.z))[0]; if (!b) break; room.set(b, room.get(b)! - 1); w.give(u, { t: 'pen', id: b.id }); n++; } if (n) this.sound.play('order'); else this.deny(l.length ? 'На дворе нет мест: улучшите его или постройте второй' : 'Сначала постройте звериный двор'); }
   stopUnits() { this.mine().forEach((u) => this.w.give(u, null)); this.sound.play('click'); } holdUnits() { this.mine().forEach((u) => { this.w.give(u, null); u.hold = true; }); this.sound.play('click'); }
   trainUnit(bs: Building[], id: UnitId) { const b = [...bs].filter((q) => q.done).sort((a, c) => a.queue.length - c.queue.length)[0]; if (!b) return; const n = this.keys.has('ShiftLeft') ? 5 : 1; let ok = 0; for (let i = 0; i < n; i++) if (this.w.train(b, id)) ok++; if (ok) { this.sound.play('click'); const p = this.w.players[0]; if (p.pop >= p.popCap) this.hud.toast('Предел населения: стройте дома', 'bad'); } else this.deny(this.w.whyNotTrain(b, id)); }
   /** Улучшить всё выбранное, на что хватает ресурсов. */
@@ -132,13 +149,13 @@ export class Game {
     if (this.dlg) return; const v = this.view.dist * 0.95 * dt; let x = 0, z = 0; const k = this.keys; if (k.has('ArrowLeft')) x--; if (k.has('ArrowRight')) x++; if (k.has('ArrowUp')) z--; if (k.has('ArrowDown')) z++; if (this.inside && !this.touchUi && document.hasFocus() && !this.drag?.on && !this.panning) { const E = 6; if (this.mx < E) x--; if (this.mx > innerWidth - E) x++; if (this.my < E) z--; if (this.my > innerHeight - E) z++; } if (x || z) this.view.pan(x * v, z * v); if (k.has('Comma')) this.view.yaw += dt * 1.6; if (k.has('Period')) this.view.yaw -= dt * 1.6;
   }
   private bind() {
-    const o = { signal: this.ab.signal }, c = this.canvas; let mid: { x: number; y: number; x0: number; y0: number; btn: number; on: boolean; shift: boolean } | null = null; const endPan = () => { mid = null; this.panning = false; c.style.cursor = this.mode?.t === 'amove' ? 'crosshair' : ''; };
+    const o = { signal: this.ab.signal }, c = this.canvas; let mid: { x: number; y: number; x0: number; y0: number; btn: number; on: boolean; shift: boolean } | null = null; const endPan = () => { mid = null; this.panning = false; c.style.cursor = this.mode?.t === 'amove' || this.mode?.t === 'tame' ? 'crosshair' : ''; };
     addEventListener('resize', () => this.view.resize(), o); c.addEventListener('contextmenu', (e) => e.preventDefault(), o); document.documentElement.addEventListener('pointerleave', () => (this.inside = false), o); addEventListener('blur', () => { this.keys.clear(); this.inside = false; }, o); document.addEventListener('visibilitychange', () => { if (document.hidden && !this.paused && !this.w.over) this.togglePause(); }, o);
     addEventListener('pointermove', (e) => { this.mx = e.clientX; this.my = e.clientY; this.inside = e.pointerType === 'mouse'; }, o);
     c.addEventListener('pointerdown', (e) => {
       this.sound.unlock(); this.mx = e.clientX; this.my = e.clientY; c.setPointerCapture(e.pointerId); if (e.pointerType !== 'mouse') { this.touch.set(e.pointerId, { x: e.clientX, y: e.clientY }); this.moved = this.touch.size > 1 ? 99 : 0; this.pinch = 0; return; } // правая или средняя: потянули, значит двигаем карту; отпустили на месте, значит приказ
       if (e.button === 1 || e.button === 2) { mid = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, btn: e.button, on: false, shift: e.shiftKey }; e.preventDefault(); return; }
-      if (this.mode?.t === 'place') { if (this.mode.id === 'wall') this.line = this.cellAt('wall'); else this.confirmPlace(e.shiftKey); return; } if (this.mode?.t === 'amove') { const p = this.view.ground(this.mx, this.my); if (p) this.doAttackMove(p.x, p.z, e.shiftKey); return; } this.drag = { x: e.clientX, y: e.clientY, on: false };
+      if (this.mode?.t === 'place') { if (this.mode.id === 'wall') this.line = this.cellAt('wall'); else this.confirmPlace(e.shiftKey); return; } if (this.mode?.t === 'amove') { const p = this.view.ground(this.mx, this.my); if (p) this.doAttackMove(p.x, p.z, e.shiftKey); return; } if (this.mode?.t === 'tame') { this.doTame(this.view.pick(this.mx, this.my), e.shiftKey); return; } this.drag = { x: e.clientX, y: e.clientY, on: false };
     }, o);
     c.addEventListener('pointermove', (e) => {
       if (e.pointerType !== 'mouse') { const p = this.touch.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; if (this.touch.size === 1) { this.moved += Math.hypot(dx, dy); if (this.mode?.t !== 'place' && this.moved > 9) this.view.grab(dx, dy); } p.x = e.clientX; p.y = e.clientY; if (this.touch.size === 2) { const [a, b] = [...this.touch.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (this.pinch) this.view.zoom(this.pinch / d); this.pinch = d; } return; }
@@ -160,7 +177,7 @@ export class Game {
   }
   /** Касание: своё выделяет, чужое и земля получают приказ. */
   private order(x: number, y: number, queue: boolean) { if (this.mode) { this.setMode(null); return; } const p = this.view.ground(x, y); if (p) this.command(p.x, p.z, this.view.pick(x, y), queue); }
-  private tap(x: number, y: number) { this.mx = x; this.my = y; if (this.mode?.t === 'place') { this.confirmPlace(false); return; } const p = this.view.ground(x, y); if (this.mode?.t === 'amove') { if (p) this.doAttackMove(p.x, p.z); return; } const e = this.view.pick(x, y), us = this.mine(); if (us.length && p && !(e && e.kind === 'unit' && e.owner === 0) && !(e?.kind === 'building' && e.owner === 0 && e.done && e.type !== 'farm')) { this.command(p.x, p.z, e, false); return; } this.click(x, y, false, false); }
+  private tap(x: number, y: number) { this.mx = x; this.my = y; if (this.mode?.t === 'place') { this.confirmPlace(false); return; } const p = this.view.ground(x, y); if (this.mode?.t === 'amove') { if (p) this.doAttackMove(p.x, p.z); return; } const e = this.view.pick(x, y); if (this.mode?.t === 'tame') { this.doTame(e); return; } const us = this.mine(); if (us.length && p && !(e && e.kind === 'unit' && e.owner === 0) && !(e?.kind === 'building' && e.owner === 0 && e.done && e.type !== 'farm')) { this.command(p.x, p.z, e, false); return; } this.click(x, y, false, false); }
   private key(e: KeyboardEvent) {
     if (e.repeat && !e.code.startsWith('Arrow')) return; this.keys.add(e.code); if (this.dlg) { if (e.code === 'Escape' && !this.w.over && !this.choosing()) this.closeMenu(); return; } const c = e.code; if (/^(Arrow|F[1-4]$|Tab|Space)/.test(c)) e.preventDefault();
     if (c === 'Escape') { if (this.mode) this.setMode(null); else if (this.sel.size) this.select([]); else this.openMenu(); return; } if (c === 'KeyP') { this.togglePause(); return; } if (c === 'F2') { this.nextIdle(); return; } if (c === 'F3') { this.selectArmy(); return; } if (c === 'F4' && !e.altKey) { this.selectHero(); return; } if (c === 'F1' || c === 'Backquote') { const b = this.w.castle(0); if (b) { this.select([b.id]); this.view.focus(b.x, b.z); } return; } if (c === 'Space') { const a = this.lastAlert ?? this.w.castle(0); if (a) this.view.focus(a.x, a.z); return; } if (c === 'Equal' || c === 'NumpadAdd') { this.cycleSpeed(); return; } if (c === 'Tab') { this.hud.nextTab(); return; }

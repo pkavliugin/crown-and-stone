@@ -7,20 +7,24 @@ import { PathFinder, Rect } from './path';
 import { Rng } from './rng';
 import { Ai } from './ai';
 import { CANNON, CAPTURE, CHALICE, FIRE, FindId, HEROES, HeroId, LORE, LORE_YIELD, Lore, LoreId, RELICS, RelicId, SEAL, SITES, SKILL, SiteId, isHero, isSite, loreFor, siteSpots } from './finds';
+import { BEASTS, BeastId, LEASH, TAME, WILD_ATK, YARD, dens, isBeast } from './beasts';
 import { Line, Mission, MissionStart, missionDef } from './campaign';
 
 export const DT = 1 / 20;
 export const BANDIT = 8;
+/** Дикие звери. С разбойниками не враждуют. */
+export const WILD = 9;
 /** Ничьё: храм в кампании. Ни с кем не враждует. */
 export const NEUTRAL = 7;
 /** Время от начала замаха до удара, сек. */
-export const WINDUP: Record<UnitId, number> = { worker: 0.48, spearman: 0.6, swordsman: 0.45, archer: 1.1, cavalry: 0.48, catapult: 1.5, bandit: 0.8, horsearcher: 0.8, fishboat: 1, tradeship: 1, cart: 1, ratibor: 0.45, lada: 1.1, arina: 0.8 };
+export const WINDUP: Record<UnitId, number> = { worker: 0.48, spearman: 0.6, swordsman: 0.45, archer: 1.1, cavalry: 0.48, catapult: 1.5, bandit: 0.8, horsearcher: 0.8, fishboat: 1, tradeship: 1, cart: 1, ratibor: 0.45, lada: 1.1, arina: 0.8, tamer: 0.45, cat: 0.35, wolf: 0.4, boar: 0.45, wolverine: 0.4, bear: 0.6, buffalo: 0.55 };
 const BUILD_ARMOR: Partial<Record<BuildingId, number>> = { castle: 6, wall: 7, gate: 6, tower: 5, barracks: 3 };
 
 export type Order =
   | { t: 'move'; x: number; z: number } | { t: 'amove'; x: number; z: number } | { t: 'attack'; id: number }
-  | { t: 'gather'; id: number } | { t: 'build'; id: number } | { t: 'return' };
-export type Activity = 'idle' | 'walk' | 'chop' | 'mine' | 'farm' | 'build' | 'attack';
+  | { t: 'gather'; id: number } | { t: 'build'; id: number } | { t: 'return' }
+  /** Приручить зверя; отвести своего зверя жить на звериный двор. */ | { t: 'tame'; id: number } | { t: 'pen'; id: number };
+export type Activity = 'idle' | 'walk' | 'chop' | 'mine' | 'farm' | 'build' | 'attack' | 'tame';
 
 export interface Unit {
   kind: 'unit'; id: number; type: UnitId; def: UnitDef; owner: number; x: number; z: number; px: number; pz: number; dir: number; hp: number; maxHp: number;
@@ -28,6 +32,7 @@ export interface Unit {
   target: number; cd: number; swing: number; act: Activity; actT: number; hold: boolean; homeX: number; homeZ: number; scan: number;
   carry: number; carryRes: Res | null; lastNode: number; lastRes: Res | null; dead: boolean; hurtAt: number; camp: number;
   /** До какого времени горит и кто поджёг. */ burn: number; burnBy: number; /** Рядом воевода. */ bold: boolean; /** Когда умение снова готово. */ ready: number;
+  /** Дикий зверь: насколько приручён (0..1), до какого времени усмирён, до какого времени его приручают, когда снова пройдётся у логова. */ tamed: number; calm: number; wanted: number; roam: number;
   /** Крестьянин в ополчении: ведёт себя как воин, пока его не вернут к работе. */ armed: boolean; /** Дело, к которому он вернётся. */ job: Order | null; /** Где его ударили: дальше нескольких клеток отсюда он не гонится. */ gx: number; gz: number;
 }
 export interface QueueItem { kind: 'unit' | 'tech'; id: UnitId | TechId; t: number; total: number }
@@ -39,7 +44,7 @@ export interface Building {
   /** Уровень от 1 до 3 и идущее улучшение. Пока оно идёт, здание работает как обычно. */
   lvl: number; up: { t: number; total: number; cost: Cost; /** Ставят не уровень, а особое улучшение из найденного знания. */ lore?: LoreId } | null;
   /** Особое улучшение, перезарядка пушки и куда она смотрит. */ lore: LoreId | null; gun: number; aim: number;
-  /** Во сколько раз лучше урожай поля рядом с амбаром, 1 без амбара. */ rich: number; /** Водоём, на котором стоит порт. */ body: number;
+  /** Во сколько раз лучше урожай поля рядом с амбаром, 1 без амбара. */ rich: number; /** Водоём, на котором стоит порт. */ body: number; /** Звери, которые живут на дворе. */ pen: BeastId[];
 }
 export interface ResNode { kind: 'node'; id: number; type: NodeId; cx: number; cz: number; size: number; x: number; z: number; amount: number; max: number; v: number; dead: boolean; hitAt: number; seen: boolean; /** Сколько секунд место находки уже удерживают. */ held: number }
 export type Entity = Unit | Building | ResNode;
@@ -50,6 +55,7 @@ export interface Player {
   id: number; res: Record<Res, number>; pop: number; popCap: number; age: number; techs: Set<TechId>; defeated: boolean; ai: Ai | null; gatherMul: number; /** Прибавка к скорости труда от лучшей таверны. */ mood: number;
   /** Сколько золота заработано за партию, без учёта трат. */
   earned: number;
+  /** Прибавка к урону приручённых зверей. */ fang: number;
   /** Найденные артефакты и знания; герой, если он на вашей стороне. */
   finds: Set<FindId>; hero: HeroId | null;
   stats: { gathered: number; killed: number; lost: number; built: number; razed: number; trained: number };
@@ -60,6 +66,7 @@ export type GameEvent =
   | { t: 'trained'; u: Unit } | { t: 'tech'; id: TechId; owner: number } | { t: 'attacked'; x: number; z: number; owner: number } | { t: 'loot'; x: number; z: number; owner: number; text: string }
   | { t: 'deposit'; x: number; z: number; owner: number; res: Res; n: number } | { t: 'defeat'; owner: number } | { t: 'end'; win: boolean } | { t: 'placed'; b: Building }
   | { t: 'spotted'; n: ResNode } | { t: 'find'; id: FindId; owner: number; x: number; z: number } | { t: 'lore'; b: Building } | { t: 'skill'; u: Unit }
+  | { t: 'beasts'; u: Unit } | { t: 'growl'; u: Unit } | { t: 'tamed'; u: Unit; owner: number } | { t: 'penned'; b: Building; id: BeastId } | { t: 'note'; owner: number; text: string }
   | { t: 'talk'; line: Line } | { t: 'goal'; text: string; ok: boolean };
 
 export interface GameOptions { map: string; seed: number; opponents: number; difficulty: Difficulty; humanAi?: boolean; mission?: MissionStart; /** Большая карта. */ big?: boolean }
@@ -89,13 +96,13 @@ export class World {
     const count = Math.min(this.map.info.maxPlayers, 1 + opt.opponents); const diff = DIFF[opt.difficulty];
     for (let p = 0; p < count; p++) {
       const isAi = p > 0 || !!opt.humanAi;
-      this.players.push({ id: p, res: { ...START_RES }, pop: 0, popCap: 0, age: 1, techs: new Set(), defeated: false, ai: null, gatherMul: isAi && p > 0 ? diff.gather : 1, mood: 0, earned: 0, finds: new Set(), hero: null, stats: { gathered: 0, killed: 0, lost: 0, built: 0, razed: 0, trained: 0 } });
+      this.players.push({ id: p, res: { ...START_RES }, pop: 0, popCap: 0, age: 1, techs: new Set(), defeated: false, ai: null, gatherMul: isAi && p > 0 ? diff.gather : 1, mood: 0, earned: 0, fang: 0, finds: new Set(), hero: null, stats: { gathered: 0, killed: 0, lost: 0, built: 0, razed: 0, trained: 0 } });
       if (opt.mission && p > 0) continue; /* в кампании войска соперников выводит сценарий */ if (opt.mission && missionDef(opt.mission.id).camp) continue; const s = this.map.starts[p]; this.addBuilding('castle', p, s.x - 2, s.z - 2, true);
       for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.283; this.addUnit('worker', p, s.x + 0.5 + Math.cos(a) * 4, s.z + 0.5 + Math.sin(a) * 4); }
       if (isAi) this.players[p].ai = new Ai(this, p, diff);
     }
     if (opt.mission) { this.mission = new Mission(this, opt.mission); /* пока порт закрыт, рыба и купцы только сбивали бы с толку */ if (this.locked(0, 'port')) for (const q of this.nodes.filter((k) => NODES[k.type].sea)) this.removeNode(q); } else for (const c of this.map.camps) { const b = this.addBuilding('camp', BANDIT, c.x, c.z, true); for (let i = 0; i < 4; i++) { const a = (i / 4) * 6.283 + 0.7; const u = this.addUnit('bandit', BANDIT, c.x + 1.5 + Math.cos(a) * 2.6, c.z + 1.5 + Math.sin(a) * 2.6); u.camp = b.id; } }
-    if (!opt.mission) this.placeSites();
+    if (!opt.mission) { this.placeSites(); this.placeBeasts(); }
     this.recount(); this.updateFog();
   }
 
@@ -107,14 +114,14 @@ export class World {
   addUnit(type: UnitId, owner: number, x: number, z: number): Unit {
     const def = UNITS[type]; const u: Unit = {
       kind: 'unit', id: this.nextId++, type, def, owner, x, z, px: x, pz: z, dir: this.rng.range(0, 6.28), hp: def.hp, maxHp: def.hp, order: null, queue: [], path: null, pi: 0, pathOk: true, pathKey: '', waiting: false, stuck: 0, lastX: x, lastZ: z, cap: 0,
-      target: 0, cd: 0, swing: -1, act: 'idle', actT: 0, hold: false, homeX: x, homeZ: z, scan: this.rng.next() * 0.5, carry: 0, carryRes: null, lastNode: 0, lastRes: null, dead: false, hurtAt: -9, camp: 0, burn: 0, burnBy: -1, bold: false, ready: 0, armed: false, job: null, gx: x, gz: z,
+      target: 0, cd: 0, swing: -1, act: 'idle', actT: 0, hold: false, homeX: x, homeZ: z, scan: this.rng.next() * 0.5, carry: 0, carryRes: null, lastNode: 0, lastRes: null, dead: false, hurtAt: -9, camp: 0, burn: 0, burnBy: -1, bold: false, ready: 0, tamed: 0, calm: 0, wanted: 0, roam: 0, armed: false, job: null, gx: x, gz: z,
     };
     if (type === 'worker') u.hp = u.maxHp = def.hp + MILITIA.hp[this.militia(owner)];
     this.units.push(u); this.byId.set(u.id, u); return u;
   }
   addBuilding(type: BuildingId, owner: number, cx: number, cz: number, done = false): Building {
     const def = BUILDINGS[type]; const p = this.players[owner]; const maxHp = Math.round(def.hp * (p?.techs.has('masonry') ? 1.25 : 1));
-    const b: Building = { kind: 'building', id: this.nextId++, type, def, owner, cx, cz, size: def.size, x: cx + def.size / 2, z: cz + def.size / 2, hp: done ? maxHp : Math.max(1, maxHp * 0.08), maxHp, progress: done ? 1 : 0, done, queue: [], rally: null, cd: 0, dead: false, seen: owner === 0, hurtAt: -9, tax: 0, open: 0, v: this.rng.next(), born: this.time, lvl: 1, up: null, lore: null, gun: 0, aim: 0.8, rich: 1, body: type === 'port' ? this.shoreBody(cx, cz, def.size) : 0 };
+    const b: Building = { kind: 'building', id: this.nextId++, type, def, owner, cx, cz, size: def.size, x: cx + def.size / 2, z: cz + def.size / 2, hp: done ? maxHp : Math.max(1, maxHp * 0.08), maxHp, progress: done ? 1 : 0, done, queue: [], rally: null, cd: 0, dead: false, seen: owner === 0, hurtAt: -9, tax: 0, open: 0, v: this.rng.next(), born: this.time, lvl: 1, up: null, lore: null, gun: 0, aim: 0.8, rich: 1, body: type === 'port' ? this.shoreBody(cx, cz, def.size) : 0, pen: [] };
     this.buildings.push(b); this.byId.set(b.id, b); this.mark(cx, cz, def.size, b.id, this.passFor(b)); this.evict(b); return b;
   }
   private passFor(b: Building) { return b.type === 'farm' ? 1 : b.type === 'gate' && b.done ? 2 + b.owner : 0; }
@@ -138,7 +145,7 @@ export class World {
   isVisible(x: number, z: number) { return this.reveal || this.visible[this.cell(x, z)] > 0; }
   isExplored(x: number, z: number) { return this.reveal || this.explored[this.cell(x, z)] > 0; }
   /** Союзы: у союзников одинаковый номер. */
-  private team = [0, 1, 2, 3, 4, 5, 6, NEUTRAL, BANDIT];
+  private team = [0, 1, 2, 3, 4, 5, 6, NEUTRAL, BANDIT, BANDIT];
   ally(a: number, b: number) { this.team[a] = this.team[b]; }
   friends(a: number, b: number) { return this.team[a] === this.team[b]; }
   hostile(a: number, b: number) { return a !== NEUTRAL && b !== NEUTRAL && this.team[a] !== this.team[b]; }
@@ -157,9 +164,9 @@ export class World {
     return null;
   }
   recount() {
-    for (const p of this.players) { p.pop = 0; p.popCap = 0; p.mood = 0; }
+    for (const p of this.players) { p.pop = 0; p.popCap = 0; p.mood = 0; p.fang = 0; }
     for (const u of this.units) { const p = this.players[u.owner]; if (p) p.pop += u.def.pop; }
-    for (const b of this.buildings) { const p = this.players[b.owner]; if (!p) continue; if (b.done) { p.popCap += b.def.pop ?? 0; if (b.type === 'tavern') p.mood = Math.max(p.mood, b.def.mood ?? 0.15); } if (b.type === 'farm') b.rich = this.buildings.reduce((k, g) => (g.type === 'granary' && g.done && g.owner === b.owner && Math.hypot(g.x - b.x, g.z - b.z) <= GRANARY.range ? Math.max(k, g.def.yield ?? GRANARY.bonus) : k), 1); for (const q of b.queue) if (q.kind === 'unit' && q.t > 0) p.pop += UNITS[q.id as UnitId].pop; }
+    for (const b of this.buildings) { const p = this.players[b.owner]; if (!p) continue; if (b.done) { p.popCap += b.def.pop ?? 0; if (b.type === 'tavern') p.mood = Math.max(p.mood, b.def.mood ?? 0.15); } for (const id of b.pen) p.pop += UNITS[id].pop; if (b.done && b.def.fang) p.fang = Math.max(p.fang, b.def.fang); if (b.type === 'farm') b.rich = this.buildings.reduce((k, g) => (g.type === 'granary' && g.done && g.owner === b.owner && Math.hypot(g.x - b.x, g.z - b.z) <= GRANARY.range ? Math.max(k, g.def.yield ?? GRANARY.bonus) : k), 1); for (const q of b.queue) if (q.kind === 'unit' && q.t > 0) p.pop += UNITS[q.id as UnitId].pop; }
     for (const p of this.players) p.popCap = Math.min(POP_MAX, p.popCap);
   }
   usersOf(id: number, except = 0) { let k = 0; for (const u of this.units) if (u.id !== except && u.order?.t === 'gather' && u.order.id === id) k++; return k; }
@@ -319,12 +326,15 @@ export class World {
       }
       case 'attack': { const t = this.byId.get(o.id); if (!t || t.kind === 'node') { this.next(u); break; } u.target = t.id; if (!this.fight(u, t)) this.next(u); break; }
       case 'gather': this.gather(u, o.id); break;
+      case 'tame': this.tame(u, o.id); break;
+      case 'pen': this.enterPen(u, o.id); break;
       case 'return': this.deliver(u); break;
       case 'build': this.construct(u, o.id); break;
     }
   }
   private idle(u: Unit) {
     this.setAct(u, 'idle'); if (u.def.naval || u.type === 'cart') return; if (u.type === 'worker' && !u.armed) return;
+    if (u.owner === WILD && this.wild(u)) return;
     if (this.engage(u)) return; const d = Math.hypot(u.x - u.homeX, u.z - u.homeZ);
     if (!u.hold && d > 4) { this.go(u, { x0: u.homeX | 0, z0: u.homeZ | 0, x1: u.homeX | 0, z1: u.homeZ | 0 }, 1.5, `h${u.homeX | 0}:${u.homeZ | 0}`); if (this.follow(u)) { u.homeX = u.x; u.homeZ = u.z; } } else if (u.path) { u.path = null; u.pathKey = ''; }
   }
@@ -336,17 +346,17 @@ export class World {
   /** Поиск и бой с ближайшей целью. @returns true, если боец занят врагом. */
   private engage(u: Unit): boolean {
     u.scan -= DT; let t = u.target ? this.byId.get(u.target) : undefined;
-    if (t && (t.kind === 'node' || !this.hostile(u.owner, t.owner))) t = undefined;
-    const leash = u.owner === BANDIT ? 9 : u.order ? 14 : 12; if (t && !u.hold && !u.order && Math.hypot(t.x - u.homeX, t.z - u.homeZ) > leash + u.def.range) { t = undefined; u.scan = 0.8; }
-    if (u.scan <= 0) { u.scan = 0.4; const better = this.findTarget(u, u.hold ? u.def.range + 0.4 : u.owner === BANDIT ? 6 : u.def.sight * 0.85); if (better && (!t || t.kind === 'building' || (t.id !== better.id && this.distTo(u, better) + 1.5 < this.distTo(u, t)))) { t = better; u.pathKey = ''; } }
+    if (t && (t.kind === 'node' || !this.hostile(u.owner, t.owner) || (t.kind === 'unit' && this.spared(u, t)))) t = undefined;
+    const leash = u.owner === WILD ? LEASH : u.owner === BANDIT ? 9 : u.order ? 14 : 12; if (t && !u.hold && !u.order && Math.hypot(t.x - u.homeX, t.z - u.homeZ) > leash + u.def.range) { t = undefined; u.scan = 0.8; }
+    if (u.scan <= 0) { u.scan = 0.4; const better = this.findTarget(u, u.hold ? u.def.range + 0.4 : u.owner === BANDIT ? 6 : u.owner === WILD ? (u.target ? 7 : BEASTS[u.type as BeastId].aggro) : u.def.sight * 0.85); if (better && (!t || t.kind === 'building' || (t.id !== better.id && this.distTo(u, better) + 1.5 < this.distTo(u, t)))) { t = better; u.pathKey = ''; } }
     if (!t) { u.target = 0; return false; } u.target = t.id;
     if (u.hold && this.distTo(u, t) > u.def.range + 0.1) { u.target = 0; return false; }
     if (!this.fight(u, t)) { u.target = 0; u.pathKey = ''; return false; } return true;
   }
   private findTarget(u: Unit, r: number): Unit | Building | undefined {
     let best: Unit | Building | undefined, bs = 1e9; const human = u.owner === 0 && !this.players[0].ai;
-    if (u.type !== 'catapult') this.near(u.x, u.z, r, (o) => { if (!this.hostile(u.owner, o.owner) || (o.owner === BANDIT && !human && u.order)) return; const d = Math.hypot(o.x - u.x, o.z - u.z); if (d > r || (o.def.naval && (!u.def.projectile || d > this.rangeOf(u) + 0.4))) return; let s = d - (u.def.bonus?.[o.def.cls] ? 1.5 : 0) + (o.type === 'worker' ? 1.5 : 0); if (o.target === u.id) s -= 1; if (s < bs) { bs = s; best = o; } });
-    if (best || (u.owner === BANDIT && !u.order)) return best;
+    if (u.type !== 'catapult') this.near(u.x, u.z, r, (o) => { if (!this.hostile(u.owner, o.owner) || (o.owner >= BANDIT && !human && u.order) || this.spared(u, o)) return; const d = Math.hypot(o.x - u.x, o.z - u.z); if (d > r || (o.def.naval && (!u.def.projectile || d > this.rangeOf(u) + 0.4))) return; let s = d - (u.def.bonus?.[o.def.cls] ? 1.5 : 0) + (o.type === 'worker' ? 1.5 : 0); if (o.target === u.id) s -= 1; if (s < bs) { bs = s; best = o; } });
+    if (best || u.owner === WILD || (u.owner === BANDIT && !u.order)) return best;
     const siege = u.type === 'catapult', active = !!u.order || siege;
     for (const b of this.buildings) { if (!this.hostile(u.owner, b.owner) || b.type === 'camp' && !human || (!active && !b.def.atk)) continue; if (b.type === 'farm' || (b.type === 'wall' && !siege)) continue; const d = this.rectDist(u.x, u.z, b); if (d > r + 1) continue; const s = d + (b.type === 'tower' ? -3 : b.type === 'castle' ? -1.5 : b.type === 'wall' ? 5 : 2); if (s < bs) { bs = s; best = b; } }
     return best;
@@ -361,13 +371,13 @@ export class World {
     this.goEntity(u, t, u.def.projectile ? Math.max(1.5, range - 0.6) : 1.5); if (this.follow(u)) { u.pathKey = ''; if (u.pathOk && t.kind === 'unit' && !u.def.projectile && d < 2.5) { /* путь кончается в клетке от цели: последний шаг делаем прямо к ней, иначе короткое оружие не достаёт */ const L = Math.hypot(t.x - u.x, t.z - u.z) || 1, st = u.def.speed * DT; this.setAct(u, 'walk'); this.face(u, t.x, t.z); this.shift(u, ((t.x - u.x) / L) * st, ((t.z - u.z) / L) * st); } if (!u.pathOk) { if (t.kind === 'building' || u.def.projectile) { const b = this.nearestBuilding(u, 5); if (b && b !== t) { u.target = b.id; if (u.order?.t === 'attack') u.queue.unshift({ ...u.order }), (u.order = { t: 'attack', id: b.id }); return true; } } return false; } } return true;
   }
   rangeOf(u: Unit) { return u.def.range + (u.def.projectile === 'arrow' && this.players[u.owner]?.techs.has('arrows2') ? 1 : 0); }
-  atkOf(u: Unit) { const t = this.players[u.owner]?.techs; if (!t) return u.def.atk; const r = u.def.cls; if (u.type === 'worker') return u.def.atk + MILITIA.atk[this.militia(u.owner)]; if (r === 'siege' || isCivil(u.def)) return u.def.atk; return u.def.atk + (u.bold ? 3 : 0) + (this.has(u.owner, 'banner') ? 2 : 0) + (u.def.projectile === 'arrow' ? (t.has('arrows1') ? 2 : 0) + (t.has('arrows2') ? 3 : 0) : (t.has('blades1') ? 3 : 0) + (t.has('blades2') ? 4 : 0)); }
-  armorOf(u: Unit, pierce: boolean) { const t = this.players[u.owner]?.techs; return (pierce ? u.def.pierce : u.def.armor) + (t && !isCivil(u.def) && u.def.cls !== 'siege' ? (t.has('armor1') ? 2 : 0) + (t.has('armor2') ? 2 : 0) : 0) + (this.shoulder(u) ? MILITIA.wall.armor : 0); }
+  atkOf(u: Unit) { if (u.def.cls === 'beast') return this.fangs(u); const t = this.players[u.owner]?.techs; if (!t) return u.def.atk; const r = u.def.cls; if (u.type === 'worker') return u.def.atk + MILITIA.atk[this.militia(u.owner)]; if (r === 'siege' || isCivil(u.def)) return u.def.atk; return u.def.atk + (u.bold ? 3 : 0) + (this.has(u.owner, 'banner') ? 2 : 0) + (u.def.projectile === 'arrow' ? (t.has('arrows1') ? 2 : 0) + (t.has('arrows2') ? 3 : 0) : (t.has('blades1') ? 3 : 0) + (t.has('blades2') ? 4 : 0)); }
+  armorOf(u: Unit, pierce: boolean) { const t = this.players[u.owner]?.techs; return (pierce ? u.def.pierce : u.def.armor) + (t && !isCivil(u.def) && u.def.cls !== 'siege' && u.def.cls !== 'beast' ? (t.has('armor1') ? 2 : 0) + (t.has('armor2') ? 2 : 0) : 0) + (this.shoulder(u) ? MILITIA.wall.armor : 0); }
   private strike(u: Unit) {
     const t = this.byId.get(u.target); if (!t || t.kind === 'node') return; const atk = this.atkOf(u);
     if (u.def.projectile) { this.shoot(u.def.projectile, u.x, u.def.projectile === 'boulder' ? 1.6 : 0.8, u.z, t, atk + (t.kind === 'unit' ? u.def.bonus?.[t.def.cls] ?? 0 : 0), u.owner, u.id, u.def.splash ?? 0, u.def.bonus?.building ?? 0, u.def.cls === 'siege'); return; }
     if (this.distTo(u, t) > u.def.range + 1.1) return;
-    if (t.kind === 'unit') { this.hurt(t, atk + (u.def.bonus?.[t.def.cls] ?? 0) - this.armorOf(t, false), u.owner, u.id); this.events.push({ t: 'hit', x: t.x, z: t.z, metal: t.def.armor > 0 }); }
+    if (t.kind === 'unit') { let d = atk + (u.def.bonus?.[t.def.cls] ?? 0) - this.armorOf(t, false); if (u.order?.t === 'tame' && u.order.id === t.id) d = Math.min(d, t.hp - 1); /* ослабить, а не убить */ this.hurt(t, d, u.owner, u.id); this.events.push({ t: 'hit', x: t.x, z: t.z, metal: t.def.armor > 0 }); }
     else { this.damageB(t, atk * 0.4 + (u.def.bonus?.building ?? 0) - (BUILD_ARMOR[t.type] ?? 2), u.owner); this.events.push({ t: 'hit', x: u.x, z: u.z, metal: false }); }
   }
   private shoot(type: Shot, x: number, y: number, z: number, t: Unit | Building, dmg: number, owner: number, src: number, splash = 0, bonusB = 0, siege = false) {
@@ -387,7 +397,7 @@ export class World {
   private alert(x: number, z: number, owner: number) { if (owner === 0 && this.time - this.alertAt > 14) { this.alertAt = this.time; this.events.push({ t: 'attacked', x, z, owner }); } this.players[owner]?.ai?.onAttacked(x, z); }
   private hurt(u: Unit, dmg: number, by: number, src: number) {
     if (u.dead) return; u.hp -= Math.max(1, dmg); u.hurtAt = this.time; this.alert(u.x, u.z, u.owner);
-    if (u.hp <= 0) { this.kill(u); const k = this.players[by]; if (k) k.stats.killed++; return; }
+    if (u.hp <= 0) { this.kill(u); const k = this.players[by]; if (k) k.stats.killed++; if (k && u.owner === WILD) { const n = BEASTS[u.type as BeastId].meat; k.res.food += n; this.events.push({ t: 'deposit', x: u.x, z: u.z, owner: by, res: 'food', n }); } return; }
     const s = this.unit(src); if (s && !u.target && !u.hold && !u.def.naval && u.type !== 'cart' && this.answers(u) && this.distTo(u, s) < (u.type === 'worker' && !u.armed ? MILITIA.leash : 14)) { u.target = s.id; u.gx = u.x; u.gz = u.z; u.pathKey = ''; }
     if (s && u.camp) for (const o of this.units) if (o.camp === u.camp && !o.target) o.target = s.id;
   }
@@ -396,7 +406,7 @@ export class World {
   leave(u: Unit) { u.dead = true; this.byId.delete(u.id); this.units.splice(this.units.indexOf(u), 1); this.recount(); }
   private damageB(b: Building, dmg: number, by: number) { if (b.dead) return; b.hp -= Math.max(1, dmg); b.hurtAt = this.time; this.alert(b.x, b.z, b.owner); if (b.hp <= 0) this.razed(b, by); }
   private razed(b: Building, by: number) {
-    this.removeBuilding(b); this.events.push({ t: 'collapse', b }); const k = this.players[by]; if (k) k.stats.razed++;
+    this.removeBuilding(b); this.events.push({ t: 'collapse', b }); while (b.pen.length) this.unpen(b, 0); const k = this.players[by]; if (k) k.stats.razed++;
     if (b.type === 'camp' && k) { const gold = 150, r = this.rng.pick(['wood', 'food', 'stone'] as const); k.res.gold += gold; k.earned += gold; k.res[r] += 150; this.events.push({ t: 'loot', x: b.x, z: b.z, owner: by, text: `Добыча: +${gold} золота, +150 ${({ wood: 'дерева', food: 'еды', stone: 'камня' })[r]}` }); }
     if (b.type === 'castle' && this.players[b.owner] && !this.buildings.some((q) => q.owner === b.owner && q.type === 'castle')) this.defeat(b.owner);
   }
@@ -515,8 +525,9 @@ export class World {
     if (b.type === 'gate') { let near = false; this.near(b.x, b.z, 2.6, (u) => { if (u.owner === b.owner && Math.hypot(u.x - b.x, u.z - b.z) < 2.4) near = true; }); b.open += ((near ? 1 : 0) - b.open) * 0.15; }
     if (b.type === 'market' && p) { b.tax += DT; if (b.tax >= 10) { b.tax = 0; const n = Math.round((b.def.tax ?? 12) * (p.techs.has('treasury') ? 1.5 : 1)); p.res.gold += n; p.earned += n; this.events.push({ t: 'deposit', x: b.x, z: b.z, owner: b.owner, res: 'gold', n }); } }
     if (b.type === 'nomads' && p) { b.tax += DT; if (b.tax >= 10) { b.tax = 0; const n = b.def.tax ?? 8; p.res.food += n; this.events.push({ t: 'deposit', x: b.x, z: b.z, owner: b.owner, res: 'food', n }); } }
+    if (b.type === 'kennel' && p) this.runKennel(b, p);
     if (b.type === 'church' && this.tickNo % 10 === 0) this.near(b.x, b.z, b.def.aura ?? 9, (u) => { if (u.owner === b.owner && u.hp < u.maxHp && this.time - u.hurtAt > 3) u.hp = Math.min(u.maxHp, u.hp + (b.def.heal ?? 2)); });
-    if (b.def.atk) { b.cd -= DT; if (b.cd <= 0) { const r = b.def.range! + b.size / 2; const t: { u: Unit; d: number }[] = []; this.near(b.x, b.z, r, (u) => { if (!this.hostile(b.owner, u.owner)) return; const d = Math.hypot(u.x - b.x, u.z - b.z); if (d <= r) t.push({ u, d }); }); if (t.length) { t.sort((x, y) => x.d - y.d); const bonus = (p?.techs.has('arrows1') ? 2 : 0) + (p?.techs.has('arrows2') ? 3 : 0); for (let i = 0; i < b.def.arrows!; i++) { const q = t[i % t.length].u; this.shoot('arrow', b.x + this.rng.range(-0.6, 0.6), b.type === 'castle' ? 5 : 3.6, b.z + this.rng.range(-0.6, 0.6), q, b.def.atk + bonus, b.owner, 0); if (b.lore === 'fire') this.projectiles[this.projectiles.length - 1].fire = true; } b.cd = b.def.cooldown!; } else b.cd = 0.25; } }
+    if (b.def.atk) { b.cd -= DT; if (b.cd <= 0) { const r = b.def.range! + b.size / 2; const t: { u: Unit; d: number }[] = []; this.near(b.x, b.z, r, (u) => { if (!this.hostile(b.owner, u.owner) || (u.owner === WILD && Math.max(u.calm, u.wanted) > this.time)) return; const d = Math.hypot(u.x - b.x, u.z - b.z); if (d <= r) t.push({ u, d }); }); if (t.length) { t.sort((x, y) => x.d - y.d); const bonus = (p?.techs.has('arrows1') ? 2 : 0) + (p?.techs.has('arrows2') ? 3 : 0); for (let i = 0; i < b.def.arrows!; i++) { const q = t[i % t.length].u; this.shoot('arrow', b.x + this.rng.range(-0.6, 0.6), b.type === 'castle' ? 5 : 3.6, b.z + this.rng.range(-0.6, 0.6), q, b.def.atk + bonus, b.owner, 0); if (b.lore === 'fire') this.projectiles[this.projectiles.length - 1].fire = true; } b.cd = b.def.cooldown!; } else b.cd = 0.25; } }
     const q = b.queue[0]; if (!q || !p) return;
     if (q.kind === 'unit' && q.t === 0) { const pop = UNITS[q.id as UnitId].pop; if (p.pop + pop > p.popCap) return; p.pop += pop; }
     q.t += DT * (b.def.work ?? 1); if (q.t < q.total) return; b.queue.shift();
@@ -600,11 +611,76 @@ export class World {
     if (heal) for (const { o } of list) o.hp = Math.min(o.maxHp, o.hp + 90); else if (u.type === 'ratibor') for (const { o } of list) this.hurt(o, 70, u.owner, u.id); else for (let i = 0; i < 12; i++) this.shoot('arrow', u.x + this.rng.range(-0.5, 0.5), 1.4 + this.rng.next(), u.z + this.rng.range(-0.5, 0.5), list[i % list.length].o, 22, u.owner, u.id); return null;
   }
 
+  // ---------- дикие звери ----------
+  private placeBeasts() {
+    const open = (c: number) => this.pass[c] === 1 && !this.occ[c], away = [...this.sites, ...this.buildings.filter((b) => b.type === 'camp')];
+    for (const d of dens(this.n, open, this.map.starts.slice(0, this.players.length), away, this.map.info.biome, this.opt.difficulty, this.opt.seed)) this.addDen(d.type, d.x, d.z, d.n);
+  }
+  /** Поселить стаю. Сценарий миссии может вызвать это сам. */
+  addDen(type: BeastId, x: number, z: number, n = BEASTS[type].pack): Unit[] {
+    const den = this.nextId++, out: Unit[] = []; for (let i = 0; i < n; i++) { const a = (i / n) * 6.283 + x, r = n > 1 ? 1.4 : 0, s = this.nearestFree(x + Math.cos(a) * r, z + Math.sin(a) * r, WILD); if (!s) continue; const u = this.addUnit(type, WILD, s.x, s.z); u.camp = den; u.roam = this.time + 2 + i * 3; out.push(u); } return out;
+  }
+  private met = new Set<string>();
+  /** Зверь у логова: бродит, зализывает раны, усмирённый стоит смирно. @returns true, если драться сейчас не будет. */
+  private wild(u: Unit): boolean {
+    if (this.tickNo % 10 === u.id % 10) {
+      if (u.calm < this.time) u.tamed = Math.max(0, u.tamed - 0.05); if (u.hp < u.maxHp && this.time - u.hurtAt > 6) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * 0.02);
+      if (!this.met.has(u.type) && this.players[0] && !this.players[0].ai && this.isVisible(u.x, u.z)) { this.met.add(u.type); this.events.push({ t: 'beasts', u }); }
+    }
+    if (u.calm > this.time) { u.target = 0; u.path = null; u.pathKey = ''; return true; } const had = u.target; if (this.engage(u)) { if (!had) this.events.push({ t: 'growl', u }); return true; }
+    if (had) { u.path = null; u.pathKey = ''; u.waiting = false; u.roam = 0; } /* погоня окончена: домой */
+    if (u.path) { if (this.follow(u)) { u.path = null; u.pathKey = ''; } return true; } if (u.waiting) return true;
+    const far = Math.hypot(u.x - u.homeX, u.z - u.homeZ) > 4; if (!far && this.time < u.roam) return false; u.roam = this.time + 5 + ((u.id * 7 + this.tickNo) % 80) / 10;
+    // гуляем только туда, куда есть прямая дорога, чтобы не обходить полкарты; издалека возвращаемся в само логово
+    const a = ((u.id * 137 + this.tickNo) % 628) / 100; let x = u.homeX, z = u.homeZ; if (!far) for (let k = 1; k <= 8; k++) { const X = u.homeX + Math.cos(a) * k * 0.3, Z = u.homeZ + Math.sin(a) * k * 0.3; if (!this.canPass(this.cell(X, Z), WILD)) break; x = X; z = Z; }
+    this.go(u, { x0: x | 0, z0: z | 0, x1: x | 0, z1: z | 0 }, 0, `r${x | 0}:${z | 0}`); return true;
+  }
+  /** Кого не бьют без приказа: зверя, которого приручают; дикие звери не трогают крестьян компьютерных соперников. */
+  private spared(u: Unit, t: Unit) { return t.owner === WILD ? u.owner === 0 && Math.max(t.calm, t.wanted) > this.time : u.owner === WILD && isCivil(t.def) && !!this.players[t.owner]?.ai; }
+  private fangs(u: Unit) { const p = this.players[u.owner]; return p ? u.def.atk + p.fang + (u.bold ? 3 : 0) + (this.has(u.owner, 'banner') ? 2 : 0) : u.owner === WILD ? Math.round(u.def.atk * WILD_ATK[this.opt.difficulty]) : u.def.atk; }
+  hasYard(owner: number) { return this.buildings.some((b) => b.owner === owner && b.type === 'kennel' && b.done); }
+  /** Кто умеет приручать: укротитель всегда, остальные воины, пока стоит звериный двор. */
+  canTame(u: Unit) { return u.type === 'tamer' || (!isCivil(u.def) && u.def.cls !== 'siege' && u.def.cls !== 'beast' && this.hasYard(u.owner)); }
+  /** Почему этого зверя сейчас нельзя приручить. */
+  whyNotTame(owner: number, e: Unit): string | null { const p = this.players[owner]; return e.owner !== WILD ? 'Приручить можно только дикого зверя' : p.pop + e.def.pop > p.popCap ? 'Нет места для зверя: стройте дома' : null; }
+  private tame(u: Unit, id: number) {
+    const e = this.unit(id); if (!e || e.owner !== WILD || !this.canTame(u)) { this.nextInDen(u, e); return; } const why = this.whyNotTame(u.owner, e); if (why) { this.events.push({ t: 'note', owner: u.owner, text: why }); this.next(u); return; }
+    const master = u.type === 'tamer', d = this.distTo(u, e); u.target = e.id;
+    if (!master && e.hp > e.maxHp * TAME.weak) { if (!this.fight(u, e)) this.next(u); return; }
+    // укротителю отдают всё логово: охрана его не трогает, а вблизи оно смирнеет
+    e.wanted = this.time + 0.6; if (master && d < TAME.calm * 2) for (const o of this.units) if (o.owner === WILD && o.camp === e.camp) { o.wanted = this.time + 0.6; if (Math.hypot(o.x - u.x, o.z - u.z) < TAME.calm + 3 && d < TAME.calm) o.calm = this.time + 0.6; }
+    if (d > TAME.near) { this.goEntity(u, e, 1.5); if (this.follow(u)) { u.pathKey = ''; if (!u.pathOk || ++u.stuck > 12) this.next(u); } return; }
+    u.path = null; u.pathKey = ''; u.waiting = false; this.face(u, e.x, e.z); this.face(e, u.x, u.z, 0.2); this.setAct(u, master ? 'tame' : 'idle'); e.calm = this.time + 0.6;
+    // приручает один, остальные только удерживают
+    if (this.units.some((o) => o.id !== u.id && o.order?.t === 'tame' && o.order.id === id && (o.type === 'tamer' ? !master || o.id < u.id : !master && o.id < u.id) && this.distTo(o, e) <= TAME.near)) return;
+    e.tamed += (DT / BEASTS[e.type as BeastId].tame) * (master ? 1 : TAME.slow); if (e.tamed >= 1) { const den = e.camp; this.join(e, u.owner); this.nextInDen(u, e, den); }
+  }
+  /** Зверь переходит к игроку. */
+  join(e: Unit, owner: number) { e.owner = owner; e.tamed = 0; e.calm = e.wanted = 0; e.camp = 0; e.hp = Math.max(e.hp, e.maxHp * TAME.heal); this.begin(e, null); this.recount(); this.events.push({ t: 'tamed', u: e, owner }); }
+  /** После одного зверя берёмся за следующего из того же логова. */
+  private nextInDen(u: Unit, e?: Unit, den = e?.camp ?? 0) {
+    if (u.queue.length || !e) { this.next(u); return; } let best: Unit | undefined, bd = 14; for (const o of this.units) if (o.owner === WILD && (den ? o.camp === den : o.type === e.type)) { const d = Math.hypot(o.x - u.x, o.z - u.z); if (d < bd) { bd = d; best = o; } }
+    if (best && !this.whyNotTame(u.owner, best)) this.begin(u, { t: 'tame', id: best.id }); else this.next(u);
+  }
+  private enterPen(u: Unit, id: number) {
+    const b = this.building(id); if (!b || b.owner !== u.owner || !b.done || !isBeast(u.type)) { this.next(u); return; } if (b.pen.length >= (b.def.beds ?? 0)) { this.events.push({ t: 'note', owner: u.owner, text: 'На дворе нет мест: улучшите его или постройте второй' }); this.next(u); return; }
+    if (this.rectDist(u.x, u.z, b) <= 1.2) { b.pen.push(u.type); this.leave(u); this.events.push({ t: 'penned', b, id: u.type }); return; } this.goEntity(u, b, 1); if (this.follow(u) && this.rectDist(u.x, u.z, b) > 1.2) { u.pathKey = ''; if (++u.stuck > 8) this.next(u); }
+  }
+  /** Вывести зверя со двора. */
+  unpen(b: Building, i: number): Unit | undefined {
+    const id = b.pen.splice(i, 1)[0]; if (!id) return; const s = this.nearestFree(b.x, b.z + b.size / 2 + 0.8, b.owner); if (!s) return; const u = this.addUnit(id, b.owner, s.x, s.z); this.recount(); return u;
+  }
+  private runKennel(b: Building, p: Player) {
+    if (this.tickNo % 10 === 0) this.near(b.x, b.z, YARD.range, (u) => { if (u.owner === b.owner && u.def.cls === 'beast' && u.hp < u.maxHp && this.time - u.hurtAt > 3) u.hp = Math.min(u.maxHp, u.hp + YARD.heal); });
+    if (!b.pen.length) { b.tax = 0; return; } b.tax += DT; if (b.tax < YARD.every) return; b.tax = 0; const sum: Partial<Record<Res, number>> = {}; for (const id of b.pen) { const k = BEASTS[id].keep; sum[k.res] = (sum[k.res] ?? 0) + k.n; }
+    for (const r of RES) { const n = sum[r]; if (!n) continue; p.res[r] += n; if (r === 'gold') p.earned += n; this.events.push({ t: 'deposit', x: b.x, z: b.z + (r === 'gold' ? 1.4 : 0), owner: b.owner, res: r, n }); }
+  }
+
   // ---------- туман войны и находки ----------
   private updateFog() {
     this.visible.fill(0); const n = this.n, far = this.players[0].techs.has('maps') ? 3 : 0; const see = (x: number, z: number, r: number) => { const r2 = r * r, x0 = Math.max(0, (x - r) | 0), x1 = Math.min(n - 1, (x + r) | 0), z0 = Math.max(0, (z - r) | 0), z1 = Math.min(n - 1, (z + r) | 0); for (let j = z0; j <= z1; j++) for (let i = x0; i <= x1; i++) if ((i + 0.5 - x) ** 2 + (j + 0.5 - z) ** 2 <= r2) { const c = j * n + i; this.visible[c] = 1; this.explored[c] = 1; } };
     for (const u of this.units) if (this.friends(u.owner, 0)) see(u.x, u.z, u.def.sight + (isCivil(u.def) ? 0 : far)); for (const b of this.buildings) if (this.friends(b.owner, 0)) see(b.x, b.z, (b.done ? b.def.sight + (b.type === 'outpost' || b.type === 'tower' ? far : 0) : 3) + b.size / 2);
     for (const b of this.buildings) if (!b.seen && this.isVisible(b.x, b.z)) b.seen = true; for (const q of this.nodes) if (!q.seen && (this.explored[q.cz * n + q.cx] || (q.size > 2 && this.explored[(q.cz + 1) * n + q.cx + 1]))) { q.seen = true; if (isSite(q.type) && this.players[0] && !this.players[0].ai) this.events.push({ t: 'spotted', n: q }); } this.fogVersion++;
-    for (const q of [...this.nodes]) if (q.type === 'chest') { let f: Unit | null = null; this.near(q.x, q.z, 1.4, (u) => { if (u.owner !== BANDIT && Math.hypot(u.x - q.x, u.z - q.z) < 1.4) f = u; }); const u = f as Unit | null; if (u) { const p = this.players[u.owner], r = this.rng.pick(RES), k = r === 'gold' ? 120 : 160; p.res[r] += k; if (r === 'gold') p.earned += k; this.removeNode(q); this.events.push({ t: 'fell', n: q }, { t: 'loot', x: q.x, z: q.z, owner: u.owner, text: `Сундук: +${k} ${({ wood: 'дерева', food: 'еды', stone: 'камня', gold: 'золота' })[r]}` }); } }
+    for (const q of [...this.nodes]) if (q.type === 'chest') { let f: Unit | null = null; this.near(q.x, q.z, 1.4, (u) => { if (this.players[u.owner] && Math.hypot(u.x - q.x, u.z - q.z) < 1.4) f = u; }); const u = f as Unit | null; if (u) { const p = this.players[u.owner], r = this.rng.pick(RES), k = r === 'gold' ? 120 : 160; p.res[r] += k; if (r === 'gold') p.earned += k; this.removeNode(q); this.events.push({ t: 'fell', n: q }, { t: 'loot', x: q.x, z: q.z, owner: u.owner, text: `Сундук: +${k} ${({ wood: 'дерева', food: 'еды', stone: 'камня', gold: 'золота' })[r]}` }); } }
   }
 }
