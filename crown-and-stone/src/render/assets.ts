@@ -29,7 +29,7 @@ function inlinePack(): [Manifest, ArrayBuffer] | null {
 }
 function ok(r: Response) { if (!r.ok) throw new Error(`Не загрузился файл ${r.url}: ${r.status}`); return r; }
 async function fetchBin(url: string, onProgress?: (k: number) => void): Promise<ArrayBuffer> {
-  const r = ok(await fetch(url)); const total = 3.4e6; if (!r.body) return r.arrayBuffer(); const rd = r.body.getReader(), parts: Uint8Array[] = []; let got = 0;
+  const r = ok(await fetch(url)); const total = 3.8e6; if (!r.body) return r.arrayBuffer(); const rd = r.body.getReader(), parts: Uint8Array[] = []; let got = 0;
   for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; onProgress?.(Math.min(1, got / total)); } const out = new Uint8Array(got); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out.buffer;
 }
 function readGeo(bin: ArrayBuffer, g: GeoInfo): THREE.BufferGeometry {

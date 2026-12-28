@@ -183,6 +183,7 @@ const STATIC = {
   bush1: F + 'bush-1-e', bush2: F + 'bush-1-f', bush3: F + 'bush-1-g',
   rock3a: F + 'rock-3-a', rock3g: F + 'rock-3-g', rock3m: F + 'rock-3-m', rock3r: F + 'rock-3-r', crag1: F + 'rock-1-j', crag2: F + 'rock-1-k', crag3: F + 'rock-1-l', crag4: F + 'rock-1-m',
   goldNuggets: R + 'gold-nuggets', goldLarge: R + 'gold-nugget-large', stoneChunks: R + 'stone-chunks-large', chest: R + 'gems-chest', logs: R + 'wood-log-a', basket: R + 'food-basket-a-berries',
+  shipyard: H + 'building-shipyard', docks: H + 'building-docks', boat: H + 'boat', ship: H + 'ship-accent', horse: H + 'horse-accent',
   coins: R + 'money-coins-stack-medium', bricks: R + 'stone-bricks-stack-medium', planks: R + 'wood-planks-stack-medium', foodPile: R + 'food-pile-medium', goldBars: R + 'gold-bars-stack-medium',
 };
 const manifest = { fps: FPS, models: {}, units: {} };
@@ -343,17 +344,16 @@ await humanoid('bandit', K + 'barbarian.glb', { ratio: 0.34, items: [rigid(await
 } });
 
 // ---------- конница ----------
-{
+async function rider(name, { file, paint, ratio, items, coat, mane, idle, attack, hit }) {
   const HS = 2.15; // масштаб коня в мире
-  const bs = await bones(K + 'knight.glb');
-  let parts = (await readModel(K + 'knight.glb'));
-  parts.forEach((p) => tabard(p, (j, y, q, x) => isTorso(j) && grey(q) && Math.abs(x) < 0.25));
-  const body = optimize(merge(parts), 0.36, 0.03);
+  const bs = await bones(file);
+  const parts = (await readModel(file)).map((p) => ({ ...p, tool: undefined })); if (paint) parts.forEach(paint);
+  const body = optimize(merge(parts), ratio, 0.03);
   const horse = (await readModel(H + 'horse-accent.glb'))[0];
   // конь: кремовый атласный цвет заменяем на гнедой, гриву и копыта темним
   for (let i = 0; i < horse.pos.length / 3; i++) if (!horse.col[i * 4 + 3]) {
-    const y = horse.pos[i * 3 + 1], z = horse.pos[i * 3 + 2], l = horse.col[i * 4] * 0.4 + 0.5; let k = [0.46 * l, 0.29 * l, 0.18 * l];
-    if (y < 0.06 || (z > 0.12 && z < 0.24 && y > 0.4)) k = [0.16, 0.12, 0.1]; horse.col.splice(i * 4, 3, ...k);
+    const y = horse.pos[i * 3 + 1], z = horse.pos[i * 3 + 2], l = horse.col[i * 4] * 0.4 + 0.5; let k = coat.map((v) => v * l);
+    if (y < 0.06 || (z > 0.12 && z < 0.24 && y > 0.4)) k = mane; horse.col.splice(i * 4, 3, ...k);
   }
   const legs = [['FL', 1, 0.2], ['FR', -1, 0.2], ['BL', 1, -0.24], ['BR', -1, -0.24]];
   const J = [], Wt = [];
@@ -364,12 +364,12 @@ await humanoid('bandit', K + 'barbarian.glb', { ratio: 0.34, items: [rigid(await
     if (nk > 0) { J.push('neck', 'horse', 'horse', 'horse'); Wt.push(nk, 1 - nk, 0, 0); } else { J.push(leg[0], 'horse', 'horse', 'horse'); Wt.push(w, 1 - w, 0, 0); }
   }
   const hp = { ...horse, joints: J, weights: Wt, tool: undefined };
-  const geo = merge([body, rigid(await weapon(W + 'sword-1handed', 0.6), 'R', 0, M4(0, 0, 0, 0, 0, 0, 1.25)), rigid(await weapon(W + 'shield-badge-color', 0.7), 'L'), optimize(hp)]);
-  const names = [...bs.map((b) => b.name), 'R', 'L', 'horse', 'FL', 'FR', 'BL', 'BR', 'neck'];
+  const geo = merge([body, ...items, optimize(hp)]);
+  const names = [...bs.map((b) => b.name), 'R', 'L', 'back', 'horse', 'FL', 'FR', 'BL', 'BR', 'neck'];
   const legBones = ['hips', 'upperleg.l', 'lowerleg.l', 'foot.l', 'toes.l', 'upperleg.r', 'lowerleg.r', 'foot.r', 'toes.r'];
-  const defs = { idle: { dur: 2.13, loop: true, clip: 'Idle_B', mode: 'idle' }, walk: { dur: 0.6, loop: true, clip: 'Idle_A', mode: 'run' },
-    attack: { dur: clips.Melee_1H_Attack_Chop.duration, loop: true, clip: 'Melee_1H_Attack_Chop', mode: 'attack', hit: 0.45 }, death: { dur: 1.1, loop: false, clip: 'Hit_A', mode: 'death' } };
-  emitUnit('cavalry', geo, names, defs, (d, t) => {
+  const defs = { idle: { dur: 2.13, loop: true, clip: idle[0], mode: 'idle' }, walk: { dur: 0.6, loop: true, clip: idle[1], mode: 'run' },
+    attack: { dur: attack.dur ?? clips[attack.clip].duration, loop: true, clip: attack.clip, mode: 'attack', hit }, death: { dur: 1.1, loop: false, clip: 'Hit_A', mode: 'death' } };
+  emitUnit(name, geo, names, defs, (d, t) => {
     pose('Sit_Chair_Idle', 0.5); const saved = legBones.map((n) => bone(n).quaternion.clone());
     pose(d.clip, Math.min(t, clips[d.clip].duration)); legBones.forEach((n, i) => bone(n).quaternion.copy(saved[i]));
     for (const [n, s] of [['upperleg.l', 1], ['upperleg.r', -1]]) { const b = bone(n); b.quaternion.premultiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0.35, s * 0.55, 0))); }
@@ -384,13 +384,38 @@ await humanoid('bandit', K + 'barbarian.glb', { ratio: 0.34, items: [rigid(await
     rigRoot.updateWorldMatrix(true, true);
     const inv = seat.clone().multiply(rigRoot.matrixWorld.clone().invert());
     const out = bs.map((b) => inv.clone().multiply(bone(b.name).matrixWorld).multiply(b.ibm));
-    out.push(inv.clone().multiply(bone('handslot.r').matrixWorld), inv.clone().multiply(bone('handslot.l').matrixWorld), horseM);
+    out.push(inv.clone().multiply(bone('handslot.r').matrixWorld), inv.clone().multiply(bone('handslot.l').matrixWorld), inv.clone().multiply(bone('chest').matrixWorld), horseM);
     const swing = { FL: 0, FR: 0.7, BL: 2.9, BR: 3.5 };
     for (const [n, sx, z] of legs) { const a = run * 0.75 * Math.sin(ph + swing[n]) + (d.mode === 'attack' && n[0] === 'F' ? 0.12 * br : 0);
       out.push(horseM.clone().multiply(M4(sx * 0.07, 0.27, z)).multiply(M4(0, 0, 0, a)).multiply(M4(-sx * 0.07, -0.27, -z))); }
     out.push(horseM.clone().multiply(M4(0, 0.36, 0.16)).multiply(M4(0, 0, 0, run * 0.14 * Math.sin(ph + 1) + (d.mode === 'idle' ? 0.12 * br + 0.1 : 0))).multiply(M4(0, -0.36, -0.16)));
     return out;
   });
+}
+await rider('cavalry', { file: K + 'knight.glb', ratio: 0.36, paint: (p) => tabard(p, (j, y, q, x) => isTorso(j) && grey(q) && Math.abs(x) < 0.25), coat: [0.46, 0.29, 0.18], mane: [0.16, 0.12, 0.1],
+  items: [rigid(await weapon(W + 'sword-1handed', 0.6), 'R', 0, M4(0, 0, 0, 0, 0, 0, 1.25)), rigid(await weapon(W + 'shield-badge-color', 0.7), 'L')], idle: ['Idle_B', 'Idle_A'], attack: { clip: 'Melee_1H_Attack_Chop' }, hit: 0.45 });
+await rider('horsearcher', { file: K + 'rogue-hooded.glb', ratio: 0.28, coat: [0.86, 0.74, 0.55], mane: [0.3, 0.2, 0.14],
+  items: [rigid(await weapon(W + 'bow-with-string', 0.4), 'L'), rigid(await weapon(W + 'quiver', 0.4), 'back', 0, M4(0.05, 0.1, -0.42, 0, 0, 0.35, 1))], idle: ['Ranged_Bow_Idle', 'Ranged_Bow_Idle'], attack: { clip: 'Ranged_Bow_Draw', dur: 2.2 }, hit: 0.62 });
+// ---------- лодки ----------
+/** Корпус качается на волне; груз (tool 5 рыба, 6 товар) виден только на обратном пути. */
+function vessel(name, hull, cargo, scale, sway) {
+  const geo = merge([...hull.map((p) => rigid(p, 'body')), ...cargo]);
+  const defs = { idle: { dur: 3, loop: true, m: 'idle' }, walk: { dur: 2, loop: true, m: 'walk' }, death: { dur: 2.4, loop: false, m: 'death' } };
+  emitUnit(name, geo, ['body'], defs, (d, t) => {
+    const ph = (t / d.dur) * Math.PI * 2, m = new THREE.Matrix4();
+    if (d.m === 'death') { const k = t / d.dur; m.multiply(M4(0, -1.1 * scale * k * k, 0, -0.5 * k, 0, 0.7 * k)); } else m.multiply(M4(0, 0.025 * Math.sin(ph), 0, (d.m === 'walk' ? -0.03 : 0) + sway * 0.6 * Math.sin(ph + 1), 0, sway * Math.sin(ph)));
+    return [m.multiply(new THREE.Matrix4().makeScale(scale, scale, scale))];
+  });
+}
+{
+  const TEAM = [0.92, 0.92, 0.92], box = (w, h, d, x, y, z, c, team = 0, rx = 0, rz = 0) => handMade(T(new THREE.BoxGeometry(w, h, d), x, y, z, rx, 0, rz), c, team);
+  const boat = (await readModel(H + 'boat.glb')).map((p) => optimize(p));
+  // парус цвета игрока: по нему видно, чья лодка
+  const sail = handMade(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0.008, 0.16, 0.03, 0.008, 0.5, 0.03, 0.06, 0.18, -0.24, -0.008, 0.16, 0.03, 0.03, 0.18, -0.24, -0.008, 0.5, 0.03], 3)), TEAM, 1);
+  vessel('fishboat', [...boat, box(0.018, 0.5, 0.018, 0, 0.28, 0.04, WOOD), sail, box(0.012, 0.012, 0.3, 0.02, 0.165, -0.1, WOOD), box(0.27, 0.02, 0.05, 0, 0.09, 0.14, WOOD)],
+    [rigid(optimize(basket, 0.3, 0.05), 'body', 5, M4(0, 0.05, -0.13, 0, 0, 0, 0.19))], 2.5, 0.05);
+  const ship = (await readModel(H + 'ship-accent.glb')).map((p) => optimize(p)), crate = optimize((await readModel(H + 'crate-a-big.glb'))[0]);
+  vessel('tradeship', ship, [rigid(crate, 'body', 6, M4(0, 0.38, -0.25, 0, 0.3, 0, 1.1))], 0.92, 0.035);
 }
 // ---------- катапульта ----------
 {

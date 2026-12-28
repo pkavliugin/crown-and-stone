@@ -4,15 +4,54 @@ import { hash2 } from '../sim/rng';
 import { Assets, mergeGeos, paint } from './assets';
 
 /** Как показывать каждое здание: модель, масштаб, поворот и мелкие детали вокруг. */
-export interface Look { model: string; s: number; y?: number; r?: number; extra?: [string, number, number, number, number][] }
+export interface Look { model: string; s: number; y?: number; r?: number; /** Своя геометрия вместо готовой модели. */ geo?: () => THREE.BufferGeometry; extra?: [string, number, number, number, number][] }
 export const BLOOK: Partial<Record<BuildingId, Look>> = {
   castle: { model: 'castle', s: 2.05 }, house: { model: 'homeA', s: 2.0 }, lumbermill: { model: 'lumbermill', s: 1.95, extra: [['lumber', 1.35, 1.0, 0.4, 1.5], ['logs', -1.2, 1.1, 1.2, 0.45]] }, mine: { model: 'mine', s: 1.55, extra: [['stonePile', 1.15, 1.2, 0.5, 1.4], ['wheelbarrow', -1.0, 1.35, 2.2, 1.7]] },
   windmill: { model: 'windmill', s: 2.25, extra: [['haybale', 1.15, 1.1, 0.7, 1.5], ['sack', -1.1, 1.1, 0.2, 3.2], ['sack', -0.85, 1.25, 1.2, 3.2]] }, market: { model: 'market', s: 2.15, extra: [['cart', 1.5, 1.5, 0.6, 1.9]] }, tavern: { model: 'tavern', s: 2.1, extra: [['barrel', 1.25, 1.05, 0, 1.7], ['barrel', 1.0, 1.3, 0, 1.5]] }, church: { model: 'church', s: 2.35 },
   barracks: { model: 'barracks', s: 2.35, extra: [['weaponrack', 1.75, 1.4, 1.57, 1.9], ['target', -1.65, 1.6, 0.3, 1.9]] }, archery: { model: 'archery', s: 2.2, extra: [['target', 1.5, 1.4, -0.4, 1.9]] }, stables: { model: 'stables', s: 1.8 }, blacksmith: { model: 'blacksmith', s: 2.1, extra: [['weaponrack', 1.2, 1.1, 0.6, 1.6]] },
+  granary: { model: '', s: 1, geo: barnGeo, extra: [['haybale', 1.3, 0.95, 0.5, 1.5], ['haybale', 1.25, 0.4, 1.4, 1.3], ['sack', -1.2, 1.2, 0.3, 3], ['sack', -0.95, 1.35, 1.3, 3]] },
+  academy: { model: '', s: 1, geo: academyGeo, extra: [['banner', -1.55, 1.75, 0, 3.4], ['banner', 1.55, 1.75, 0, 3.4]] },
+  townhall: { model: 'townhall', s: 2.25, extra: [['cart', 1.65, 1.5, 0.7, 1.7]] }, outpost: { model: 'watchtower', s: 1.75 },
+  nomads: { model: 'tent', s: 1.6, extra: [['tent', 1.25, -1.15, 0.8, 1.05], ['horse', -1.35, 1.35, 2.1, 1.9], ['horse', 1.35, 1.25, -0.5, 1.8], ['trough', 0.1, 1.65, 0, 1.7], ['haybale', -1.6, 0.35, 0.4, 1.3]] },
   workshop: { model: 'workshop', s: 2.2 }, tower: { model: 'towerA', s: 1.7 }, camp: { model: 'tent', s: 1.75, extra: [['crate', 1.3, 1.1, 0.4, 1.6], ['barrel', 1.45, 0.4, 0, 1.6], ['banner', -1.2, 1.1, 0, 3.4]] },
 };
 const box = (w: number, h: number, d: number, x: number, y: number, z: number, c: [number, number, number]) => paint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), c);
 export const STONE: [number, number, number] = [0.6, 0.63, 0.66];
+type C3 = [number, number, number];
+const TIMBER: C3 = [0.56, 0.31, 0.22], PLASTER: C3 = [0.93, 0.88, 0.78], DARK: C3 = [0.3, 0.2, 0.16], WHITE: C3 = [0.95, 0.95, 0.95], GOLD: C3 = [0.95, 0.72, 0.25], GLASS: C3 = [0.3, 0.42, 0.55];
+/** Призма вдоль оси z по точкам профиля (против часовой стрелки). */
+function prism(pts: [number, number][], d: number, z: number, c: C3, team = 0) { const s = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y))); return paint(new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }).translate(0, 0, z - d / 2), c, team); }
+/** Скат крыши: доска от точки a к точке b вдоль всей длины d, цвета игрока. */
+function slab(a: [number, number], b: [number, number], d: number, t = 0.1) { const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy), nx = (-dy / L) * t, ny = (dx / L) * t; const f = ny < 0 ? -1 : 1; const q: [number, number][] = [a, b, [b[0] + nx * f, b[1] + ny * f], [a[0] + nx * f, a[1] + ny * f]]; return prism(f > 0 ? q : q.reverse(), d, 0, WHITE, 1); }
+/** Амбар: каменный низ, дощатые стены, ломаная крыша. */
+function barnGeo(): THREE.BufferGeometry {
+  const L = [box(2.3, 0.3, 2.1, 0, 0.13, -0.2, STONE), prism([[-0.98, 0.25], [0.98, 0.25], [0.98, 1.15], [0.66, 1.72], [0, 2.02], [-0.66, 1.72], [-0.98, 1.15]], 1.8, -0.2, PLASTER)];
+  for (const s of [-1, 1]) { const m = (x: number, y: number): [number, number] => [x * s, y]; for (const g of [slab(m(1.14, 0.98), m(0.68, 1.74), 2.1), slab(m(0.72, 1.7), m(0, 2.05), 2.1)]) L.push(g.translate(0, 0, -0.2)); for (const z of [-1.12, 0.72]) L.push(box(0.12, 0.95, 0.1, 0.94 * s, 0.7, z, TIMBER)); L.push(box(0.09, 0.95, 0.09, 0.42 * s, 0.7, 0.74, TIMBER)); }
+  L.push(box(1.96, 0.1, 0.1, 0, 1.16, 0.73, TIMBER), box(0.76, 0.86, 0.06, 0, 0.7, 0.72, DARK)); for (const s of [-1, 1]) L.push(paint(new THREE.BoxGeometry(0.42, 0.84, 0.05).translate(0.21 * s, 0, 0).rotateY(-1.1 * s).translate(0.4 * s, 0.7, 0.76), TIMBER));
+  L.push(box(0.36, 0.34, 0.06, 0, 1.52, 0.72, DARK), box(0.07, 0.07, 0.5, 0, 1.86, 0.9, TIMBER), box(0.02, 0.3, 0.02, 0, 1.7, 1.1, DARK)); return mergeGeos(L);
+}
+/** Академия: зал с колоннадой, крылья и купол обсерватории. */
+function academyGeo(): THREE.BufferGeometry {
+  const cyl = (r0: number, r1: number, h: number, x: number, y: number, z: number, c: C3, n = 8, team = 0) => paint(new THREE.CylinderGeometry(r0, r1, h, n).translate(x, y, z), c, team), PALE: C3 = [0.78, 0.78, 0.78];
+  const L = [box(3.5, 0.2, 3.0, 0, 0.08, -0.15, STONE), box(3.2, 0.16, 2.75, 0, 0.25, -0.15, [0.68, 0.7, 0.73]), box(2.9, 1.0, 1.5, 0, 0.8, -0.6, PLASTER), box(1.7, 1.35, 2.0, 0, 0.98, -0.3, PLASTER), box(3.0, 0.12, 1.6, 0, 1.33, -0.6, PALE), box(1.84, 0.14, 2.9, 0, 1.7, 0.1, PALE)];
+  // боковые крылья под двускатной крышей, передний фронтон
+  for (const s of [-1, 1]) { const w = mergeGeos([prism([[-0.8, 0], [0.8, 0], [0, 0.5]], 0.62, 0, PLASTER), slab([0.9, -0.06], [0, 0.52], 0.7), slab([-0.9, -0.06], [0, 0.52], 0.7)]).rotateY(Math.PI / 2).translate(1.17 * s, 1.38, -0.6); L.push(w); for (const z of [-0.95, -0.25]) L.push(box(0.04, 0.5, 0.26, 1.46 * s, 0.85, z, GLASS)); L.push(box(0.3, 0.5, 0.04, 1.15 * s, 0.85, 0.16, GLASS)); }
+  L.push(prism([[-0.92, 1.76], [0.92, 1.76], [0, 2.3]], 2.7, 0.1, PLASTER), slab([1.04, 1.7], [0, 2.32], 2.9).translate(0, 0, 0.1), slab([-1.04, 1.7], [0, 2.32], 2.9).translate(0, 0, 0.1));
+  for (const x of [-0.75, -0.27, 0.27, 0.75]) L.push(cyl(0.085, 0.1, 1.26, x, 0.98, 1.38, WHITE), box(0.26, 0.08, 0.26, x, 0.37, 1.38, PALE), box(0.24, 0.07, 0.24, x, 1.6, 1.38, PALE));
+  L.push(box(0.5, 0.85, 0.05, 0, 0.75, 0.71, TIMBER), box(1.5, 0.1, 0.35, 0, 0.2, 1.62, STONE), cyl(0.17, 0.17, 0.05, 0, 0, 0, GOLD, 12).rotateX(Math.PI / 2).translate(0, 1.95, 1.46));
+  L.push(cyl(0.62, 0.68, 0.75, 0, 2.3, -0.55, PLASTER, 12), cyl(0.7, 0.7, 0.1, 0, 2.7, -0.55, PALE, 12), paint(new THREE.SphereGeometry(0.62, 12, 5, 0, 6.2832, 0, Math.PI / 2).translate(0, 2.74, -0.55), WHITE, 1), cyl(0.05, 0.08, 0.3, 0, 3.45, -0.55, GOLD, 6), paint(new THREE.IcosahedronGeometry(0.09, 0).translate(0, 3.65, -0.55), GOLD));
+  for (let i = 0; i < 6; i++) { const a = i * 1.0472; L.push(paint(new THREE.BoxGeometry(0.18, 0.34, 0.05).translate(0, 2.42, 0.63).rotateY(a).translate(0, 0, -0.55), GLASS)); } return mergeGeos(L);
+}
+/** Порт: верфь на помосте у берега и причал в сторону воды (+x). */
+export function portGeo(a: Assets): THREE.BufferGeometry {
+  const put = (n: string, s: number, x: number, y: number, z: number, r = 0) => a.merged(n).clone().rotateY(r).scale(s, s, s).translate(x, y, z); const L = [box(2.5, 0.12, 3.7, -0.75, 0.1, 0, [0.62, 0.38, 0.27])];
+  for (const x of [-1.9, -0.7, 0.4]) for (const z of [-1.75, 0, 1.75]) L.push(box(0.18, 1.9, 0.18, x, -0.8, z, TIMBER)); for (let i = 0; i < 9; i++) L.push(box(2.52, 0.03, 0.03, -0.75, 0.165, -1.6 + i * 0.4, [0.45, 0.26, 0.19]));
+  L.push(put('shipyard', 1.45, -0.8, 0.16, 0.15, 0), put('docks', 1.35, 1.75, 0.02, -1.15), put('crate', 1.5, 0.2, 0.16, 1.5, 0.4), put('barrel', 1.6, -0.3, 0.16, 1.6), put('boat', 2.1, 1.15, 0.0, 1.0, 0.25)); return mergeGeos(L);
+}
+/** Косяк рыбы: спины и хвосты у самой поверхности. */
+export function fishGeo(): THREE.BufferGeometry {
+  const L: THREE.BufferGeometry[] = []; for (let i = 0; i < 6; i++) { const x = 0.55 + ((i % 3) - 1) * 0.3 + (hash2(i, 1) - 0.5) * 0.16, z = (i < 3 ? -0.3 : 0.28) + (i % 3 === 1 ? 0.26 : 0) + (hash2(i, 5) - 0.5) * 0.2, k = 0.8 + 0.5 * hash2(i, 2), c: C3 = i % 3 ? [0.72, 0.8, 0.88] : [0.95, 0.62, 0.35]; const f = mergeGeos([paint(new THREE.OctahedronGeometry(0.1, 1).scale(0.6, 0.9, 2), c), paint(new THREE.ConeGeometry(0.09, 0.14, 4).scale(0.35, 1, 1).rotateX(Math.PI / 2).translate(0, 0, -0.24), c), paint(new THREE.ConeGeometry(0.05, 0.12, 4).scale(0.3, 1, 1).translate(0, 0.11, 0), c)]); f.scale(k, k, k).rotateX(hash2(i, 4) * -0.5).rotateY((hash2(i, 6) - 0.5) * 0.5).translate(x, 0.01 + 0.05 * hash2(i, 3), z); L.push(f); } return mergeGeos(L);
+}
 
 /** Каменный столб стены 2×2 с зубцами. */
 export function wallPost(): THREE.BufferGeometry {
