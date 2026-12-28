@@ -1,6 +1,7 @@
 import { store } from './store';
 import { Sound, Sfx } from './audio';
 import { Assets } from './render/assets';
+import { snapHouse } from './render/streets';
 import { View } from './render/view';
 import { BUILDINGS, BuildingId, NODES, Res, TECHS, UNITS, UnitId, isCivil } from './sim/defs';
 import { Building, DT, Entity, GameEvent, Unit, WILD, World } from './sim/world';
@@ -140,7 +141,7 @@ export class Game {
   selectArmy() { const l = this.w.units.filter((u) => u.owner === 0 && this.w.fights(u)); if (l.length) this.select(l.map((u) => u.id)); else this.hud.toast('Войска пока нет'); }
 
   // ---------- стройка ----------
-  private cellAt(id: BuildingId) { const p = this.view.ground(this.mx, this.my); if (!p) return null; const s = BUILDINGS[id].size; let cx = Math.round(p.x - s / 2), cz = Math.round(p.z - s / 2); if (id === 'wall' || id === 'gate') { cx = Math.round(cx / 2) * 2; cz = Math.round(cz / 2) * 2; } return { cx, cz }; }
+  private cellAt(id: BuildingId) { const p = this.view.ground(this.mx, this.my); if (!p) return null; const s = BUILDINGS[id].size; const near = id === 'house' && snapHouse(this.w, 0, p.x - s / 2, p.z - s / 2); if (near) return near; let cx = Math.round(p.x - s / 2), cz = Math.round(p.z - s / 2); if (id === 'wall' || id === 'gate') { cx = Math.round(cx / 2) * 2; cz = Math.round(cz / 2) * 2; } return { cx, cz }; }
   private ghostCells(id: BuildingId) { const c = this.cellAt(id); if (!c) return []; if (id !== 'wall' || !this.line) return [c]; const a = this.line, out = [], dx = Math.abs(c.cx - a.cx), dz = Math.abs(c.cz - a.cz), sx = Math.sign(c.cx - a.cx) * 2, sz = Math.sign(c.cz - a.cz) * 2; const xf = dx >= dz; let x = a.cx, z = a.cz; out.push({ cx: x, cz: z }); const goX = () => { while (x !== c.cx && out.length < 60) { x += sx; out.push({ cx: x, cz: z }); } }, goZ = () => { while (z !== c.cz && out.length < 60) { z += sz; out.push({ cx: x, cz: z }); } }; if (xf) { goX(); goZ(); } else { goZ(); goX(); } return out; }
   private updateGhost() { if (this.mode?.t !== 'place') return; const id = this.mode.id; const cells = this.ghostCells(id); let n = 0; const cost = BUILDINGS[id].cost; this.view.setGhost(id, cells.map((c) => ({ ...c, ok: this.w.canPlace(id, c.cx, c.cz, 0) && this.w.canAfford(0, cost, ++n) }))); }
   private confirmPlace(shift: boolean) { if (this.mode?.t !== 'place') return; const id = this.mode.id, cells = this.ghostCells(id), us = this.mine().filter((u) => u.type === 'worker'); let first = true, done = 0; for (const c of cells) { if (!this.w.canPlace(id, c.cx, c.cz, 0)) continue; if (this.w.place(0, id, c.cx, c.cz, us, shift || !first)) { done++; first = false; } } if (!done) { this.deny(this.w.canAfford(0, BUILDINGS[id].cost) ? (id === 'port' ? 'Порту нужен берег реки или большого озера' : 'Здесь строить нельзя') : 'Не хватает ресурсов'); return; } this.sound.play('build'); this.line = null; if (!shift && id !== 'wall') this.setMode(null); else if (!this.w.canAfford(0, BUILDINGS[id].cost)) this.setMode(null); }
