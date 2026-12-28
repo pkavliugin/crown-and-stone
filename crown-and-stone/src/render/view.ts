@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { BUILDINGS, BuildingId, GRANARY, NODES, PLAYER_COLORS, UNITS, UnitId } from '../sim/defs';
 import { hash2 } from '../sim/rng';
 import type { Building, Entity, GameEvent, ResNode, Unit, World } from '../sim/world';
-import { BANDIT, DT, WINDUP } from '../sim/world';
+import { BANDIT, DT, NEUTRAL, WINDUP } from '../sim/world';
 import { Assets, UnitModel } from './assets';
 import { HEROES, CAPTURE, HeroId, SITES, SKILL, isHero, isSite } from '../sim/finds';
 import { SIGN_Y, brazierGeo, cannonGeos, crown, flameGeo, gearGeo, sealGeo, signGeos, siteGeos } from './finds';
@@ -15,7 +15,7 @@ import { detailTexture } from './textures';
 
 export type Quality = 'low' | 'medium' | 'high';
 const Q = { low: { pr: 1, sh: 1024, ao: false, bloom: false, ms: 0, grass: 0.35 }, medium: { pr: 1.25, sh: 2048, ao: true, bloom: true, ms: 4, grass: 0.7 }, high: { pr: 2, sh: 4096, ao: true, bloom: true, ms: 4, grass: 1 } };
-export const teamColor = (o: number) => new THREE.Color(PLAYER_COLORS[o]?.hex ?? (o === BANDIT ? 0x6b4a3a : 0x777777));
+export const teamColor = (o: number) => new THREE.Color(PLAYER_COLORS[o]?.hex ?? (o === BANDIT ? 0x6b4a3a : o === NEUTRAL ? 0xdccfae : 0x777777));
 const TOOL: Record<string, number> = { chop: 1, mine: 2, build: 3, farm: 4 }; const CARRY: Record<string, number> = { wood: 5, stone: 6, food: 7, gold: 8 };
 
 /** Герои одеты как лучшие воины, но крупнее. */
@@ -50,7 +50,7 @@ export class View {
     this.terrain = new Terrain(w, this.q.grass); this.scene.add(this.terrain.group); const l = this.terrain.look; this.scene.background = new THREE.Color(0x05070b);
     this.sun = new THREE.DirectionalLight(l.sun, l.sunI); this.sun.castShadow = true; this.sun.shadow.mapSize.set(this.q.sh, this.q.sh); this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.045; this.sun.shadow.radius = 2.2; G.uSun.value.set(...l.dir).normalize(); this.scene.add(this.sun, this.sun.target, new THREE.HemisphereLight(l.sky, l.ground, l.hemi));
     const fill = new THREE.DirectionalLight(l.sky, 0.45); fill.position.set(-l.dir[0], 0.5, -l.dir[2] + 0.9); this.scene.add(fill); this.post.mOut.uniforms.uGrade.value.set(...l.grade); this.post.mOut.uniforms.uSat.value = l.sat; this.fx = new Fx(w.map.info.biome); this.scene.add(this.fx.points); if (this.fx.weather) this.scene.add(this.fx.weather);
-    this.mats = {}; for (const o of [0, 1, 2, 3, BANDIT]) this.mats[o] = makeMaterial({ team: teamColor(o), snow: 0.75 }); this.windMat = makeMaterial({ wind: 0.12, snow: 0 }); (this.windMat as THREE.MeshStandardMaterial).side = THREE.DoubleSide; const gm = (c: number) => { const m = makeMaterial({ team: new THREE.Color(c), ghost: true }); m.emissive.set(c).multiplyScalar(0.45); return m; }; this.ghostMat = [gm(0x46d070), gm(0xe04030)];
+    this.mats = {}; for (const o of [0, 1, 2, 3, NEUTRAL, BANDIT]) this.mats[o] = makeMaterial({ team: teamColor(o), snow: 0.75 }); this.windMat = makeMaterial({ wind: 0.12, snow: 0 }); (this.windMat as THREE.MeshStandardMaterial).side = THREE.DoubleSide; const gm = (c: number) => { const m = makeMaterial({ team: new THREE.Color(c), ghost: true }); m.emissive.set(c).multiplyScalar(0.45); return m; }; this.ghostMat = [gm(0x46d070), gm(0xe04030)];
     for (const [k, m] of assets.units) { const b = new UnitBatch(m); this.ub.set(k as UnitId, b); this.scene.add(b.mesh); } for (const id of Object.keys(HEROES) as HeroId[]) { const [base, s] = HERO_LOOK[id], b = new UnitBatch(assets.units.get(base)!, 4, s); this.ub.set(id, b); this.scene.add(b.mesh); } this.farm = farmGeo(assets); this.post2 = wallPost();
     // природа
     const ng = nodeGeos(assets), nm = makeMaterial({ tint: true, snow: 0.8 }), tm = makeMaterial({ tint: true, wind: 0.006, leaf: true }), td = makeDepth({ wind: 0.006, leaf: true }), leafK = this.q.grass; const add = (k: string, g: THREE.BufferGeometry, cap: number, tree: boolean) => { const b = new Batch(tree ? leafy(g, (k.startsWith('tree') ? 11 : 34) * (0.45 + 0.55 * leafK), k.startsWith('tree') ? 0.42 : 0.2) : g, tree ? tm : nm, tree ? td : null, cap); this.nodeB.set(k, b); this.scene.add(b.mesh); };
@@ -216,7 +216,7 @@ export class View {
   // ---------- подсветка ----------
   private overlays(sel: Set<number>, hover: Entity | null) {
     let n = 0, m = 0; const ring = (x: number, z: number, r: number, t: number, c: number[], a: number, sq = false) => { if (n >= 400) return; this.ringA.setXYZW(n, x, z, r, t); this.ringC.setXYZW(n++, c[0], c[1], c[2], sq ? -a : a); }; const bar = (x: number, y: number, z: number, wd: number, f: number, c: number[]) => { if (m >= 400) return; this.barA.setXYZW(m, x, y, z, wd); this.barC.setXYZW(m++, c[0], c[1], c[2], f); }; const w = this.w;
-    const mark = (e: Entity, a: number) => { const mine = e.kind !== 'node' && e.owner === 0, c = e.kind === 'node' ? [1, 0.8, 0.3] : mine ? [0.3, 1, 0.45] : [1, 0.22, 0.15]; if (e.kind === 'unit') ring(e.x, e.z, e.def.radius + 0.24, 0.13, c, a); else ring(e.x, e.z, e.size / 2 + 0.12, 0.16, c, a, e.kind === 'building' || e.size > 2); };
+    const mark = (e: Entity, a: number) => { const mine = e.kind !== 'node' && !this.w.hostile(0, e.owner), c = e.kind === 'node' ? [1, 0.8, 0.3] : mine ? [0.3, 1, 0.45] : [1, 0.22, 0.15]; if (e.kind === 'unit') ring(e.x, e.z, e.def.radius + 0.24, 0.13, c, a); else ring(e.x, e.z, e.size / 2 + 0.12, 0.16, c, a, e.kind === 'building' || e.size > 2); };
     for (const id of sel) { const e = w.get(id); if (!e) continue; mark(e, 0.95); if (e.kind === 'building') { if (e.rally && e.owner === 0) { ring(e.rally.x, e.rally.z, 0.45, 0.14, [1, 0.85, 0.3], 0.9); } if (e.type === 'granary' && e.owner === 0) ring(e.x, e.z, GRANARY.range, 0.12, [1, 0.85, 0.35], 0.6); if (e.def.range && sel.size === 1) ring(e.x, e.z, e.def.range + e.size / 2, 0.09, [1, 0.9, 0.6], 0.4); } } if (hover && !sel.has(hover.id)) mark(hover, 0.5); if (this.ghostAt) ring(this.ghostAt.x, this.ghostAt.z, GRANARY.range, 0.12, [1, 0.85, 0.35], 0.6);
     for (const q of w.sites) if (q.held > 0 && q.amount > 0 && this.shows(q)) { ring(q.x, q.z, q.size / 2 + CAPTURE.near, 0.12, [1, 0.8, 0.3], 0.7); bar(q.x, this.terrain.h(q.x, q.z) + 3.9, q.z, 70, Math.min(1, q.held / CAPTURE.time), [1, 0.78, 0.28]); }
     for (const u of w.units) if (u.def.hero && this.shows(u)) ring(u.x, u.z, u.def.radius + 0.34, 0.09, [1, 0.8, 0.3], 0.75);
