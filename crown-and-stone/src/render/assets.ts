@@ -37,10 +37,18 @@ async function fetchBin(url: string, onProgress?: (k: number) => void): Promise<
   const r = ok(await fetch(url)); const total = 3.8e6; if (!r.body) return r.arrayBuffer(); const rd = r.body.getReader(), parts: Uint8Array[] = []; let got = 0;
   for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; onProgress?.(Math.min(1, got / total)); } const out = new Uint8Array(got); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out.buffer;
 }
+/** Дерево в наборе KayKit ярко-рыжее, на траве оно кричит. Сдвигаем насыщенные рыжие тона к спокойному коричневому, остальные цвета не трогаем. */
+function calmWood(c: Uint8Array): Uint8Array {
+  for (let i = 0; i < c.length; i += 4) {
+    const r = c[i], g = c[i + 1], b = c[i + 2]; if (c[i + 3] > 127 || r <= g || g < b * 0.8 || r > 235) continue; const sat = (r - Math.min(g, b)) / r, k = Math.min(1, Math.max(0, (sat - 0.42) / 0.16)) * Math.min(1, Math.max(0, (0.66 - g / r) / 0.08)); if (!k) continue;
+    const l = r * 0.5 + g * 0.5; c[i] += (l * 1.1 - r) * k; c[i + 1] += (l * 0.82 - g) * k; c[i + 2] += (l * 0.58 - b) * k;
+  }
+  return c;
+}
 function readGeo(bin: ArrayBuffer, g: GeoInfo): THREE.BufferGeometry {
   const geo = new THREE.BufferGeometry(); const src = new Int16Array(bin, g.pos, g.n * 3), pos = new Float32Array(g.n * 3), k = g.scale / 32767; for (let i = 0; i < src.length; i++) pos[i] = src[i] * k;
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); const n8 = new Int8Array(bin, g.nor, g.n * 3), nor = new Float32Array(g.n * 3); for (let i = 0; i < n8.length; i++) nor[i] = n8[i] / 127; geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-  geo.setAttribute('acol', new THREE.BufferAttribute(new Uint8Array(bin, g.col, g.n * 4), 4, true)); geo.setIndex(new THREE.BufferAttribute(g.wide ? new Uint32Array(bin, g.idx, g.i) : new Uint16Array(bin, g.idx, g.i), 1));
+  geo.setAttribute('acol', new THREE.BufferAttribute(calmWood(new Uint8Array(bin, g.col, g.n * 4)), 4, true)); geo.setIndex(new THREE.BufferAttribute(g.wide ? new Uint32Array(bin, g.idx, g.i) : new Uint16Array(bin, g.idx, g.i), 1));
   if (g.joints !== undefined) { geo.setAttribute('aJoint', new THREE.BufferAttribute(new Uint8Array(bin, g.joints, g.n * 4), 4)); geo.setAttribute('aWeight', new THREE.BufferAttribute(new Uint8Array(bin, g.weights!, g.n * 4), 4, true)); geo.setAttribute('aTool', new THREE.BufferAttribute(new Uint8Array(bin, g.tool!, g.n), 1)); }
   geo.computeBoundingSphere(); geo.computeBoundingBox(); return geo;
 }
