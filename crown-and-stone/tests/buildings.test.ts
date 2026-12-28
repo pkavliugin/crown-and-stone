@@ -12,7 +12,7 @@ const put = (w: World, t: BuildingId): Building => { const s = spot(w, t)!; retu
 describe('порт', () => {
   for (const m of MAPS) for (const seed of [1, 7, 42]) it(`${m.name} (${seed}): есть берег, рыба и купец`, () => {
     const w = make(m.id, seed); expect(spot(w, 'port')).toBeTruthy(); const port = put(w, 'port'); expect(w.bodySize[port.body]).toBeGreaterThanOrEqual(SEA_MIN);
-    const at = w.nodes.filter((q) => w.body[q.cz * w.n + q.cx] === port.body); expect(at.filter((q) => q.type === 'fish').length).toBeGreaterThan(0); expect(at.filter((q) => q.type === 'merchant').length).toBe(1);
+    const at = w.nodes.filter((q) => w.body[q.cz * w.n + q.cx] === port.body); expect(at.filter((q) => q.type === 'fish').length).toBeGreaterThan(0); expect(at.filter((q) => q.type === 'merchant').length)[m.sea ? 'toBeGreaterThan' : 'toBe'](m.sea ? 0 : 1);
   });
   it('посреди суши порт не поставить', () => { const w = make(); const c = w.castle(0)!; expect(w.canPlace('port', c.cx + 7, c.cz, 0)).toBe(false); });
   it('крестьяне могут построить порт', () => { const w = make(); const s = spot(w, 'port')!; expect(w.place(0, 'port', s.x, s.z, [])).toBeNull(); put(w, 'market'); const b = w.place(0, 'port', s.x, s.z, w.units.filter((u) => u.owner === 0))!; expect(b).toBeTruthy(); run(w, 60); expect(b.done).toBe(true); });

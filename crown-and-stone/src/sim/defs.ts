@@ -4,17 +4,17 @@ export const RES: Res[] = ['wood', 'food', 'stone', 'gold'];
 export const RES_NAME: Record<Res, string> = { wood: 'Дерево', food: 'Еда', stone: 'Камень', gold: 'Золото' };
 export type Cost = Partial<Record<Res, number>>;
 
-export type UnitId = 'worker' | 'spearman' | 'swordsman' | 'archer' | 'cavalry' | 'catapult' | 'bandit' | 'horsearcher' | 'fishboat' | 'tradeship' | 'cart' | 'ratibor' | 'lada' | 'arina'
+export type UnitId = 'worker' | 'spearman' | 'swordsman' | 'archer' | 'cavalry' | 'catapult' | 'bandit' | 'horsearcher' | 'fishboat' | 'tradeship' | 'transport' | 'longship' | 'fireship' | 'cog' | 'bombard' | 'cart' | 'ratibor' | 'lada' | 'arina'
   | 'tamer' | 'cat' | 'fox' | 'wolf' | 'boar' | 'wolverine' | 'bear' | 'buffalo';
 export type BuildingId =
   | 'castle' | 'house' | 'lumbermill' | 'mine' | 'windmill' | 'farm' | 'barracks' | 'archery' | 'stables'
   | 'workshop' | 'blacksmith' | 'market' | 'church' | 'tavern' | 'tower' | 'wall' | 'gate' | 'camp'
-  | 'granary' | 'port' | 'townhall' | 'academy' | 'outpost' | 'nomads' | 'kennel'
+  | 'granary' | 'port' | 'shipyard' | 'townhall' | 'academy' | 'outpost' | 'nomads' | 'kennel'
   | 'fountain' | 'masters' | 'column';
 export type TechId =
   | 'age2' | 'age3' | 'saws' | 'picks' | 'plough' | 'blades1' | 'blades2' | 'armor1' | 'armor2' | 'arrows1' | 'arrows2' | 'masonry'
   | 'barrows' | 'maps' | 'march' | 'architect' | 'treasury' | 'militia1' | 'militia2' | 'slings'
-  | 'rotation' | 'colleges' | 'cranes' | 'housing' | 'bastions' | 'menders' | 'drill' | 'medics' | 'siegecraft' | 'elite';
+  | 'rotation' | 'colleges' | 'cranes' | 'housing' | 'bastions' | 'menders' | 'drill' | 'medics' | 'siegecraft' | 'elite' | 'hulls' | 'sails' | 'ballistas';
 export type UnitClass = 'worker' | 'infantry' | 'spear' | 'ranged' | 'cavalry' | 'siege' | 'ship' | 'beast';
 
 export interface UnitDef {
@@ -23,6 +23,10 @@ export interface UnitDef {
   radius: number; bonus?: Partial<Record<UnitClass | 'building', number>>; splash?: number; projectile?: 'arrow' | 'boulder';
   /** Ходит по воде, а не по суше. */
   naval?: boolean;
+  /** Сколько мест для войска на борту. */
+  seats?: number;
+  /** Сколько стрел за один залп. */
+  volley?: number;
   /** Единственный в своём роде: погибшего возвращают в замке. */
   hero?: boolean;
 }
@@ -38,6 +42,11 @@ export const UNITS: Record<UnitId, UnitDef> = {
   cart: U({ id: 'cart', name: 'Повозка', desc: 'Не умеет сражаться. Ведите её под охраной.', cls: 'worker', hp: 280, atk: 0, armor: 2, pierce: 3, range: 0.5, speed: 1.3, cooldown: 2, sight: 7, pop: 0, cost: {}, time: 1, age: 1, key: '', radius: 0.55 }),
   fishboat: U({ id: 'fishboat', name: 'Рыбацкая лодка', desc: 'Сама ищет разведанные косяки и возит рыбу в порт. Рыба со временем восполняется.', cls: 'ship', hp: 90, atk: 0, armor: 0, pierce: 2, range: 0, speed: 2.9, cooldown: 1, sight: 9, pop: 1, cost: { wood: 75 }, time: 16, age: 2, key: 'Q', radius: 0.5, naval: true }),
   tradeship: U({ id: 'tradeship', name: 'Торговый корабль', desc: 'Ходит к заморскому купцу и привозит золото. Чем дальше купец от порта, тем больше прибыль.', cls: 'ship', hp: 180, atk: 0, armor: 0, pierce: 3, range: 0, speed: 3.2, cooldown: 1, sight: 10, pop: 2, cost: { wood: 130, gold: 50 }, time: 26, age: 2, key: 'W', radius: 0.7, naval: true }),
+  transport: U({ id: 'transport', name: 'Транспорт', desc: 'Возит войско и крестьян через воду, 14 мест. Прикажите отряду идти на другой берег, и он сам погрузится. Сражаться не умеет, берегите его.', cls: 'ship', hp: 260, atk: 0, armor: 0, pierce: 3, range: 0, speed: 3.1, cooldown: 1, sight: 10, pop: 1, cost: { wood: 110 }, time: 20, age: 2, key: 'E', radius: 0.75, naval: true, seats: 14 }),
+  longship: U({ id: 'longship', name: 'Сторожевая ладья', desc: 'Быстрая и дешёвая. Топит лодки, транспорты и брандеры, но боится когов.', cls: 'ship', hp: 190, atk: 8, armor: 0, pierce: 2, range: 6.5, speed: 4, cooldown: 1.7, sight: 13, pop: 1, cost: { wood: 90, gold: 30 }, time: 18, age: 2, key: 'Q', radius: 0.65, projectile: 'arrow', naval: true, volley: 2 }),
+  fireship: U({ id: 'fireship', name: 'Брандер', desc: 'Лодка со смолой: подходит вплотную, взрывается и жжёт все вражеские корабли рядом. Гроза когов, но юркие ладьи успевают отвернуть.', cls: 'ship', hp: 110, atk: 160, armor: 0, pierce: 0, range: 0.8, speed: 3.6, cooldown: 1, sight: 10, pop: 1, cost: { wood: 80, gold: 40 }, time: 16, age: 2, key: 'W', radius: 0.55, naval: true, splash: 2.6 }),
+  cog: U({ id: 'cog', name: 'Боевой ког', desc: 'Плавучая крепость с лучниками на башнях: четыре стрелы за залп. Бьёт корабли и войско на берегу.', cls: 'ship', hp: 430, atk: 9, armor: 2, pierce: 4, range: 7.5, speed: 2.9, cooldown: 1.9, sight: 12, pop: 3, cost: { wood: 180, gold: 90 }, time: 32, age: 2, key: 'E', radius: 0.9, projectile: 'arrow', naval: true, volley: 4 }),
+  bombard: U({ id: 'bombard', name: 'Осадный корабль', desc: 'Катапульта на палубе: рушит порты, башни и замки у воды. Вблизи беззащитен, ведите его с охраной.', cls: 'ship', hp: 280, atk: 36, armor: 0, pierce: 4, range: 11.5, minRange: 3, speed: 2.2, cooldown: 4.4, sight: 12, pop: 3, cost: { wood: 240, gold: 150 }, time: 38, age: 3, key: 'R', radius: 0.9, bonus: { building: 95 }, splash: 1.5, projectile: 'boulder', naval: true }),
   ratibor: U({ id: 'ratibor', name: 'Воевода Ратибор', desc: 'Герой. Воины рядом с ним бьют сильнее: +3 к урону.', cls: 'infantry', hp: 420, atk: 24, armor: 5, pierce: 5, range: 0.6, speed: 2.8, cooldown: 1.2, sight: 11, pop: 0, cost: { food: 100, gold: 150 }, time: 45, age: 1, key: 'E', radius: 0.4, bonus: { building: 14 }, hero: true }),
   lada: U({ id: 'lada', name: 'Знахарка Лада', desc: 'Герой. Лечит всех ваших бойцов рядом с собой.', cls: 'ranged', hp: 260, atk: 14, armor: 2, pierce: 3, range: 8, speed: 2.9, cooldown: 1.6, sight: 12, pop: 0, cost: { food: 100, gold: 150 }, time: 45, age: 1, key: 'E', radius: 0.36, projectile: 'arrow', hero: true }),
   arina: U({ id: 'arina', name: 'Соколица Арина', desc: 'Герой. Видит дальше всех и быстро ездит.', cls: 'cavalry', hp: 300, atk: 16, armor: 2, pierce: 3, range: 6.5, speed: 4.9, cooldown: 1.5, sight: 17, pop: 0, cost: { food: 100, gold: 150 }, time: 45, age: 1, key: 'E', radius: 0.58, projectile: 'arrow', hero: true }),
@@ -73,7 +82,7 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
   farm: B({ id: 'farm', name: 'Поле', desc: 'Бесконечный источник еды. На поле работает один крестьянин.', size: 3, hp: 200, cost: { wood: 60 }, time: 10, age: 1, key: 'S', sight: 4, group: 'eco' }),
   market: B({ id: 'market', name: 'Рынок', desc: 'Обмен ресурсов. Раз в 10 секунд приносит 12 золота пошлин.', size: 4, hp: 800, cost: { wood: 150, gold: 50 }, time: 40, age: 2, key: 'D', sight: 8, needs: ['windmill'], group: 'eco' }),
   granary: B({ id: 'granary', name: 'Амбар', desc: 'Поля рядом дают на 20% больше еды. Стройте поля вокруг него.', size: 3, hp: 650, cost: { wood: 100 }, time: 24, age: 1, key: 'Z', sight: 6, needs: ['windmill'], group: 'eco' }),
-  port: B({ id: 'port', name: 'Порт', desc: 'Ставьте на берегу. Рыбацкие лодки ловят рыбу, торговые корабли привозят золото.', size: 4, hp: 1000, cost: { wood: 180, stone: 40 }, time: 46, age: 2, key: 'X', sight: 10, drop: ['food'], trains: ['fishboat', 'tradeship'], needs: ['market'], group: 'eco' }),
+  port: B({ id: 'port', name: 'Порт', desc: 'Ставьте на берегу. Рыбацкие лодки ловят рыбу, торговые корабли привозят золото, транспорты возят войско за море. Чинит корабли рядом.', size: 4, hp: 1000, cost: { wood: 180, stone: 40 }, time: 46, age: 2, key: 'X', sight: 10, drop: ['food'], trains: ['fishboat', 'tradeship', 'transport'], needs: ['market'], group: 'eco' }),
   townhall: B({ id: 'townhall', name: 'Ратуша', desc: 'Второй город у дальних залежей: принимает все ресурсы, обучает крестьян, +5 к населению. Замок не заменяет.', size: 4, hp: 1800, cost: { wood: 300, stone: 200 }, time: 80, age: 2, key: 'Q', sight: 10, pop: 5, drop: ['wood', 'food', 'stone', 'gold'], trains: ['worker'], needs: ['academy'], group: 'city' }),
   academy: B({ id: 'academy', name: 'Академия', desc: 'Науки для всего королевства: хозяйство, строительство, военное дело. Здесь же обучают ополчение.', size: 4, hp: 1000, cost: { wood: 150, stone: 120, gold: 80 }, time: 55, age: 2, key: 'W', sight: 8, techs: ['barrows', 'treasury', 'rotation', 'colleges', 'architect', 'cranes', 'menders', 'housing', 'bastions', 'march', 'maps', 'drill', 'militia1', 'militia2', 'slings', 'medics', 'siegecraft', 'elite'], needs: ['market'], group: 'city' }),
   tavern: B({ id: 'tavern', name: 'Таверна', desc: 'Настроение +15: крестьяне работают быстрее или легче терпят налоги. Нужна одна.', size: 3, hp: 700, cost: { wood: 120, stone: 80 }, time: 36, age: 2, key: 'E', sight: 7, needs: ['market'], group: 'city', mood: 0.15 }),
@@ -89,6 +98,7 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
   nomads: B({ id: 'nomads', name: 'Стойбище', desc: 'Обучает конных лучников. Табун раз в 10 секунд приносит 8 еды.', size: 4, hp: 800, cost: { wood: 160, gold: 40 }, time: 40, age: 2, key: 'R', sight: 9, trains: ['horsearcher'], needs: ['stables'], group: 'war' }),
   blacksmith: B({ id: 'blacksmith', name: 'Кузница', desc: 'Улучшает оружие и доспехи.', size: 3, hp: 900, cost: { wood: 120, stone: 60 }, time: 40, age: 2, key: 'A', sight: 7, techs: ['blades1', 'blades2', 'arrows1', 'arrows2', 'armor1', 'armor2', 'masonry'], needs: ['barracks', 'mine'], group: 'war' }),
   workshop: B({ id: 'workshop', name: 'Осадная мастерская', desc: 'Строит катапульты.', size: 4, hp: 1000, cost: { wood: 220, stone: 120 }, time: 50, age: 3, key: 'S', sight: 8, trains: ['catapult'], needs: ['blacksmith'], group: 'war' }),
+  shipyard: B({ id: 'shipyard', name: 'Верфь', desc: 'Ставьте на берегу. Строит боевые корабли и улучшает флот. Чинит корабли рядом.', size: 4, hp: 1200, cost: { wood: 200, stone: 80 }, time: 48, age: 2, key: 'C', sight: 10, trains: ['longship', 'fireship', 'cog', 'bombard'], techs: ['hulls', 'sails', 'ballistas'], needs: ['port'], group: 'war' }),
   tower: B({ id: 'tower', name: 'Сторожевая башня', desc: 'Далеко видит и обстреливает врагов.', size: 2, hp: 1100, cost: { stone: 130, wood: 30 }, time: 26, age: 1, key: 'D', sight: 13, atk: 11, range: 9.5, arrows: 1, cooldown: 1.2, needs: ['barracks'], group: 'war' }),
   wall: B({ id: 'wall', name: 'Каменная стена', desc: 'Тяните мышью, чтобы построить линию.', size: 2, hp: 1300, cost: { stone: 12 }, time: 7, age: 1, key: 'Z', sight: 3, needs: ['barracks'], group: 'war' }),
   gate: B({ id: 'gate', name: 'Ворота', desc: 'Пропускают только своих. Можно ставить поверх стены.', size: 2, hp: 1100, cost: { stone: 40, wood: 30 }, time: 12, age: 1, key: 'X', sight: 5, needs: ['barracks'], group: 'war' }),
@@ -113,6 +123,9 @@ export const TECHS: Record<TechId, TechDef> = {
   armor1: T({ id: 'armor1', name: 'Кольчуга', desc: '+2 к броне всех воинов.', cost: { food: 150, gold: 100 }, time: 30, age: 2, key: 'E' }),
   armor2: T({ id: 'armor2', name: 'Латы', desc: 'Ещё +2 к броне всех воинов.', cost: { food: 250, gold: 220 }, time: 40, age: 3, key: 'E', needs: 'armor1' }),
   masonry: T({ id: 'masonry', name: 'Каменная кладка', desc: 'Здания на 25% прочнее.', cost: { wood: 150, stone: 200 }, time: 35, age: 2, key: 'A' }),
+  hulls: T({ id: 'hulls', name: 'Дубовая обшивка', desc: 'Все ваши корабли на 25% прочнее: и нынешние, и будущие.', cost: { wood: 250, gold: 100 }, time: 35, age: 2, key: 'A' }),
+  sails: T({ id: 'sails', name: 'Косые паруса', desc: 'Все ваши корабли ходят на 15% быстрее.', cost: { wood: 200, food: 100 }, time: 30, age: 2, key: 'S' }),
+  ballistas: T({ id: 'ballistas', name: 'Корабельные баллисты', desc: 'Ладьи, коги и осадные корабли стреляют на клетку дальше, каждая стрела бьёт сильнее на 3.', cost: { wood: 250, gold: 200 }, time: 45, age: 3, key: 'D' }),
   barrows: T({ id: 'barrows', name: 'Тачки', desc: 'Крестьяне носят по 15 единиц груза вместо 10.', cost: { food: 150, wood: 150 }, time: 30, age: 2, key: 'Q', branch: 'eco' }),
   maps: T({ id: 'maps', name: 'Картография', desc: 'Воины, башни и вышки видят дальше на 3 клетки.', cost: { food: 100, gold: 80 }, time: 25, age: 2, key: 'W', branch: 'army' }),
   march: T({ id: 'march', name: 'Строевой шаг', desc: 'Войско ходит на 10% быстрее.', cost: { food: 200, gold: 100 }, time: 35, age: 2, key: 'Q', branch: 'army' }),
@@ -134,6 +147,10 @@ export const TECHS: Record<TechId, TechDef> = {
 };
 /** Сила наук академии. */
 export const SCI = { rotation: 1.2, colleges: 1.1, cranes: 0.8, housing: 2, bastions: { atk: 3, range: 1 }, mend: 2, menders: 1.3, drill: 1.2, medics: { rest: 6, hp: 1.5 }, siege: { building: 40, range: 1 }, elite: 0.15 };
+/** Флот: науки верфи, починка у причала (на каком расстоянии и сколько прочности раз в полсекунды). */
+export const FLEET = { hulls: 0.25, sails: 1.15, ballistas: { atk: 3, range: 1 }, mend: { near: 7, hp: 3 }, /** Маленькие юркие корабли успевают отвернуть от брандера и получают только часть урона. */ nimble: { hp: 200, part: 0.35 } };
+/** Здания, которые ставят на берегу. */
+export const isShore = (t: BuildingId) => t === 'port' || t === 'shipyard';
 /** Ополчение: прибавки за каждый уровень выучки, «Плечом к плечу», «Град камней» и на сколько клеток крестьянин отходит, давая сдачи. */
 export const MILITIA = { atk: [0, 0, 3, 6], hp: [0, 0, 20, 45], wall: { near: 2.5, mates: 2, armor: 2 }, sling: { range: 6.5, dmg: 14, wait: 15 }, leash: 6 };
 export const AGE_NAME = ['', 'Деревня', 'Город', 'Королевство'];
@@ -166,18 +183,19 @@ export const TRADE = { base: 6, perCell: 0.4, load: 4, ships: 4 };
 export const GRANARY = { range: 7.5, bonus: 1.2 };
 /** Порт и лодки нужны только водоёмам не меньше этого числа клеток. */
 export const SEA_MIN = 60;
-/** Мирные жители: не воюют и не входят в войско. */
-/** Не воины: крестьяне, повозки и лодки. */
-export const isCivil = (d: UnitDef) => d.cls === 'worker' || d.cls === 'ship';
+/** С такого размера водоём считается морем: здесь есть смысл держать военный флот. */
+export const VAST = 600;
+/** Не воины: крестьяне, повозки, лодки и мирные корабли. */
+export const isCivil = (d: UnitDef) => d.cls === 'worker' || (d.cls === 'ship' && !d.atk);
 export const POP_MAX = 120;
 export const START_RES: Record<Res, number> = { wood: 300, food: 300, stone: 150, gold: 100 };
 
 export type Difficulty = 'novice' | 'easy' | 'normal' | 'hard';
-export const DIFF: Record<Difficulty, { name: string; desc: string; gather: number; workers: number; firstAttack: number; wave: number; waveGrow: number; think: number; pause: number; army: number }> = { // army: за сколько секунд предел войска растёт на одного бойца
-  novice: { name: 'Паж', desc: 'Для первого знакомства: враг слаб, приходит редко и малым отрядом.', gather: 0.5, workers: 14, firstAttack: 780, wave: 3, waveGrow: 1, think: 3.2, pause: 300, army: 200 },
-  easy: { name: 'Оруженосец', desc: 'Враг развивается медленно и нападает поздно.', gather: 0.7, workers: 16, firstAttack: 540, wave: 5, waveGrow: 2, think: 2.2, pause: 170, army: 24 },
-  normal: { name: 'Рыцарь', desc: 'Честный противник: играет по тем же правилам.', gather: 1, workers: 28, firstAttack: 360, wave: 8, waveGrow: 5, think: 1.2, pause: 120, army: 11 },
-  hard: { name: 'Король', desc: 'Быстрая экономика и частые атаки. Враг добывает на 30% больше.', gather: 1.3, workers: 38, firstAttack: 270, wave: 10, waveGrow: 7, think: 0.7, pause: 90, army: 11 },
+export const DIFF: Record<Difficulty, { name: string; desc: string; gather: number; workers: number; firstAttack: number; wave: number; waveGrow: number; think: number; pause: number; army: number; /** Сколько боевых кораблей он готов держать. */ navy: number }> = { // army: за сколько секунд предел войска растёт на одного бойца
+  novice: { name: 'Паж', desc: 'Для первого знакомства: враг слаб, приходит редко и малым отрядом.', gather: 0.5, workers: 14, firstAttack: 780, wave: 3, waveGrow: 1, think: 3.2, pause: 300, army: 200, navy: 2 },
+  easy: { name: 'Оруженосец', desc: 'Враг развивается медленно и нападает поздно.', gather: 0.7, workers: 16, firstAttack: 540, wave: 5, waveGrow: 2, think: 2.2, pause: 170, army: 24, navy: 4 },
+  normal: { name: 'Рыцарь', desc: 'Честный противник: играет по тем же правилам.', gather: 1, workers: 28, firstAttack: 360, wave: 8, waveGrow: 5, think: 1.2, pause: 120, army: 11, navy: 8 },
+  hard: { name: 'Король', desc: 'Быстрая экономика и частые атаки. Враг добывает на 30% больше.', gather: 1.3, workers: 38, firstAttack: 270, wave: 10, waveGrow: 7, think: 0.7, pause: 90, army: 11, navy: 12 },
 };
 export const PLAYER_COLORS = [
   { name: 'Синие', css: '#3d8fe0', hex: 0x2f7fd6 }, { name: 'Красные', css: '#d8433b', hex: 0xc92f2b },

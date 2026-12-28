@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BuildingId, Difficulty, UnitId } from '../src/sim/defs';
 import { BEASTS, BeastId, GIFT, isBeast } from '../src/sim/beasts';
-import { MAPS, flood } from '../src/sim/maps';
+import { MAPS, SIZES, flood } from '../src/sim/maps';
 import { Unit, WILD, World } from '../src/sim/world';
 
 const run = (w: World, sec: number) => { const ev: World['events'] = []; for (let i = 0; i < sec * 20 && !w.over; i++) { w.tick(); ev.push(...w.events); w.events.length = 0; } return ev; };
@@ -14,10 +14,10 @@ const add = (w: World, t: UnitId, x: number, z: number, n = 1) => Array.from({ l
 const tame = (w: World, us: Unit[], e: Unit) => us.forEach((u) => w.give(u, { t: 'tame', id: e.id }));
 
 describe('логова', () => {
-  for (const m of MAPS) for (const big of [false, true]) it(`${m.name}${big ? ' (большая)' : ''}: все семь видов, далеко от замков, дойти можно`, () => {
+  for (const m of MAPS) for (const size of ['small', 'big', 'huge'] as const) it(`${m.name} (${SIZES[size]}): все семь видов, далеко от замков, дойти можно`, () => {
     for (const seed of [1, 2, 3, 4, 77]) {
-      const w = new World({ map: m.id, seed, opponents: m.maxPlayers - 1, difficulty: 'normal', big }), l = w.units.filter((u) => u.owner === WILD), s = w.map.starts[0]; expect(new Set(l.map((u) => u.type)).size, `${seed}`).toBe(7);
-      const f = flood(Uint8Array.from(w.pass, (v) => (v === 1 ? 0 : 1)), w.n, { x: s.x + 4, z: s.z }); for (const u of l) { expect(f[w.cell(u.x, u.z)]).toBe(1); for (const q of w.map.starts) expect(Math.hypot(u.x - q.x, u.z - q.z)).toBeGreaterThan(22); }
+      const w = new World({ map: m.id, seed, opponents: m.maxPlayers - 1, difficulty: 'normal', size }), l = w.units.filter((u) => u.owner === WILD), s = w.map.starts[0]; expect(new Set(l.map((u) => u.type)).size, `${seed}`).toBe(7);
+      const f = flood(Uint8Array.from(w.pass, (v) => (v === 1 ? 0 : 1)), w.n, { x: s.x + 4, z: s.z }); for (const u of l) { if (!m.isles) expect(f[w.cell(u.x, u.z)]).toBe(1); for (const q of w.map.starts) expect(Math.hypot(u.x - q.x, u.z - q.z)).toBeGreaterThan(22); }
     }
   });
   it('в миссиях кампании зверей нет, у «Пажа» стаи меньше', () => {

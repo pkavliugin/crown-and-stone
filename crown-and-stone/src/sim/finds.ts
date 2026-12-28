@@ -54,9 +54,9 @@ interface Pt { x: number; z: number }
  * Места находок: ровно по одному каждого вида. Все достижимы пешком от первого старта, лежат вдали от замков, лагерей и друг от друга
  * и не ближе к соперникам, чем к игроку: в этом краю находки ищет только он.
  */
-export function siteSpots(n: number, open: (c: number) => boolean, starts: Pt[], away: Pt[], sizes: number[], seed: number): Pt[] {
+export function siteSpots(n: number, open: (c: number) => boolean, starts: Pt[], away: Pt[], sizes: number[], seed: number, /** Искать и за водой, а не только там, куда дойдёт пеший. */ over = false): Pt[] {
   const rng = new Rng(seed ^ 0xa47e), S = starts[0], seen = new Uint8Array(n * n), q = [S.z * n + S.x + 4]; seen[q[0]] = 1;
-  while (q.length) { const c = q.pop()!; for (const d of [1, -1, n, -n]) { const e = c + d; if (e >= 0 && e < n * n && !seen[e] && open(e)) { seen[e] = 1; q.push(e); } } }
+  if (over) for (let c = 0; c < n * n; c++) if (open(c)) seen[c] = 1; while (q.length) { const c = q.pop()!; for (const d of [1, -1, n, -n]) { const e = c + d; if (e >= 0 && e < n * n && !seen[e] && open(e)) { seen[e] = 1; q.push(e); } } }
   const out: Pt[] = [], dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.z - b.z);
   // сначала строгие требования, потом всё мягче: место найдётся на любой карте
   for (const s of sizes) for (let soft = 0, done = false; soft < 6 && !done; soft++) for (let t = 0; t < 400 && !done; t++) {

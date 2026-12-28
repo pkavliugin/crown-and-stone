@@ -9,7 +9,7 @@ describe('карты', () => {
     const d = generateMap(m.id, seed); const block = new Uint8Array(d.terrain);
     for (const q of d.nodes) if (q.type !== 'chest') { const s = q.type === 'gold' || q.type === 'stone' ? 2 : 1; for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) block[(q.z + j) * d.n + q.x + i] = 1; }
     const f = flood(block, d.n, d.starts[0]);
-    for (const s of d.starts) { expect(f[s.z * d.n + s.x]).toBe(1); for (const [t, min] of [['gold', 2], ['stone', 2], ['berries', 5], ['tree', 40]] as const) expect(d.nodes.filter((q) => q.type === t && Math.hypot(q.x - s.x, q.z - s.z) < 22).length, t).toBeGreaterThanOrEqual(min); }
+    for (const s of d.starts) { expect(f[s.z * d.n + s.x]).toBe(m.isles && s !== d.starts[0] ? 0 : 1); for (const [t, min] of [['gold', 2], ['stone', 2], ['berries', 5], ['tree', 40]] as const) expect(d.nodes.filter((q) => q.type === t && Math.hypot(q.x - s.x, q.z - s.z) < 22).length, t).toBeGreaterThanOrEqual(min); }
     expect(d.camps.length).toBeGreaterThan(0); expect(d.nodes.filter((q) => q.type === 'chest').length).toBeGreaterThan(3);
   });
 });

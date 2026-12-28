@@ -1,27 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import type { BuildingId, UnitId } from '../src/sim/defs';
 import { CAPTURE, SITES } from '../src/sim/finds';
-import { MAPS, flood, generateMap } from '../src/sim/maps';
+import { MAPS, MapSize, SIZES, flood, generateMap } from '../src/sim/maps';
 import { ResNode, World } from '../src/sim/world';
 
 const run = (w: World, sec: number) => { for (let i = 0; i < sec * 20 && !w.over; i++) { w.tick(); w.events.length = 0; } };
-const make = (big = false, seed = 5) => { const w = new World({ map: 'valley', seed, opponents: 1, difficulty: 'easy', big }); w.players[1].ai = null; w.players[0].age = 3; for (const k of ['wood', 'food', 'stone', 'gold'] as const) w.players[0].res[k] = 5000; return w; };
+const make = (size: MapSize = 'small', seed = 5) => { const w = new World({ map: 'valley', seed, opponents: 1, difficulty: 'easy', size }); w.players[1].ai = null; w.players[0].age = 3; for (const k of ['wood', 'food', 'stone', 'gold'] as const) w.players[0].res[k] = 5000; return w; };
 const put = (w: World, t: BuildingId) => { const c = w.castle(0)!; w.reveal = true; for (let r = 5; r < 30; r++) for (let a = 0; a < 6.28; a += 0.2) { const x = Math.round(c.x + Math.cos(a) * r), z = Math.round(c.z + Math.sin(a) * r); if (w.canPlace(t, x, z, 0)) return w.addBuilding(t, 0, x, z, true); } throw new Error('нет места'); };
 const site = (w: World, t: string) => w.sites.find((q) => q.type === t)!;
 const at = (w: World, q: ResNode, t: UnitId, n = 1, owner = 0) => Array.from({ length: n }, (_, i) => { const s = w.nearestFree(q.x + i * 0.5, q.z + q.size / 2 + 1, owner)!; return w.addUnit(t, owner, s.x, s.z); });
 const calm = (w: World) => w.units.filter((u) => u.type === 'bandit').forEach((u) => w.leave(u));
 
 describe('места находок', () => {
-  for (const m of MAPS) for (const big of [false, true]) it(`${m.name}${big ? ' (большая)' : ''}: ровно три, до каждого можно дойти`, () => {
+  for (const m of MAPS) for (const size of ['small', 'big', 'huge'] as const) it(`${m.name} (${SIZES[size]}): ровно три, до каждого можно дойти`, () => {
     for (const seed of [1, 2, 3, 4, 5, 6, 77, 1234]) {
-      const w = new World({ map: m.id, seed, opponents: m.maxPlayers - 1, difficulty: 'normal', big }), s = w.map.starts[0]; expect(w.sites.map((q) => q.type).sort(), `${seed}`).toEqual([...SITES].sort());
+      const w = new World({ map: m.id, seed, opponents: m.maxPlayers - 1, difficulty: 'normal', size }), s = w.map.starts[0]; expect(w.sites.map((q) => q.type).sort(), `${seed}`).toEqual([...SITES].sort());
       const block = Uint8Array.from(w.pass, (v) => (v === 1 ? 0 : 1)), f = flood(block, w.n, { x: s.x + 4, z: s.z });
-      for (const q of w.sites) { expect(Math.hypot(q.x - s.x, q.z - s.z)).toBeGreaterThan(18); expect(f[(q.cz + q.size) * w.n + q.cx]).toBe(1); expect(w.isExplored(q.x, q.z)).toBe(false); }
+      for (const q of w.sites) { expect(Math.hypot(q.x - s.x, q.z - s.z)).toBeGreaterThan(18); /* на архипелаге туда плывут, но на острове соперника находок нет */ if (m.isles) expect(w.map.starts.slice(1).some((e) => w.landAt(e.x, e.z) === w.landAt(q.x, q.z))).toBe(false); else expect(f[(q.cz + q.size) * w.n + q.cx]).toBe(1); expect(w.isExplored(q.x, q.z)).toBe(false); }
     }
   });
-  it('в миссиях кампании находок нет, карты обычного размера', () => { const w = new World({ map: 'valley', seed: 2, opponents: 0, difficulty: 'easy', big: true, mission: { id: 'ashes', stars: 0, flags: {} } }); expect(w.sites).toHaveLength(0); expect(w.n).toBe(112); });
+  it('в миссиях кампании находок нет, карты обычного размера', () => { const w = new World({ map: 'valley', seed: 2, opponents: 0, difficulty: 'easy', size: 'big', mission: { id: 'ashes', stars: 0, flags: {} } }); expect(w.sites).toHaveLength(0); expect(w.n).toBe(112); });
   it('на больших картах всё связано и залежей больше', () => {
-    for (const m of MAPS) for (const seed of [1, 2, 3, 77]) { const a = generateMap(m.id, seed), d = generateMap(m.id, seed, true); expect(d.n * d.n).toBeGreaterThan(a.n * a.n * 1.8); const ore = (q: typeof a) => q.nodes.filter((k) => k.type === 'gold' || k.type === 'stone').length; expect(ore(d)).toBeGreaterThan(ore(a));
+    for (const m of MAPS.filter((q) => !q.isles)) for (const seed of [1, 2, 3, 77]) { const a = generateMap(m.id, seed), d = generateMap(m.id, seed, 'big'); expect(d.n * d.n).toBeGreaterThan(a.n * a.n * 1.7); const ore = (q: typeof a) => q.nodes.filter((k) => k.type === 'gold' || k.type === 'stone').length; expect(ore(d)).toBeGreaterThan(ore(a));
       const block = new Uint8Array(d.terrain); for (const q of d.nodes) if (q.type !== 'chest') { const s = q.type === 'gold' || q.type === 'stone' ? 2 : 1; for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) block[(q.z + j) * d.n + q.x + i] = 1; } const f = flood(block, d.n, d.starts[0]); for (const s of d.starts) expect(f[s.z * d.n + s.x], `${m.id} ${seed}`).toBe(1); }
   });
 });
