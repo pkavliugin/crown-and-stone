@@ -58,6 +58,12 @@ export class View {
     this.barB = new THREE.Mesh(bg, new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, uniforms: { uV: { value: new THREE.Vector2(1, 1) } }, vertexShader: 'attribute vec4 iA; attribute vec4 iC; varying vec4 vC; varying vec2 vU; uniform vec2 uV; varying float vW; void main(){ vec4 p=projectionMatrix*viewMatrix*vec4(iA.xyz,1.); vec2 px=vec2(iA.w,5.); p.xy+=(position.xy-vec2(.5,0.))*px*2./uV*p.w; gl_Position=p; vC=iC; vU=position.xy; vW=iA.w; }', fragmentShader: 'varying vec4 vC; varying vec2 vU; varying float vW; void main(){ vec2 b=vec2(1.2/vW,1.2/5.); bool e=vU.x<b.x||vU.x>1.-b.x||vU.y<b.y||vU.y>1.-b.y; vec3 c=e?vec3(.004):vU.x<vC.a?pow(vC.rgb,vec3(2.2))*(.7+.5*vU.y):vec3(.03,.015,.012); gl_FragColor=vec4(c,e?.75:.95); }' })); this.barB.frustumCulled = false; this.barB.renderOrder = 10; this.scene.add(this.barB);
     const s = w.map.starts[0]; this.tx = this.gx = s.x + 0.5; this.tz = this.gz = s.z + 2; this.resize();
   }
+  private eased = 0;
+  /** Кадры идут слишком медленно: ступенями снижаем нагрузку. false, если снижать больше нечего. */
+  ease(): boolean {
+    if (this.eased >= 3) return false; this.eased++; if (this.eased === 2) { this.post.aoOn = false; this.post.bloomOn = false; this.post.samples = 0; }
+    this.r.setPixelRatio(this.r.getPixelRatio() * 0.75); this.resize(); return true;
+  }
   resize() { const c = this.r.domElement, w = c.clientWidth || innerWidth, h = c.clientHeight || innerHeight; this.W = w; this.H = h; this.r.setSize(w, h, false); const pr = this.r.getPixelRatio(); this.post.resize(Math.floor(w * pr), Math.floor(h * pr)); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); (this.barB.material as THREE.ShaderMaterial).uniforms.uV.value.set(w, h); }
   dispose() { this.r.dispose(); this.r.forceContextLoss?.(); }
 
