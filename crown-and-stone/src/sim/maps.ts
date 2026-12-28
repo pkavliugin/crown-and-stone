@@ -2,12 +2,12 @@ import { NodeId, SEA_MIN } from './defs';
 import { Rng, fbm, vnoise } from './rng';
 
 export type Biome = 'summer' | 'autumn' | 'winter' | 'desert';
-export interface MapInfo { id: string; name: string; desc: string; biome: Biome; size: number; maxPlayers: number }
+export interface MapInfo { id: string; name: string; desc: string; biome: Biome; size: number; /** Сторона большой карты. */ big: number; maxPlayers: number }
 export const MAPS: MapInfo[] = [
-  { id: 'valley', name: 'Речная долина', desc: 'Широкая река с тремя бродами делит долину пополам. Кто держит броды, тот держит войну.', biome: 'summer', size: 112, maxPlayers: 2 },
-  { id: 'lakes', name: 'Озёрный край', desc: 'Осенние леса вокруг большого озера. Золото лежит на острове с узкими перешейками.', biome: 'autumn', size: 128, maxPlayers: 4 },
-  { id: 'passes', name: 'Северные перевалы', desc: 'Заснеженные хребты и узкие проходы. Одна стена может остановить целую армию.', biome: 'winter', size: 128, maxPlayers: 4 },
-  { id: 'dunes', name: 'Золотые пески', desc: 'Дерева мало, золота много. Оазис в центре решит исход войны.', biome: 'desert', size: 128, maxPlayers: 4 },
+  { id: 'valley', name: 'Речная долина', desc: 'Широкая река с тремя бродами делит долину пополам. Кто держит броды, тот держит войну.', biome: 'summer', size: 112, big: 160, maxPlayers: 2 },
+  { id: 'lakes', name: 'Озёрный край', desc: 'Осенние леса вокруг большого озера. Золото лежит на острове с узкими перешейками.', biome: 'autumn', size: 128, big: 176, maxPlayers: 4 },
+  { id: 'passes', name: 'Северные перевалы', desc: 'Заснеженные хребты и узкие проходы. Одна стена может остановить целую армию.', biome: 'winter', size: 128, big: 176, maxPlayers: 4 },
+  { id: 'dunes', name: 'Золотые пески', desc: 'Дерева мало, золота много. Оазис в центре решит исход войны.', biome: 'desert', size: 128, big: 176, maxPlayers: 4 },
 ];
 
 export interface MapNode { type: NodeId; x: number; z: number; v: number }
@@ -21,8 +21,9 @@ export interface MapData {
 }
 const sm = (a: number, b: number, v: number) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-export function generateMap(id: string, seed: number): MapData {
-  const info = MAPS.find((m) => m.id === id) ?? MAPS[0]; const n = info.size, W = n + 1, rng = new Rng(seed);
+/** Большая карта вдвое просторнее по площади: дальше до соседей, больше залежей, лагерей и сундуков. Миссии кампании построены на обычных. */
+export function generateMap(id: string, seed: number, big = false): MapData {
+  const info = MAPS.find((m) => m.id === id) ?? MAPS[0]; const n = big ? info.big : info.size, K = n / info.size, W = n + 1, rng = new Rng(seed);
   const height = new Float32Array(W * W), rock = new Float32Array(W * W), c = n / 2;
   const at = (x: number, z: number) => z * W + x;
   const rot = rng.next() < 0.5 ? 1 : -1;
@@ -43,19 +44,19 @@ export function generateMap(id: string, seed: number): MapData {
       const river = 1 - sm(3.2, 8.5, dr); h = h * (1 - river) + river * (-1.5 * (1 - ford) + 0.16 * ford);
       r = sm(0.63, 0.72, fbm(x * 0.05, z * 0.05, 3, seed + 9)) * sm(9, 13, Math.abs(x - riverX(z)));
     } else if (id === 'lakes') {
-      const ring = Math.abs(d + w1 * 12 - 19); const isl = 1 - sm(4, 10, ring); let causeway = 0;
+      const ring = Math.abs(d + w1 * 12 - 19 * K); const isl = 1 - sm(4, 10, ring); let causeway = 0;
       for (let k = 0; k < 4; k++) { const a = (k * Math.PI) / 2 + 0.12 * rot; const t = nx * Math.cos(a) + nz * Math.sin(a), s = Math.abs(-nx * Math.sin(a) + nz * Math.cos(a)); if (t > 0) causeway = Math.max(causeway, 1 - sm(2.6, 5.2, s + w1 * 3)); }
       h = h * (1 - isl) + isl * (-1.7 * (1 - causeway) + 0.3 * causeway);
-      const pond = sm(0.66, 0.74, fbm(x * 0.045 + 40, z * 0.045, 3, seed + 21)) * sm(30, 36, d); h = h * (1 - pond) - 1.2 * pond;
+      const pond = sm(0.66, 0.74, fbm(x * 0.045 + 40, z * 0.045, 3, seed + 21)) * sm(30 * K, 36 * K, d); h = h * (1 - pond) - 1.2 * pond;
     } else if (id === 'passes') {
       const a = Math.atan2(nz, nx); let ridge = 0;
       for (let k = 0; k < 4; k++) { const ra = (k * Math.PI) / 2; const t = nx * Math.cos(ra) + nz * Math.sin(ra), s = Math.abs(-nx * Math.sin(ra) + nz * Math.cos(ra) + w1 * 9);
-        if (t > 0) { const gap = 1 - sm(3, 6, Math.abs(t - 34 + w1 * 6)); const g2 = sm(11, 15, t); ridge = Math.max(ridge, (1 - sm(2.8, 7, s)) * g2 * (1 - gap)); } }
-      r = ridge; h += 0.5 + 0.3 * Math.cos(a * 4); const ice = (1 - sm(4, 8, d + w1 * 5)); h = h * (1 - ice) - 1.0 * ice;
+        if (t > 0) { const gap = 1 - sm(3, 6, Math.abs(t - 34 * K + w1 * 6)); const g2 = sm(11 * K, 15 * K, t); ridge = Math.max(ridge, (1 - sm(2.8, 7, s)) * g2 * (1 - gap)); } }
+      r = ridge; h += 0.5 + 0.3 * Math.cos(a * 4); const ice = (1 - sm(4 * K, 8 * K, d + w1 * 5)); h = h * (1 - ice) - 1.0 * ice;
     } else {
       h = 0.7 + (fbm(x * 0.028, z * 0.05, 3, seed) - 0.4) * 3.2 + Math.sin((x * 0.6 + z * 0.35) * 0.35 + w1 * 6) * 0.22;
-      const lake = 1 - sm(5, 10, d + w1 * 7); h = h * (1 - lake) - 1.3 * lake;
-      r = sm(0.66, 0.73, fbm(x * 0.055 + 9, z * 0.055, 3, seed + 5)) * sm(16, 20, d);
+      const lake = 1 - sm(5 * K, 10 * K, d + w1 * 7); h = h * (1 - lake) - 1.3 * lake;
+      r = sm(0.66, 0.73, fbm(x * 0.055 + 9, z * 0.055, 3, seed + 5)) * sm(16 * K, 20 * K, d);
     }
     // край карты: горы
     const e = 1 - sm(1.5, 7, edge + w1 * 5); r = Math.max(r, e);
@@ -90,15 +91,15 @@ export function generateMap(id: string, seed: number): MapData {
   });
   const farFromStarts = (x: number, z: number) => Math.min(...starts.map((s) => Math.hypot(x - s.x, z - s.z)));
   // спорные богатства
-  if (id === 'lakes' || id === 'dunes') { cluster('gold', c, c, id === 'lakes' ? 5 : 6, id === 'lakes' ? 6 : 15, 2); cluster('stone', c, c, 3, 11, 2); }
-  if (id === 'dunes') cluster('tree', c, c, 60, 15, 1);
-  const extras = Math.round(n / 9); let placed = 0;
-  for (let t = 0; t < 900 && placed < extras; t++) {
+  if (id === 'lakes' || id === 'dunes') { cluster('gold', c, c, Math.round((id === 'lakes' ? 5 : 6) * K), (id === 'lakes' ? 6 : 15) * K, 2); cluster('stone', c, c, Math.round(3 * K), 11 * K, 2); }
+  if (id === 'dunes') cluster('tree', c, c, Math.round(60 * K), 15 * K, 1);
+  const extras = Math.round((n / 9) * K); let placed = 0;
+  for (let t = 0; t < 900 * K && placed < extras; t++) {
     const x = rng.int(6, n - 8), z = rng.int(6, n - 8); if (farFromStarts(x, z) < 21 || !free(x, z, 2, 2) || nodes.some((q) => (q.type === 'gold' || q.type === 'stone') && Math.hypot(q.x - x, q.z - z) < 11)) continue;
     const type: NodeId = placed % 3 === 0 ? 'gold' : placed % 3 === 1 ? 'stone' : 'berries'; cluster(type, x, z, type === 'berries' ? 6 : 3, 2.2, type === 'berries' ? 1 : 2); placed++;
-    if (placed % 3 === 0 && camps.length < 5) { for (let q = 0; q < 40; q++) { const a = rng.range(0, 6.28), X = Math.round(x + Math.cos(a) * 6), Z = Math.round(z + Math.sin(a) * 6); if (free(X, Z, 3, 1)) { for (let j = Z - 1; j < Z + 4; j++) for (let i = X - 1; i < X + 4; i++) used[j * n + i] = 1; camps.push({ x: X, z: Z }); break; } } }
+    if (placed % 3 === 0 && camps.length < Math.round(5 * K)) { for (let q = 0; q < 40; q++) { const a = rng.range(0, 6.28), X = Math.round(x + Math.cos(a) * 6), Z = Math.round(z + Math.sin(a) * 6); if (free(X, Z, 3, 1)) { for (let j = Z - 1; j < Z + 4; j++) for (let i = X - 1; i < X + 4; i++) used[j * n + i] = 1; camps.push({ x: X, z: Z }); break; } } }
   }
-  let chests = 0; for (let t = 0; t < 500 && chests < 9; t++) { const x = rng.int(5, n - 6), z = rng.int(5, n - 6); if (farFromStarts(x, z) > 20 && free(x, z, 1, 1)) { place('chest', x, z, 1); chests++; } }
+  let chests = 0; for (let t = 0; t < 500 * K && chests < Math.round(9 * K); t++) { const x = rng.int(5, n - 6), z = rng.int(5, n - 6); if (farFromStarts(x, z) > 20 && free(x, z, 1, 1)) { place('chest', x, z, 1); chests++; } }
   // леса
   const dens = desert ? 0.7 : info.biome === 'winter' ? 0.57 : 0.55;
   for (let z = 3; z < n - 3; z++) for (let x = 3; x < n - 3; x++) {

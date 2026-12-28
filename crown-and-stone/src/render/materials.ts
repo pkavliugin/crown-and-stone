@@ -60,17 +60,17 @@ vec3 surface(vec3 alb, vec3 base, float team){
   return alb;
 }`;
 
-export interface MatOpt { team?: THREE.Color; wind?: number; tint?: boolean; snow?: number; unit?: { tex: THREE.Texture }; ghost?: boolean; rough?: number; emissive?: number; leaf?: boolean }
+export interface MatOpt { team?: THREE.Color; wind?: number; tint?: boolean; snow?: number; unit?: { tex: THREE.Texture; /** Во сколько раз крупнее обычного. */ scale?: number }; ghost?: boolean; rough?: number; emissive?: number; leaf?: boolean }
 const UNIT_PARS = /* glsl */ `
-attribute vec4 aJoint; attribute vec4 aWeight; attribute float aTool; attribute vec4 iA; attribute vec4 iB; attribute vec4 iC; uniform highp sampler2D uBones; varying vec4 vI;
+attribute vec4 aJoint; attribute vec4 aWeight; attribute float aTool; attribute vec4 iA; attribute vec4 iB; attribute vec4 iC; uniform highp sampler2D uBones; uniform float uScale; varying vec4 vI;
 mat4 boneAt(float j,int f){ int x=int(j+.5)*3; vec4 a=texelFetch(uBones,ivec2(x,f),0),b=texelFetch(uBones,ivec2(x+1,f),0),c=texelFetch(uBones,ivec2(x+2,f),0); return mat4(a.x,b.x,c.x,0.,a.y,b.y,c.y,0.,a.z,b.z,c.z,0.,a.w,b.w,c.w,1.); }
 mat4 skinAt(int f){ mat4 m=boneAt(aJoint.x,f)*aWeight.x; if(aWeight.y>0.) m+=boneAt(aJoint.y,f)*aWeight.y; if(aWeight.z>0.) m+=boneAt(aJoint.z,f)*aWeight.z; if(aWeight.w>0.) m+=boneAt(aJoint.w,f)*aWeight.w; m[3][3]=1.; return m; }
-mat4 unitM(){ mat4 m=skinAt(int(iB.x+.5)); if(iB.z>.001){ mat4 q=skinAt(int(iB.y+.5)); m=m*(1.-iB.z)+q*iB.z; } float c=cos(iA.w),s=sin(iA.w); return mat4(c,0.,-s,0.,0.,1.,0.,0.,s,0.,c,0.,iA.x,iA.y,iA.z,1.)*m; }`;
+mat4 unitM(){ mat4 m=skinAt(int(iB.x+.5)); if(iB.z>.001){ mat4 q=skinAt(int(iB.y+.5)); m=m*(1.-iB.z)+q*iB.z; } float c=cos(iA.w)*uScale,s=sin(iA.w)*uScale; return mat4(c,0.,-s,0.,0.,uScale,0.,0.,s,0.,c,0.,iA.x,iA.y,iA.z,1.)*m; }`;
 
 function patch(m: THREE.Material, o: MatOpt, depth: boolean) {
   const built = !depth && !o.unit && !o.leaf && !o.tint && !o.ghost && !o.wind, rocky = !depth && !!o.tint && !o.leaf; const team = { value: o.team ?? new THREE.Color(1, 1, 1) };
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uTime: G.uTime, uFow: G.uFow, uN: G.uN, uFowOn: G.uFowOn, uCloud: G.uCloud, uTeam: team, uMoss: G.uMoss, uDet: { value: detailTexture() }, uSnow: o.snow === 0 ? { value: 0 } : G.uSnow }); if (o.unit) s.uniforms.uBones = { value: o.unit.tex };
+    Object.assign(s.uniforms, { uTime: G.uTime, uFow: G.uFow, uN: G.uN, uFowOn: G.uFowOn, uCloud: G.uCloud, uTeam: team, uMoss: G.uMoss, uDet: { value: detailTexture() }, uSnow: o.snow === 0 ? { value: 0 } : G.uSnow }); if (o.unit) { s.uniforms.uBones = { value: o.unit.tex }; s.uniforms.uScale = { value: o.unit.scale ?? 1 }; }
     const wind = o.wind ? `{ vec3 wp0=(modelMatrix${o.unit ? '' : '\n#ifdef USE_INSTANCING\n*instanceMatrix\n#endif\n'}*vec4(0.,0.,0.,1.)).xyz; float k=max(0.,transformed.y); float w=sin(uTime*1.7+wp0.x*.35+wp0.z*.27)*.6+sin(uTime*3.1+wp0.x*1.3+position.x*2.)*.25; transformed.xz+=vec2(.8,.5)*w*k*k*${o.wind.toFixed(4)}; }` : '';
     if (o.leaf) s.uniforms.uLeaf = { value: leafTexture() };
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${o.leaf ? 'attribute vec2 aUv; varying vec2 vLeaf;' : ''}${depth ? 'uniform float uTime;' : VERT_PARS}\n${o.unit ? UNIT_PARS : ''}${o.tint && !depth ? 'attribute vec4 aTint; varying vec4 vTint;' : ''}`);

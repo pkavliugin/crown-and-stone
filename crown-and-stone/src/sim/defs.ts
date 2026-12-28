@@ -4,7 +4,7 @@ export const RES: Res[] = ['wood', 'food', 'stone', 'gold'];
 export const RES_NAME: Record<Res, string> = { wood: 'Дерево', food: 'Еда', stone: 'Камень', gold: 'Золото' };
 export type Cost = Partial<Record<Res, number>>;
 
-export type UnitId = 'worker' | 'spearman' | 'swordsman' | 'archer' | 'cavalry' | 'catapult' | 'bandit' | 'horsearcher' | 'fishboat' | 'tradeship' | 'cart';
+export type UnitId = 'worker' | 'spearman' | 'swordsman' | 'archer' | 'cavalry' | 'catapult' | 'bandit' | 'horsearcher' | 'fishboat' | 'tradeship' | 'cart' | 'ratibor' | 'lada' | 'arina';
 export type BuildingId =
   | 'castle' | 'house' | 'lumbermill' | 'mine' | 'windmill' | 'farm' | 'barracks' | 'archery' | 'stables'
   | 'workshop' | 'blacksmith' | 'market' | 'church' | 'tavern' | 'tower' | 'wall' | 'gate' | 'camp'
@@ -20,6 +20,8 @@ export interface UnitDef {
   radius: number; bonus?: Partial<Record<UnitClass | 'building', number>>; splash?: number; projectile?: 'arrow' | 'boulder';
   /** Ходит по воде, а не по суше. */
   naval?: boolean;
+  /** Единственный в своём роде: погибшего возвращают в замке. */
+  hero?: boolean;
 }
 const U = (d: UnitDef) => d;
 export const UNITS: Record<UnitId, UnitDef> = {
@@ -33,6 +35,9 @@ export const UNITS: Record<UnitId, UnitDef> = {
   cart: U({ id: 'cart', name: 'Повозка', desc: 'Не умеет сражаться. Ведите её под охраной.', cls: 'worker', hp: 280, atk: 0, armor: 2, pierce: 3, range: 0.5, speed: 1.3, cooldown: 2, sight: 7, pop: 0, cost: {}, time: 1, age: 1, key: '', radius: 0.55 }),
   fishboat: U({ id: 'fishboat', name: 'Рыбацкая лодка', desc: 'Сама ищет разведанные косяки и возит рыбу в порт. Рыба со временем восполняется.', cls: 'ship', hp: 90, atk: 0, armor: 0, pierce: 2, range: 0, speed: 2.9, cooldown: 1, sight: 9, pop: 1, cost: { wood: 75 }, time: 16, age: 2, key: 'Q', radius: 0.5, naval: true }),
   tradeship: U({ id: 'tradeship', name: 'Торговый корабль', desc: 'Ходит к заморскому купцу и привозит золото. Чем дальше купец от порта, тем больше прибыль.', cls: 'ship', hp: 180, atk: 0, armor: 0, pierce: 3, range: 0, speed: 3.2, cooldown: 1, sight: 10, pop: 2, cost: { wood: 130, gold: 50 }, time: 26, age: 2, key: 'W', radius: 0.7, naval: true }),
+  ratibor: U({ id: 'ratibor', name: 'Воевода Ратибор', desc: 'Герой. Воины рядом с ним бьют сильнее: +3 к урону.', cls: 'infantry', hp: 420, atk: 24, armor: 5, pierce: 5, range: 0.6, speed: 2.8, cooldown: 1.2, sight: 11, pop: 0, cost: { food: 100, gold: 150 }, time: 45, age: 1, key: 'E', radius: 0.4, bonus: { building: 14 }, hero: true }),
+  lada: U({ id: 'lada', name: 'Знахарка Лада', desc: 'Герой. Лечит всех ваших бойцов рядом с собой.', cls: 'ranged', hp: 260, atk: 14, armor: 2, pierce: 3, range: 8, speed: 2.9, cooldown: 1.6, sight: 12, pop: 0, cost: { food: 100, gold: 150 }, time: 45, age: 1, key: 'E', radius: 0.36, projectile: 'arrow', hero: true }),
+  arina: U({ id: 'arina', name: 'Соколица Арина', desc: 'Герой. Видит дальше всех и быстро ездит.', cls: 'cavalry', hp: 300, atk: 16, armor: 2, pierce: 3, range: 6.5, speed: 4.9, cooldown: 1.5, sight: 17, pop: 0, cost: { food: 100, gold: 150 }, time: 45, age: 1, key: 'E', radius: 0.58, projectile: 'arrow', hero: true }),
   bandit: U({ id: 'bandit', name: 'Разбойник', desc: 'Охраняет награбленное.', cls: 'infantry', hp: 90, atk: 9, armor: 1, pierce: 0, range: 0.7, speed: 2.7, cooldown: 1.7, sight: 7, pop: 0, cost: {}, time: 1, age: 1, key: '', radius: 0.34 }),
 };
 
@@ -96,7 +101,7 @@ export const TECHS: Record<TechId, TechDef> = {
 };
 export const AGE_NAME = ['', 'Деревня', 'Город', 'Королевство'];
 
-export type NodeId = 'tree' | 'berries' | 'stone' | 'gold' | 'chest' | 'fish' | 'merchant';
+export type NodeId = 'tree' | 'berries' | 'stone' | 'gold' | 'chest' | 'fish' | 'merchant' | 'altar' | 'library' | 'prison';
 export const NODES: Record<NodeId, { name: string; res: Res; amount: number; size: number; sea?: boolean }> = {
   tree: { name: 'Дерево', res: 'wood', amount: 90, size: 1 },
   berries: { name: 'Ягодный куст', res: 'food', amount: 220, size: 1 },
@@ -105,7 +110,12 @@ export const NODES: Record<NodeId, { name: string; res: Res; amount: number; siz
   chest: { name: 'Сундук с сокровищами', res: 'gold', amount: 1, size: 1 },
   fish: { name: 'Косяк рыбы', res: 'food', amount: 300, size: 1, sea: true },
   merchant: { name: 'Заморский купец', res: 'gold', amount: 1, size: 2, sea: true },
+  altar: { name: 'Забытый алтарь', res: 'gold', amount: 1, size: 1 },
+  library: { name: 'Древняя библиотека', res: 'gold', amount: 1, size: 3 },
+  prison: { name: 'Лесная темница', res: 'gold', amount: 1, size: 3 },
 };
+/** Отсюда крестьяне носят ресурсы: сундуки и места находок не в счёт. */
+export const isOre = (t: NodeId) => t !== 'chest' && t !== 'altar' && t !== 'library' && t !== 'prison';
 /** Скорость добычи, единиц в секунду. */
 export const GATHER: Record<Res, number> = { wood: 0.85, food: 0.8, stone: 0.7, gold: 0.7 };
 export const FARM_RATE = 0.72;

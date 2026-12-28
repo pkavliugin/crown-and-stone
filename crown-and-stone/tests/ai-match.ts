@@ -3,9 +3,9 @@ import { MAPS } from '../src/sim/maps';
 import { World } from '../src/sim/world';
 
 /** Прогоняет партию «компьютер против компьютера» без графики. */
-export function match(map: string, seed = 9) {
-  const m = MAPS.find((q) => q.id === map)!; const w = new World({ map, seed, opponents: m.maxPlayers - 1, difficulty: 'normal', humanAi: true }); const t0 = performance.now(); let worst = 0; const marks: string[] = [];
-  for (let i = 0; i < 20 * 60 * 14 && !w.over; i++) {
+export function match(map: string, seed = 9, big = false) {
+  const m = MAPS.find((q) => q.id === map)!; const w = new World({ map, seed, opponents: m.maxPlayers - 1, difficulty: 'normal', humanAi: true, big }); const t0 = performance.now(); let worst = 0; const marks: string[] = [];
+  for (let i = 0; i < 20 * 60 * (big ? 17 : 14) && !w.over; i++) {
     const t = performance.now(); w.tick(); worst = Math.max(worst, performance.now() - t);
     for (const e of w.events) { if (e.t === 'tech' && e.id.startsWith('age')) marks.push(`${e.owner}:${e.id}@${w.time | 0}`); if (e.t === 'defeat') marks.push(`${e.owner} пал@${w.time | 0}`); } w.events.length = 0;
   }
