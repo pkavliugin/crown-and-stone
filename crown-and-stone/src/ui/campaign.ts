@@ -3,8 +3,7 @@ import { DIFF, Difficulty, PLAYER_COLORS } from '../sim/defs';
 import { Choice as Fork, Goal, Line, MISSIONS, Who } from '../sim/campaign';
 import { suggestQuality } from '../gpu';
 import { store } from '../store';
-import { MAP_H, MAP_W, campaignMap, curve } from '../render/campaign-map';
-import { Choice, el, showDesk } from './menu';
+import { Choice, el } from './menu';
 
 /** Гербы говорящих: цвет и знак на щите. */
 const PEOPLE: Record<Who, { name: string; c: string; d: string }> = {
@@ -38,23 +37,27 @@ export class Talk {
 export function forkHtml(f: Fork) { return `<h2>${f.title}</h2><div class="said">${shield(f.who)}<p>${f.text}</p></div><div class="btns fork">${f.options.map((o, i) => `<button class="btn" data-i="${i}"><b>${o.label}</b><small>${o.note}</small></button>`).join('')}</div>`; }
 
 // ---------- карта кампании ----------
-interface Stop { x: number; y: number; title: string }
-const ROUTE: Stop[] = [
-  { x: 118, y: 318, title: 'Пепел на Броду' }, { x: 176, y: 226, title: 'Лесное братство' }, { x: 236, y: 342, title: 'Три брода' }, { x: 352, y: 268, title: 'Красный замок' }, { x: 432, y: 352, title: 'Золотой остров' },
-  { x: 520, y: 282, title: 'Последний обоз' }, { x: 598, y: 446, title: 'Жажда' }, { x: 618, y: 196, title: 'Зимний исход' }, { x: 712, y: 140, title: 'Белая стена' }, { x: 806, y: 84, title: 'Корона и Камень' },
-];
-const LINE = curve(ROUTE.map((p) => [p.x, p.y] as const)).map((p) => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join('L');
-/** Поверх нарисованной карты: дорога и названия краёв. */
-const OVERLAY = `<svg viewBox="0 0 ${MAP_W} ${MAP_H}" aria-hidden="true"><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M${LINE}" stroke="#f3e4bf" stroke-opacity=".75" stroke-width="6"/><path d="M${LINE}" stroke="#a8301f" stroke-width="2.8" stroke-dasharray="8 6.5"/></g><g class="lands" text-anchor="middle"><text x="176" y="424">Брод</text><text x="462" y="222">Озёра</text><text x="700" y="440">Пески</text><text x="738" y="290">Перевалы</text></g></svg>`;
+/** Места миссий на снимке королевства (public/assets/realm.jpg), в процентах; их печатает tools/film/still.cjs вместе со снимком. */
+const ROUTE: { x: number; y: number }[] = [[10.45, 38.66], [20.41, 27.42], [23.85, 42.82], [38.82, 32.28], [47.58, 43.53], [57.79, 33.99], [70.29, 58.87], [67.33, 24.19], [75.69, 18.67], [83.21, 13.69]].map(([x, y]) => ({ x, y }));
+const VW = 1425, VH = 797, STAR = 'M10 1.6l2.5 5.6 6.1.6-4.6 4.1 1.3 6L10 14.8l-5.3 3.1 1.3-6L1.4 7.8l6.1-.6z', star = (on = true) => `<svg class="st${on ? '' : ' off'}" viewBox="0 0 20 20" aria-hidden="true"><path d="${STAR}"/></svg>`;
+const LOCK = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.6 7V5.2a3.4 3.4 0 0 1 6.8 0V7H13v7H3V7zm1.7 0h3.4V5.2a1.7 1.7 0 0 0-3.4 0z"/></svg>';
+/** Дорога: пройденная часть золотая, дальше точки. */
+function road(open: number) {
+  const q = ROUTE.map((p) => [(p.x * VW) / 100, (p.y * VH) / 100]), seg = (from: number, to: number) => { let d = `M${q[from]}`; for (let i = from; i < to; i++) { const a = q[Math.max(0, i - 1)], b = q[i], c = q[i + 1], e = q[Math.min(q.length - 1, i + 2)]; d += `C${b[0] + (c[0] - a[0]) / 7} ${b[1] + (c[1] - a[1]) / 7} ${c[0] - (e[0] - b[0]) / 7} ${c[1] - (e[1] - b[1]) / 7} ${c}`; } return d; };
+  return `<svg class="road" viewBox="0 0 ${VW} ${VH}" fill="none" stroke-linecap="round" aria-hidden="true"><path d="${seg(0, q.length - 1)}" stroke="#08121c" stroke-opacity=".45" stroke-width="5"/><path d="${seg(open, q.length - 1)}" stroke="#f4e6c6" stroke-opacity=".75" stroke-width="2.2" stroke-dasharray="1 8"/><path d="${seg(0, open)}" stroke="#ffd36b" stroke-width="3"/></svg>`;
+}
 
 export function showCampaign(ui: HTMLElement, go: (c: Choice) => void, back: () => void, sound: () => void, pick?: number) {
-  const saved = JSON.parse(store.get('cs-opt2') ?? '{}') as Partial<Choice>; const p = progress(); let diff: Difficulty = saved.difficulty && DIFF[saved.difficulty] ? saved.difficulty : 'easy'; const next = MISSIONS.findIndex((m) => !p.stars[m.id]); let cur = pick ?? (next < 0 ? MISSIONS.length - 1 : next); if (!isOpen(cur)) cur = 0;
-  const root = el('div', 'camp'), head = el('header', '', '<h1>Наследство Каменного Брода</h1>'), home = el('button', 'btn', 'В меню'); home.onclick = () => { sound(); root.remove(); back(); }; head.append(home); const map = el('div', 'cmap', OVERLAY), page = el('section', 'page vellum'); root.append(head, map, page); showDesk(root); ui.append(root); setTimeout(() => map.isConnected && map.prepend(campaignMap(ROUTE)), 30); /* сначала показать экран, потом рисовать */
-  const pins = ROUTE.map((s, i) => { const m = MISSIONS[i], open = isOpen(i), b = el('button', `pin${m && p.stars[m.id] ? ' won' : ''}${m ? '' : ' soon'}`, `<b>${i + 1}</b><span>${s.title}${m && p.stars[m.id] ? starRow(p.stars[m.id]) : ''}</span>`); b.style.left = (s.x / 900) * 100 + '%'; b.style.top = (s.y / 540) * 100 + '%'; b.disabled = !open; b.setAttribute('aria-label', `${i + 1}. ${s.title}${open ? '' : ', закрыта'}`); b.onclick = () => { sound(); cur = i; draw(); }; map.append(b); return b; });
+  const saved = JSON.parse(store.get('cs-opt2') ?? '{}') as Partial<Choice>, p = progress(), next = MISSIONS.findIndex((m) => !p.stars[m.id]), last = next < 0 ? MISSIONS.length - 1 : next, sum = MISSIONS.reduce((n, m) => n + (p.stars[m.id] ?? 0), 0);
+  let diff: Difficulty = saved.difficulty && DIFF[saved.difficulty] ? saved.difficulty : 'easy', cur = pick ?? last; if (!isOpen(cur)) cur = 0;
+  const root = el('div', 'realm'), view = el('div', 'view'), land = el('div', 'land', road(last)), head = el('header', '', `<div><h1>Наследство Каменного Брода</h1><div class="sum">Пройдено ${MISSIONS.filter((m) => p.stars[m.id]).length} из ${MISSIONS.length} ${star()} ${sum} из ${MISSIONS.length * 3}</div></div>`), home = el('button', 'btn', 'В меню'), brief = el('section', 'brief');
+  home.onclick = () => { sound(); root.remove(); back(); }; head.append(home); view.append(land); root.append(view, el('div', 'shade'), head, brief); ui.append(root);
+  const pins = ROUTE.map((s, i) => { const m = MISSIONS[i], open = isOpen(i), got = p.stars[m.id] ?? 0, b = el('button', 'stop', `<i>${open ? i + 1 : LOCK}</i><span>${m.title}</span>${got ? `<em>${[1, 2, 3].map((k) => star(k <= got)).join('')}</em>` : ''}`); b.style.left = s.x + '%'; b.style.top = s.y + '%'; b.disabled = !open; b.setAttribute('aria-label', `${i + 1}. ${m.title}${open ? (got ? `, звёзд: ${got}` : '') : ', закрыта'}`); b.onclick = () => { sound(); cur = i; draw(); }; land.append(b); return b; });
   const draw = () => {
-    const m = MISSIONS[cur], st = missionStart(cur); pins.forEach((b, i) => b.classList.toggle('on', i === cur));
-    page.innerHTML = `<div class="body" tabindex="0"><div class="act">${m.act}. Миссия ${m.n}</div><h2>${m.title}</h2><div class="where">${m.place}, около ${m.minutes} минут</div><div class="letter">${shield(m.from)}<div>${m.letter.map((t) => `<p>${t}</p>`).join('')}<cite>${PEOPLE[m.from].name}</cite></div></div><h3>Цели</h3><ul>${m.goals.map((g) => `<li>${g}</li>`).join('')}</ul><h3>Звёзды</h3><ol class="st"><li>Победить</li><li>${m.bonus}</li><li>${m.third}</li></ol>${st.stars ? `<p class="gift">Запас за прошлую миссию (звёзд: ${st.stars}): по ${st.stars * 60} дерева и еды, по ${st.stars * 30} камня и золота.</p>` : ''}</div><div class="foot"><h3>Сложность</h3><div class="seg">${(Object.keys(DIFF) as Difficulty[]).map((k) => `<button data-d="${k}" class="${k === diff ? 'on' : ''}" aria-pressed="${k === diff}">${DIFF[k].name}</button>`).join('')}</div></div>`;
-    page.querySelectorAll<HTMLElement>('[data-d]').forEach((b) => (b.onclick = () => { sound(); diff = b.dataset.d as Difficulty; const y = page.firstElementChild!.scrollTop; draw(); page.firstElementChild!.scrollTop = y; })); const g = el('button', 'btn go', 'В путь'); g.onclick = () => { root.remove(); store.set('cs-opt2', JSON.stringify({ ...saved, difficulty: diff })); go(missionChoice(cur, diff, saved.quality)); }; page.lastElementChild!.append(g);
+    const m = MISSIONS[cur], st = missionStart(cur); pins.forEach((b, i) => { b.classList.toggle('on', i === cur); b.setAttribute('aria-pressed', String(i === cur)); }); view.scrollLeft = (ROUTE[cur].x / 100) * land.offsetWidth - view.clientWidth / 2;
+    brief.innerHTML = `<div class="word"><div class="act">${m.act}. Миссия ${m.n}, около ${m.minutes} минут</div><h2>${m.title}</h2>${m.letter.map((t) => `<p>${t}</p>`).join('')}<cite>${PEOPLE[m.from].name}</cite></div><div class="aims"><div class="goal"><h3>Цели</h3><ul>${m.goals.map((g) => `<li>${g}</li>`).join('')}</ul></div><div><h3>Звёзды</h3><ul>${['Победить', m.bonus, m.third].map((t) => `<li>${star()}${t}</li>`).join('')}</ul></div>${st.stars ? `<p class="gift">Запас за прошлую миссию: по ${st.stars * 60} дерева и еды, по ${st.stars * 30} камня и золота.</p>` : ''}</div><div class="play"><h3>Сложность</h3><div class="seg">${(Object.keys(DIFF) as Difficulty[]).map((k) => `<button data-d="${k}" class="${k === diff ? 'on' : ''}" aria-pressed="${k === diff}">${DIFF[k].name}</button>`).join('')}</div><div class="start"><button class="btn go">В путь</button></div></div>`;
+    const levels = brief.querySelectorAll<HTMLElement>('[data-d]'); levels.forEach((b) => (b.onclick = () => { sound(); diff = b.dataset.d as Difficulty; levels.forEach((o) => { o.classList.toggle('on', o === b); o.setAttribute('aria-pressed', String(o === b)); }); }));
+    brief.querySelector<HTMLElement>('.start button')!.onclick = () => { root.remove(); store.set('cs-opt2', JSON.stringify({ ...saved, difficulty: diff })); go(missionChoice(cur, diff, saved.quality)); };
   };
   draw();
 }

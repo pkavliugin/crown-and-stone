@@ -7,7 +7,6 @@ import { MISSIONS } from '../sim/campaign';
 import { DIFF, Difficulty } from '../sim/defs';
 import { MAPS, generateMap } from '../sim/maps';
 import type { GameOptions } from '../sim/world';
-import { wood } from '../render/parchment';
 import { paintPreview } from '../render/preview';
 import type { Quality } from '../render/view';
 
@@ -17,9 +16,6 @@ export const css = (c: number[], k = 1) => `rgb(${c.map((v) => Math.round(Math.m
 
 /** Автор игры и связь с ним: в главном меню и в окне паузы. */
 export const AUTHOR = `<div class="author"><span>Автор игры <b>Petr Kavliugin</b></span><a href="https://t.me/Petr_Kavliugin" target="_blank" rel="noopener" title="Написать автору в Telegram">${I.telegram}@Petr_Kavliugin</a></div>`;
-
-/** Доски стола рисуются один раз, при первом показе карт. */
-export const showDesk = (e: HTMLElement) => { e.classList.add('desk'); setTimeout(() => e.style.setProperty('--wood', `url("${wood()}")`), 60); };
 
 /** Ролик за главным меню. Сначала виден первый кадр картинкой, ролик начинает грузиться после моделей игры и только если ничто не просит его не грузить. */
 function film(after: Promise<unknown>): { box: HTMLElement; hold: HTMLButtonElement; play: (on: boolean) => void; end: () => void } {
@@ -43,33 +39,31 @@ export function showMenu(ui: HTMLElement, start: (c: Choice) => void, sound: () 
   };
 
   // ---------- заставка ----------
-  const m = el('div', 'menu'), inn = el('div', 'in', `${CROWN}<h1>Корона<br>и Камень</h1><p class="motto">Стройте город. Ведите войско. Берите замки.</p>`), pick = el('div', 'pick'), clip = film(ready), leave = () => { clip.end(); m.remove(); }; m.append(clip.box, el('div', 'veil'), inn, clip.hold); m.insertAdjacentHTML('beforeend', AUTHOR); ui.append(m);
+  const m = el('div', 'menu'), inn = el('div', 'in', `<h1>Корона<br>и Камень</h1><p class="motto">Стройте город. Ведите войско. Берите замки.</p>`), pick = el('div', 'pick'), clip = film(ready), leave = () => { clip.end(); m.remove(); }; m.append(clip.box, el('div', 'veil'), inn, clip.hold); m.insertAdjacentHTML('beforeend', AUTHOR); ui.append(m);
   const won = MISSIONS.filter((q) => progress().stars[q.id]).length;
   const tale = el('button', 'btn go tale', `${I.crown}<span>Кампания<small>${won ? `Пройдено миссий: ${won} из ${MISSIONS.length}` : 'Лучшее начало для новых игроков'}</small></span>`); tale.onclick = () => { sound(); leave(); campaign(); };
-  const free = el('button', 'btn free', `${I.army}<span>Свободная игра<small>Своя карта, соперники и сложность</small></span>`); free.onclick = () => { sound(); setup.style.display = ''; clip.play(false); showDesk(setup); draw(); };
+  const free = el('button', 'btn free', `${I.army}<span>Свободная игра<small>Своя карта, соперники и сложность</small></span>`); free.onclick = () => { sound(); setup.style.display = ''; clip.play(false); draw(); };
   const gfx = seg([['low', 'Простая'], ['medium', 'Средняя'], ['high', 'Высокая']], () => st.quality, (v) => (st.quality = v as Quality)), gl = el('div', 'gfx', '<span>Графика</span>'); gl.append(gfx.box);
   pick.append(tale, free); inn.append(pick, gl);
 
   // ---------- настройка свободной игры ----------
-  const setup = el('div', 'setup'), work = el('div', 'work'), field = el('div', 'field'), big = el('canvas'), ribbon = el('div', 'ribbon'), box = el('div', 'vellum'), head = el('header', '', '<h2>Свободная игра</h2>'), back = el('button', 'btn quill', 'Назад');
-  setup.style.display = 'none'; field.append(big, ribbon); work.append(field, box); setup.append(work); m.append(setup); back.onclick = () => { sound(); setup.style.display = 'none'; clip.play(true); }; head.append(back);
-  const cards = el('div', 'maps'), cvs: HTMLCanvasElement[] = []; for (const q of MAPS) { const b = el('button', 'mapc'), c = el('canvas'); b.append(c, q.name); b.dataset.id = q.id; b.onclick = () => { sound(); st.map = q.id; draw(); }; cards.append(b); cvs.push(c); }
-  const about = el('div', 'about'), desc = el('p'), other = el('button', 'btn quill', 'Другая местность'); other.title = 'Новый вариант этих же карт'; other.onclick = () => { sound(); st.seed = 1 + Math.floor(Math.random() * 99999); draw(); }; about.append(desc, other);
+  const setup = el('div', 'realm setup'), views = el('div'), head = el('header', '', '<h1>Свободная игра</h1>'), back = el('button', 'btn', 'Назад'), names = el('nav', 'maps'), plan = el('canvas', 'plan'), brief = el('section', 'brief'), word = el('div', 'word'), title = el('h2'), desc = el('p'), other = el('button', 'btn', 'Другая местность');
+  setup.style.display = 'none'; m.append(setup); back.onclick = () => { sound(); setup.style.display = 'none'; clip.play(true); }; head.append(back); plan.setAttribute('role', 'img'); plan.setAttribute('aria-label', 'План выбранной карты');
+  for (const q of MAPS) { const b = el('button', '', q.name); b.dataset.id = q.id; b.onclick = () => { sound(); st.map = q.id; save(); draw(); }; names.append(b); }
+  other.onclick = () => { sound(); st.seed = 1 + Math.floor(Math.random() * 99999); draw(); }; word.append(title, desc, other);
   const foes = seg([['1', '1'], ['2', '2'], ['3', '3']], () => String(st.opponents), (v) => (st.opponents = +v)), diff = seg(Object.entries(DIFF).map(([k, d]) => [k, d.name]), () => st.difficulty, (v) => (st.difficulty = v as Difficulty));
   const size = seg([['', 'Обычная'], ['1', 'Большая']], () => (st.big ? '1' : ''), (v) => (st.big = !!v));
-  const opts = el('div', 'opts'), named = (title: string, e: HTMLElement) => { const b = el('div', '', `<h3>${title}</h3>`); b.append(e); return b; }, go = el('button', 'btn go', 'В бой'), hint = el('div', 'hint'); go.onclick = () => { save(); leave(); start(st); };
-  const hard = named('Сложность', diff.box); hard.append(hint); opts.append(named('Размер карты', size.box), named('Соперники', foes.box), hard); box.append(head, cards, about, opts, go);
+  const aims = el('div', 'aims'), play = el('div', 'play'), named = (t: string, e: HTMLElement) => { const b = el('div', '', `<h3>${t}</h3>`); b.append(e); return b; }, start1 = el('div', 'start'), go = el('button', 'btn go', 'В бой'), hint = el('div', 'hint'); go.onclick = () => { save(); leave(); start(st); };
+  start1.append(go); aims.append(named('Размер карты', size.box), named('Соперники', foes.box)); play.append(named('Сложность', diff.box), hint, start1); brief.append(word, aims, play); setup.append(views, el('div', 'shade'), head, names, plan, brief);
 
-  let last = '', shown = ''; const painted = new Set<string>();
-  /** Выбранный лист крупно: та же карта, что и на маленьком листе. */
-  const lay = () => { if (!painted.has(st.map) || shown === last + st.map) return; shown = last + st.map; const c = cvs[MAPS.findIndex((q) => q.id === st.map)]; big.width = c.width; big.height = c.height; big.getContext('2d')!.drawImage(c, 0, 0); big.classList.remove('laid'); void big.offsetWidth; big.classList.add('laid'); };
+  let last = '';
+  /** Вид края сменяется плавно: новый снимок ложится поверх прежнего. */
+  const look = (biome: string) => { if (views.lastElementChild?.classList.contains(biome)) return; const v = el('div', `scene ${biome}`); views.append(v); while (views.children.length > 2) views.firstElementChild!.remove(); };
   const draw = () => {
-    const mp = MAPS.find((q) => q.id === st.map)!; st.opponents = Math.min(st.opponents, mp.maxPlayers - 1); gfx.mark(); foes.mark(); diff.mark(); size.mark(); ribbon.textContent = mp.name;
-    cards.querySelectorAll<HTMLElement>('.mapc').forEach((c) => { const on = c.dataset.id === st.map; c.classList.toggle('on', on); c.setAttribute('aria-pressed', String(on)); }); foes.box.querySelectorAll('button').forEach((b) => (b.disabled = +b.dataset.v! > mp.maxPlayers - 1)); desc.textContent = mp.desc; hint.textContent = DIFF[st.difficulty].desc;
-    if (setup.style.display === 'none') return; const k = st.seed + ':' + st.opponents + st.big + ':'; if (k === last) return lay();
-    // по карте за раз, выбранная первой, чтобы меню не замирало
-    last = k; painted.clear(); const foesN = st.opponents, seed = st.seed, queue = [mp, ...MAPS.filter((q) => q !== mp)], next = () => { const q = queue.shift(); if (last !== k || !q || !m.isConnected) return; paintPreview(cvs[MAPS.indexOf(q)], generateMap(q.id, seed, st.big), Math.min(q.maxPlayers, foesN + 1)); painted.add(q.id); lay(); setTimeout(next, 30); }; setTimeout(next, 30);
+    const mp = MAPS.find((q) => q.id === st.map)!; st.opponents = Math.min(st.opponents, mp.maxPlayers - 1); gfx.mark(); foes.mark(); diff.mark(); size.mark(); title.textContent = mp.name; desc.textContent = mp.desc; hint.textContent = DIFF[st.difficulty].desc;
+    names.querySelectorAll<HTMLElement>('button').forEach((c) => { const on = c.dataset.id === st.map; c.classList.toggle('on', on); c.setAttribute('aria-pressed', String(on)); }); foes.box.querySelectorAll('button').forEach((b) => (b.disabled = +b.dataset.v! > mp.maxPlayers - 1));
+    if (setup.style.display === 'none') return; look(mp.biome); const k = [st.map, st.seed, st.opponents, st.big].join(); if (k === last) return; last = k;
+    setTimeout(() => { if (last !== k || !m.isConnected) return; paintPreview(plan, generateMap(mp.id, st.seed, st.big), Math.min(mp.maxPlayers, st.opponents + 1)); plan.classList.remove('laid'); void plan.offsetWidth; plan.classList.add('laid'); }, 30);
   };
   draw(); return m;
 }
-const CROWN = '<svg class="crown" viewBox="0 0 74 52" aria-hidden="true"><path d="M8 40 3 13l17 11L37 4l17 20 17-11-5 27z" fill="#f6c44f"/><path d="M37 4l17 20 17-11-5 27H37z" fill="#d9962a"/><path d="M8 43h58v7H8z" fill="#ffe59a"/><path d="M37 22l6 8-6 8-6-8z" fill="#3563c4"/><circle cx="3.5" cy="12" r="3.5" fill="#ffe59a"/><circle cx="37" cy="4" r="4" fill="#ffe59a"/><circle cx="70.5" cy="12" r="3.5" fill="#ffe59a"/></svg>';
