@@ -4,18 +4,22 @@ export const RES: Res[] = ['wood', 'food', 'stone', 'gold'];
 export const RES_NAME: Record<Res, string> = { wood: 'Дерево', food: 'Еда', stone: 'Камень', gold: 'Золото' };
 export type Cost = Partial<Record<Res, number>>;
 
-export type UnitId = 'worker' | 'spearman' | 'swordsman' | 'archer' | 'cavalry' | 'catapult' | 'bandit' | 'cart';
+export type UnitId = 'worker' | 'spearman' | 'swordsman' | 'archer' | 'cavalry' | 'catapult' | 'bandit' | 'horsearcher' | 'fishboat' | 'tradeship' | 'cart';
 export type BuildingId =
   | 'castle' | 'house' | 'lumbermill' | 'mine' | 'windmill' | 'farm' | 'barracks' | 'archery' | 'stables'
-  | 'workshop' | 'blacksmith' | 'market' | 'church' | 'tavern' | 'tower' | 'wall' | 'gate' | 'camp';
+  | 'workshop' | 'blacksmith' | 'market' | 'church' | 'tavern' | 'tower' | 'wall' | 'gate' | 'camp'
+  | 'granary' | 'port' | 'townhall' | 'academy' | 'outpost' | 'nomads';
 export type TechId =
-  | 'age2' | 'age3' | 'saws' | 'picks' | 'plough' | 'blades1' | 'blades2' | 'armor1' | 'armor2' | 'arrows1' | 'arrows2' | 'masonry';
-export type UnitClass = 'worker' | 'infantry' | 'spear' | 'ranged' | 'cavalry' | 'siege';
+  | 'age2' | 'age3' | 'saws' | 'picks' | 'plough' | 'blades1' | 'blades2' | 'armor1' | 'armor2' | 'arrows1' | 'arrows2' | 'masonry'
+  | 'barrows' | 'maps' | 'march' | 'architect' | 'treasury';
+export type UnitClass = 'worker' | 'infantry' | 'spear' | 'ranged' | 'cavalry' | 'siege' | 'ship';
 
 export interface UnitDef {
   id: UnitId; name: string; desc: string; cls: UnitClass; hp: number; atk: number; armor: number; pierce: number; range: number;
   minRange?: number; speed: number; cooldown: number; sight: number; pop: number; cost: Cost; time: number; age: number; key: string;
   radius: number; bonus?: Partial<Record<UnitClass | 'building', number>>; splash?: number; projectile?: 'arrow' | 'boulder';
+  /** Ходит по воде, а не по суше. */
+  naval?: boolean;
 }
 const U = (d: UnitDef) => d;
 export const UNITS: Record<UnitId, UnitDef> = {
@@ -25,13 +29,21 @@ export const UNITS: Record<UnitId, UnitDef> = {
   archer: U({ id: 'archer', name: 'Лучник', desc: 'Стреляет издалека. Силён против пехоты, уязвим для конницы.', cls: 'ranged', hp: 55, atk: 9, armor: 0, pierce: 0, range: 7.5, speed: 2.8, cooldown: 1.8, sight: 11, pop: 1, cost: { wood: 45, gold: 25 }, time: 15, age: 1, key: 'Q', radius: 0.3, bonus: { spear: 4 }, projectile: 'arrow' }),
   cavalry: U({ id: 'cavalry', name: 'Конный рыцарь', desc: 'Быстрый и живучий. Силён против лучников и осадных машин, боится копий.', cls: 'cavalry', hp: 170, atk: 15, armor: 3, pierce: 3, range: 0.8, speed: 4.6, cooldown: 1.4, sight: 11, pop: 2, cost: { food: 90, gold: 70 }, time: 24, age: 2, key: 'Q', radius: 0.55, bonus: { ranged: 9, siege: 14, worker: 6, building: 6 } }),
   catapult: U({ id: 'catapult', name: 'Катапульта', desc: 'Рушит стены, башни и замки издалека. Беззащитна вблизи.', cls: 'siege', hp: 160, atk: 42, armor: 0, pierce: 8, range: 11, minRange: 3, speed: 1.6, cooldown: 4.2, sight: 11, pop: 3, cost: { wood: 180, gold: 120 }, time: 34, age: 3, key: 'Q', radius: 0.75, bonus: { building: 110 }, splash: 1.6, projectile: 'boulder' }),
+  horsearcher: U({ id: 'horsearcher', name: 'Конный лучник', desc: 'Кочевник: быстро налетает, стреляет и уходит. Боится копий и пеших лучников.', cls: 'cavalry', hp: 95, atk: 8, armor: 0, pierce: 1, range: 5.5, speed: 4.4, cooldown: 1.9, sight: 12, pop: 2, cost: { food: 80, wood: 40, gold: 30 }, time: 20, age: 2, key: 'Q', radius: 0.52, projectile: 'arrow' }),
   cart: U({ id: 'cart', name: 'Повозка', desc: 'Не умеет сражаться. Ведите её под охраной.', cls: 'worker', hp: 280, atk: 0, armor: 2, pierce: 3, range: 0.5, speed: 1.3, cooldown: 2, sight: 7, pop: 0, cost: {}, time: 1, age: 1, key: '', radius: 0.55 }),
+  fishboat: U({ id: 'fishboat', name: 'Рыбацкая лодка', desc: 'Сама ищет разведанные косяки и возит рыбу в порт. Рыба со временем восполняется.', cls: 'ship', hp: 90, atk: 0, armor: 0, pierce: 2, range: 0, speed: 2.9, cooldown: 1, sight: 9, pop: 1, cost: { wood: 75 }, time: 16, age: 2, key: 'Q', radius: 0.5, naval: true }),
+  tradeship: U({ id: 'tradeship', name: 'Торговый корабль', desc: 'Ходит к заморскому купцу и привозит золото. Чем дальше купец от порта, тем больше прибыль.', cls: 'ship', hp: 180, atk: 0, armor: 0, pierce: 3, range: 0, speed: 3.2, cooldown: 1, sight: 10, pop: 2, cost: { wood: 130, gold: 50 }, time: 26, age: 2, key: 'W', radius: 0.7, naval: true }),
   bandit: U({ id: 'bandit', name: 'Разбойник', desc: 'Охраняет награбленное.', cls: 'infantry', hp: 90, atk: 9, armor: 1, pierce: 0, range: 0.7, speed: 2.7, cooldown: 1.7, sight: 7, pop: 0, cost: {}, time: 1, age: 1, key: '', radius: 0.34 }),
 };
 
+/** Вкладки стройки. */
+export type Group = 'eco' | 'city' | 'war';
+export const GROUPS: [Group, string][] = [['eco', 'Хозяйство'], ['city', 'Город'], ['war', 'Война']];
 export interface BuildingDef {
   id: BuildingId; name: string; desc: string; size: number; hp: number; cost: Cost; time: number; age: number; key: string; sight: number;
-  pop?: number; drop?: Res[]; trains?: UnitId[]; techs?: TechId[]; atk?: number; range?: number; arrows?: number; cooldown?: number; group: 'eco' | 'war';
+  pop?: number; drop?: Res[]; trains?: UnitId[]; techs?: TechId[]; atk?: number; range?: number; arrows?: number; cooldown?: number; group: Group;
+  /** Меняются с уровнем здания: скорость обучения и наук, доля сданного, налог, лечение и его радиус, прибавка к труду. */
+  work?: number; yield?: number; tax?: number; heal?: number; aura?: number; mood?: number;
 }
 const B = (d: BuildingDef) => d;
 export const BUILDINGS: Record<BuildingId, BuildingDef> = {
@@ -42,11 +54,17 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
   windmill: B({ id: 'windmill', name: 'Мельница', desc: 'Сюда сдают еду. Ставьте у ягод и полей.', size: 3, hp: 600, cost: { wood: 80 }, time: 18, age: 1, key: 'A', sight: 7, drop: ['food'], techs: ['plough'], group: 'eco' }),
   farm: B({ id: 'farm', name: 'Поле', desc: 'Бесконечный источник еды. На поле работает один крестьянин.', size: 3, hp: 200, cost: { wood: 60 }, time: 10, age: 1, key: 'S', sight: 4, group: 'eco' }),
   market: B({ id: 'market', name: 'Рынок', desc: 'Обмен ресурсов. Раз в 10 секунд приносит 12 золота налогов.', size: 4, hp: 800, cost: { wood: 150, gold: 50 }, time: 28, age: 2, key: 'D', sight: 8, group: 'eco' }),
-  tavern: B({ id: 'tavern', name: 'Таверна', desc: 'Поднимает настроение: крестьяне работают на 15% быстрее. Нужна одна.', size: 3, hp: 700, cost: { wood: 120, stone: 80 }, time: 26, age: 2, key: 'Z', sight: 7, group: 'eco' }),
-  church: B({ id: 'church', name: 'Церковь', desc: 'Лечит ваших воинов поблизости.', size: 3, hp: 900, cost: { wood: 100, stone: 150 }, time: 32, age: 2, key: 'X', sight: 9, group: 'eco' }),
+  granary: B({ id: 'granary', name: 'Амбар', desc: 'Поля рядом дают на 20% больше еды. Стройте поля вокруг него.', size: 3, hp: 650, cost: { wood: 100 }, time: 20, age: 1, key: 'Z', sight: 6, group: 'eco' }),
+  port: B({ id: 'port', name: 'Порт', desc: 'Ставьте на берегу. Рыбацкие лодки ловят рыбу, торговые корабли привозят золото.', size: 4, hp: 1000, cost: { wood: 180, stone: 40 }, time: 34, age: 2, key: 'X', sight: 10, drop: ['food'], trains: ['fishboat', 'tradeship'], group: 'eco' }),
+  townhall: B({ id: 'townhall', name: 'Ратуша', desc: 'Второй город у дальних залежей: принимает все ресурсы, обучает крестьян, +5 к населению. Замок не заменяет.', size: 4, hp: 1800, cost: { wood: 300, stone: 200 }, time: 60, age: 2, key: 'Q', sight: 10, pop: 5, drop: ['wood', 'food', 'stone', 'gold'], trains: ['worker'], group: 'city' }),
+  academy: B({ id: 'academy', name: 'Академия', desc: 'Науки для всего королевства: хозяйство, строительство, военное дело.', size: 4, hp: 1000, cost: { wood: 150, stone: 120, gold: 80 }, time: 40, age: 2, key: 'W', sight: 8, techs: ['barrows', 'maps', 'march', 'architect', 'treasury'], group: 'city' }),
+  tavern: B({ id: 'tavern', name: 'Таверна', desc: 'Поднимает настроение: крестьяне работают на 15% быстрее. Нужна одна.', size: 3, hp: 700, cost: { wood: 120, stone: 80 }, time: 26, age: 2, key: 'E', sight: 7, group: 'city' }),
+  church: B({ id: 'church', name: 'Церковь', desc: 'Лечит ваших воинов поблизости.', size: 3, hp: 900, cost: { wood: 100, stone: 150 }, time: 32, age: 2, key: 'A', sight: 9, group: 'city' }),
+  outpost: B({ id: 'outpost', name: 'Дозорная вышка', desc: 'Далеко открывает карту и помогает искать залежи. Не стреляет.', size: 2, hp: 350, cost: { wood: 60 }, time: 12, age: 1, key: 'S', sight: 19, group: 'city' }),
   barracks: B({ id: 'barracks', name: 'Казарма', desc: 'Обучает копейщиков и мечников.', size: 4, hp: 1200, cost: { wood: 150 }, time: 28, age: 1, key: 'Q', sight: 8, trains: ['spearman', 'swordsman'], group: 'war' }),
   archery: B({ id: 'archery', name: 'Стрельбище', desc: 'Обучает лучников.', size: 4, hp: 1000, cost: { wood: 150, stone: 30 }, time: 28, age: 1, key: 'W', sight: 8, trains: ['archer'], group: 'war' }),
   stables: B({ id: 'stables', name: 'Конюшня', desc: 'Обучает конных рыцарей.', size: 4, hp: 1000, cost: { wood: 180, stone: 60 }, time: 32, age: 2, key: 'E', sight: 8, trains: ['cavalry'], group: 'war' }),
+  nomads: B({ id: 'nomads', name: 'Стойбище', desc: 'Обучает конных лучников. Табун раз в 10 секунд приносит 8 еды.', size: 4, hp: 800, cost: { wood: 160, gold: 40 }, time: 28, age: 2, key: 'R', sight: 9, trains: ['horsearcher'], group: 'war' }),
   blacksmith: B({ id: 'blacksmith', name: 'Кузница', desc: 'Улучшает оружие и доспехи.', size: 3, hp: 900, cost: { wood: 120, stone: 60 }, time: 28, age: 2, key: 'A', sight: 7, techs: ['blades1', 'blades2', 'arrows1', 'arrows2', 'armor1', 'armor2', 'masonry'], group: 'war' }),
   workshop: B({ id: 'workshop', name: 'Осадная мастерская', desc: 'Строит катапульты.', size: 4, hp: 1000, cost: { wood: 220, stone: 120 }, time: 36, age: 3, key: 'S', sight: 8, trains: ['catapult'], group: 'war' }),
   tower: B({ id: 'tower', name: 'Сторожевая башня', desc: 'Далеко видит и обстреливает врагов.', size: 2, hp: 1100, cost: { stone: 130, wood: 30 }, time: 26, age: 1, key: 'D', sight: 13, atk: 11, range: 9.5, arrows: 1, cooldown: 1.2, group: 'war' }),
@@ -58,8 +76,8 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
 export interface TechDef { id: TechId; name: string; desc: string; cost: Cost; time: number; age: number; key: string; needs?: TechId }
 const T = (d: TechDef) => d;
 export const TECHS: Record<TechId, TechDef> = {
-  age2: T({ id: 'age2', name: 'Эпоха: Город', desc: 'Открывает мечников, конницу, рынок, церковь, кузницу и таверну.', cost: { food: 400, gold: 150 }, time: 45, age: 1, key: 'R' }),
-  age3: T({ id: 'age3', name: 'Эпоха: Королевство', desc: 'Открывает катапульты, новый замок и лучшие улучшения.', cost: { food: 700, gold: 450 }, time: 60, age: 2, key: 'R', needs: 'age2' }),
+  age2: T({ id: 'age2', name: 'Эпоха: Город', desc: 'Открывает мечников, конницу и кочевников, рынок, порт, академию, ратушу, церковь, кузницу, таверну и второй уровень зданий.', cost: { food: 400, gold: 150 }, time: 45, age: 1, key: 'R' }),
+  age3: T({ id: 'age3', name: 'Эпоха: Королевство', desc: 'Открывает катапульты, новый замок, лучшие улучшения и третий уровень зданий.', cost: { food: 700, gold: 450 }, time: 60, age: 2, key: 'R', needs: 'age2' }),
   saws: T({ id: 'saws', name: 'Двуручные пилы', desc: 'Дерево добывается на 25% быстрее.', cost: { food: 100, wood: 100 }, time: 25, age: 1, key: 'Q' }),
   picks: T({ id: 'picks', name: 'Стальные кирки', desc: 'Камень и золото добываются на 25% быстрее.', cost: { food: 100, wood: 120 }, time: 25, age: 1, key: 'Q' }),
   plough: T({ id: 'plough', name: 'Тяжёлый плуг', desc: 'Еда добывается на 25% быстрее.', cost: { wood: 150 }, time: 25, age: 1, key: 'Q' }),
@@ -70,21 +88,40 @@ export const TECHS: Record<TechId, TechDef> = {
   armor1: T({ id: 'armor1', name: 'Кольчуга', desc: '+2 к броне всех воинов.', cost: { food: 150, gold: 100 }, time: 30, age: 2, key: 'E' }),
   armor2: T({ id: 'armor2', name: 'Латы', desc: 'Ещё +2 к броне всех воинов.', cost: { food: 250, gold: 220 }, time: 40, age: 3, key: 'E', needs: 'armor1' }),
   masonry: T({ id: 'masonry', name: 'Каменная кладка', desc: 'Здания на 25% прочнее.', cost: { wood: 150, stone: 200 }, time: 35, age: 2, key: 'A' }),
+  barrows: T({ id: 'barrows', name: 'Тачки', desc: 'Крестьяне носят по 15 единиц груза вместо 10.', cost: { food: 150, wood: 150 }, time: 30, age: 2, key: 'Q' }),
+  maps: T({ id: 'maps', name: 'Картография', desc: 'Воины, башни и вышки видят дальше на 3 клетки.', cost: { food: 100, gold: 80 }, time: 25, age: 2, key: 'W' }),
+  march: T({ id: 'march', name: 'Строевой шаг', desc: 'Войско ходит на 10% быстрее.', cost: { food: 200, gold: 100 }, time: 35, age: 2, key: 'E' }),
+  architect: T({ id: 'architect', name: 'Зодчество', desc: 'Здания строятся на 30% быстрее.', cost: { wood: 200, stone: 150 }, time: 35, age: 3, key: 'A' }),
+  treasury: T({ id: 'treasury', name: 'Казначейство', desc: 'Рынок и порт приносят в полтора раза больше золота.', cost: { food: 250, gold: 200 }, time: 40, age: 3, key: 'S' }),
 };
 export const AGE_NAME = ['', 'Деревня', 'Город', 'Королевство'];
 
-export type NodeId = 'tree' | 'berries' | 'stone' | 'gold' | 'chest';
-export const NODES: Record<NodeId, { name: string; res: Res; amount: number; size: number }> = {
+export type NodeId = 'tree' | 'berries' | 'stone' | 'gold' | 'chest' | 'fish' | 'merchant';
+export const NODES: Record<NodeId, { name: string; res: Res; amount: number; size: number; sea?: boolean }> = {
   tree: { name: 'Дерево', res: 'wood', amount: 90, size: 1 },
   berries: { name: 'Ягодный куст', res: 'food', amount: 220, size: 1 },
   stone: { name: 'Залежи камня', res: 'stone', amount: 900, size: 2 },
   gold: { name: 'Золотая жила', res: 'gold', amount: 900, size: 2 },
   chest: { name: 'Сундук с сокровищами', res: 'gold', amount: 1, size: 1 },
+  fish: { name: 'Косяк рыбы', res: 'food', amount: 300, size: 1, sea: true },
+  merchant: { name: 'Заморский купец', res: 'gold', amount: 1, size: 2, sea: true },
 };
 /** Скорость добычи, единиц в секунду. */
 export const GATHER: Record<Res, number> = { wood: 0.85, food: 0.8, stone: 0.7, gold: 0.7 };
 export const FARM_RATE = 0.72;
 export const CARRY = 10;
+export const CARRY_BARROW = 15;
+/** Лодки: улов за рейс, скорость лова и восполнение косяка, единиц в секунду. */
+export const FISH = { hold: 20, rate: 1.15, regrow: 0.35 };
+/** Прибыль рейса: постоянная часть и доплата за клетку пути; сколько кораблей принимает один купец. */
+export const TRADE = { base: 6, perCell: 0.4, load: 4, ships: 4 };
+/** Амбар помогает полям на этом расстоянии. */
+export const GRANARY = { range: 7.5, bonus: 1.2 };
+/** Порт и лодки нужны только водоёмам не меньше этого числа клеток. */
+export const SEA_MIN = 60;
+/** Мирные жители: не воюют и не входят в войско. */
+/** Не воины: крестьяне, повозки и лодки. */
+export const isCivil = (d: UnitDef) => d.cls === 'worker' || d.cls === 'ship';
 export const POP_MAX = 120;
 export const START_RES: Record<Res, number> = { wood: 300, food: 300, stone: 150, gold: 100 };
 

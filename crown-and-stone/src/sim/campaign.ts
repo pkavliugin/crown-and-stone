@@ -1,9 +1,9 @@
 // Кампания: сценарии миссий и их ход. Здесь только правила, графика и окна лежат в ui/campaign.ts.
 import type { BuildingId, Difficulty, Res, UnitId } from './defs';
 import { Ai } from './ai';
-import { DIFF, UNITS } from './defs';
+import { DIFF, UNITS, isCivil } from './defs';
 import type { Building, Unit, World } from './world';
-import { BANDIT, peaceful } from './world';
+import { BANDIT } from './world';
 
 export type Who = 'milana' | 'ostromir' | 'rogvold' | 'zhdan' | 'elder';
 export interface Line { who: Who; text: string; at?: { x: number; z: number } }
@@ -36,7 +36,7 @@ const BASE = ['castle', 'house', 'lumbermill', 'mine', 'windmill', 'farm', 'barr
 const HUNT = [...BASE, 'archery', 'archer', 'saws', 'picks', 'plough'];
 const WAR = [...HUNT, 'tower', 'wall', 'gate'];
 const TOWN = [...WAR, 'age2', 'swordsman', 'stables', 'cavalry', 'blacksmith', 'blades1', 'armor1', 'arrows1', 'masonry', 'upgrade'];
-const TRADE = [...TOWN, 'market'];
+const TRADE = [...TOWN, 'market', 'port', 'fishboat', 'tradeship'];
 export const missionDef = (id: string) => MISSIONS.find((m) => m.id === id)!;
 
 /** Ход одной миссии. Мир вызывает update() дважды в секунду игрового времени. */
@@ -205,19 +205,20 @@ function fordsFight(m: Mission): Script {
 // ---------- Миссия 4 ----------
 function redCastle(m: Mission): Script {
   const w = m.w, red = w.map.starts[1], c = w.castle(0)!, mid = w.n / 2; m.settle(14, 3, ['lumbermill', 'windmill', 'mine', 'barracks']); m.squad(0, [...many('spearman', 5), ...many('archer', 5)], c.x - 7, c.z - 7); Object.assign(w.players[0].res, { wood: 500, food: 500, stone: 300, gold: 300 });
-  m.kingdom(1, red, 0.7).limit = 30 * m.force; m.settle(12, 3, ['lumbermill', 'windmill', 'mine', 'barracks', 'archery'], 1); m.squad(1, many('spearman', 6 * m.force), red.x + 9, red.z + 9);
-  const breach = fortress(m, 1, red, !!m.flags.spared), island = outpost(m, mid, mid); let path = false, warned = false, close = false;
+  m.kingdom(1, red, 0.6).limit = 22 * m.force; m.settle(12, 3, ['lumbermill', 'windmill', 'mine', 'barracks', 'archery'], 1); m.squad(1, many('spearman', 6 * m.force), red.x + 9, red.z + 9);
+  const breach = fortress(m, 1, red, !!m.flags.spared), island = outpost(m, mid, mid); let path = false, warned = false, close = false, engines = 420; const guns = () => m.units((u) => u.type === 'catapult').length;
   m.goal('town', 'Изучите в замке эпоху «Город»'); m.goal('castle', 'Разрушьте замок барона Рогволда'); m.goal('island', 'Возьмите заставу на острове', { optional: true });
   m.scout(red.x, red.z, 12); m.say('ostromir', 'Вот он, Красный замок, на другом берегу озёр. С одними копьями на стены не лезут: сперва выучите латников и конницу.', { x: red.x, z: red.z });
   m.say('ostromir', 'Прямая дорога идёт через остров, и там стоит его застава. Возьмём её, и озеро наше.', { x: mid, z: mid });
   return {
     update() {
+      if (!w.castle(1)) { m.done('town'); m.done('castle'); m.win(); return; }
       const t = w.time; if (w.players[0].age >= 2 && m.done('town')) m.say('ostromir', 'Теперь у вас город. Стройте конюшню и кузницу, а мечников учите в казарме: они рубят и ворота, и стены.');
       if (!path && t > 240) { path = true; if (m.flags.spared) { m.scout(breach.x, breach.z, 9); m.say('zhdan', 'Я эти стены помню. С тыла кладка обвалилась, барон пожалел денег на починку. Обойдите замок и войдёте без тарана.', breach); } else m.say('elder', 'Говорят, в крепости есть слабое место, да показать некому: Ждан знал эти стены лучше всех.'); }
       if (!warned && t > 330) { warned = true; m.say('rogvold', 'Вы пришли на мои озёра? Хорошо. Далеко ходить не придётся: я сам пришлю вам войско.'); }
-      if (!close && w.units.some((u) => u.owner === 0 && !peaceful(u) && Math.hypot(u.x - red.x, u.z - red.z) < 24)) { close = true; m.say('ostromir', 'Бейте в одно место. Ворота слабее стен, а башни лучше обойти.'); }
+      if (t >= engines && w.players[0].age >= 2) { const first = engines === 420, n = 3 - guns(); engines = t + 240; if (n > 0) { m.squad(0, many('catapult', n), c.x - 7, c.z - 7); w.recount(); m.say('ostromir', first ? 'Мои мастера собрали вам три катапульты. Они бьют дальше башен, но без охраны пропадут. Берегите их.' : 'Вместо разбитых катапульт мастера прислали новые.', c); } }
+      if (!close && w.units.some((u) => u.owner === 0 && !isCivil(u.def) && Math.hypot(u.x - red.x, u.z - red.z) < 24)) { close = true; m.say('ostromir', 'Бейте в одно место. Сперва башни и ворота, их достанут катапульты, потом замок.'); }
       if (island.every((e) => e.dead) && m.done('island')) { m.give({ gold: 300, stone: 200 }); m.say('ostromir', 'Остров наш. В погребах заставы нашлось 300 золота и 200 камня.'); }
-      if (!w.castle(1)) { m.done('town'); m.done('castle'); m.win(); }
     },
     third: () => w.time <= 30 * 60,
   };
@@ -230,7 +231,7 @@ function fortress(m: Mission, owner: number, s: { x: number; z: number }, breach
     for (const id of things) { const e = w.get(id); if (e?.kind === 'node') w.removeNode(e); } if (!land || [...things].some((id) => w.building(id))) continue; w.addBuilding((x === inX && z === gz) || (z === inZ && x === gx) ? 'gate' : 'wall', owner, x, z, true);
   }
   if (breach) { const back = Math.sign(outZ - s.z), side = Math.sign(inX - s.x); for (const e of [...w.nodes]) { const dx = (e.x - gx) * side, dz = (e.z - outZ) * back; if (dx > -4 && dx < H + 4 && dz > -4 && dz < 8) w.removeNode(e); } } /* тропа к пролому */
-  const k = inX === x1 ? -3 : 4, q = inZ === z1 ? -3 : 4; for (const [x, z] of [[inX + k, gz - 4], [inX + k, gz + 4], [gx - 4, inZ + q], [gx + 4, inZ + q]]) m.put('tower', owner, x, z); return { x: gx + 1, z: outZ + 1 };
+  const k = inX === x1 ? -3 : 4, q = inZ === z1 ? -3 : 4; for (const [x, z] of [[inX + k, gz - 4], [gx - 4, inZ + q]]) m.put('tower', owner, x, z); return { x: gx + 1, z: outZ + 1 };
 }
 /** Застава Рогволда: башня и стража. */
 function outpost(m: Mission, x: number, z: number): (Unit | Building)[] { const t = m.put('tower', 1, x, z), us = m.squad(1, [...many('spearman', 4 * m.force), ...many('archer', 3 * m.force)], x + 2, z + 3); return t ? [t, ...us] : us; }
@@ -244,7 +245,7 @@ function goldIsland(m: Mission): Script {
   let caravan = 210, taken = 0, half = false, late = false; const carts: Unit[] = [];
   m.goal('gold', 'Заработайте золото: добыча, торговля и трофеи', { need: NEED, have: 0 }); const r = m.goal('rival', 'Герцогиня Милана', { rival: true, need: NEED, have: 0 }); m.goal('carts', 'Перехватите караваны Миланы', { optional: true, need: 3, have: 0 });
   m.scout(mid, mid, 14); m.say('milana', 'Озёрное золото достанется тому, кто богаче. Соберёте 3000 раньше меня, и я признаю вас ровней. Воевать я не стану: это дорого.', { x: mid, z: mid });
-  m.say('ostromir', 'Поставьте на острове рудник и постройте рынок: он тоже приносит деньги. А её караваны ходят почти без охраны.');
+  m.say('ostromir', 'Поставьте на острове рудник и постройте рынок, а у воды порт: торговые корабли возят золото от заморского купца. А её караваны ходят почти без охраны.');
   return {
     update() {
       const t = w.time, h = w.castle(2), home = h && { x: h.x - 1, z: h.z + 4 };
@@ -269,7 +270,7 @@ function lastConvoy(m: Mission): Script {
   const guard = m.squad(0, [...many('spearman', 4), ...many('swordsman', 2), ...many('archer', 4), ...many('cavalry', 2), ...many('archer', m.flags.spared ? 2 : 0)], home.x, home.z), count = guard.length; m.squad(0, ['cart'], home.x + 3, home.z + 3);
   const hamlet = (s: { x: number; z: number }, id: string, name: string) => { m.put('house', 0, s.x - 5, s.z - 3); m.put('house', 0, s.x + 4, s.z - 4); m.put('church', 0, s.x, s.z + 4); m.scout(s.x, s.z, 10); return { x: s.x, z: s.z, id, name, load: LOAD, called: false }; }; const villages = [hamlet(west, 'west', 'Западный хутор'), hamlet(north, 'north', 'Северный хутор')];
   m.put('tower', 0, goal.x + 6, goal.z - 5); m.put('tower', 0, goal.x - 5, goal.z + 6); m.put('church', 0, goal.x - 3, goal.z - 3); m.scout(goal.x, goal.z, 11);
-  outpost(m, mid, mid); outpost(m, mid, mid + 4); /* на острове сильная стража, на окружных дорогах послабее */ for (const [x, z] of [[mid, home.z], [home.x, mid], [mid, goal.z], [goal.x, mid]]) m.squad(1, [...many('spearman', 4 * m.force), ...many('archer', 3 * m.force)], x, z);
+  outpost(m, mid, mid); outpost(m, mid, mid + 4); /* на острове сильная стража, на окружных дорогах послабее */ for (const [x, z] of [[mid, home.z], [home.x, mid], [mid, goal.z], [goal.x, mid]]) m.squad(1, [...many('spearman', 3 * m.force), ...many('archer', 2 * m.force)], x, z);
   let saved = 0, lost = 0, hunt = 100, met = false; const known = new Set<Unit>(w.units.filter((u) => u.type === 'cart'));
   const main = m.goal('carts', 'Доведите повозки до заставы на северо-западе', { need: 3, have: 0 }); m.goal('west', 'Заберите беженцев в Западном хуторе'); m.goal('north', 'Заберите беженцев в Северном хуторе'); m.goal('all', 'Не потеряйте ни одной повозки', { optional: true, keep: true });
   m.say('ostromir', 'Люди Рогволда рыщут по озёрам. С вами только этот отряд, пополнения не будет. В первой повозке архив короля, берегите его.', { x: home.x, z: home.z });
@@ -279,7 +280,7 @@ function lastConvoy(m: Mission): Script {
   return {
     update() {
       for (const v of villages) {
-        const g = m.get(v.id)!; if (v.load <= 0 || !m.units((u) => !peaceful(u) && Math.hypot(u.x - v.x, u.z - v.z) < 10).length) continue;
+        const g = m.get(v.id)!; if (v.load <= 0 || !m.units((u) => Math.hypot(u.x - v.x, u.z - v.z) < 10).length) continue;
         if (!v.called) { v.called = true; m.say('elder', `${v.name}: дайте нам минуту собрать скарб. Только не уходите, за дорогой следят!`, v); chase(v, many('spearman', 3 * m.force + 1)); }
         v.load -= 0.5; g.left = v.load; if (v.load > 0) continue; g.left = undefined; const [u] = m.squad(0, ['cart'], v.x + 2, v.z); if (u) known.add(u); m.done(v.id); m.say('elder', `${v.name}: все погрузились, можно трогаться.`, v);
       }
