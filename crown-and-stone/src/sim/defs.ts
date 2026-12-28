@@ -125,11 +125,12 @@ export const isCivil = (d: UnitDef) => d.cls === 'worker' || d.cls === 'ship';
 export const POP_MAX = 120;
 export const START_RES: Record<Res, number> = { wood: 300, food: 300, stone: 150, gold: 100 };
 
-export type Difficulty = 'easy' | 'normal' | 'hard';
-export const DIFF: Record<Difficulty, { name: string; desc: string; gather: number; workers: number; firstAttack: number; wave: number; waveGrow: number; think: number; pause: number }> = {
-  easy: { name: 'Оруженосец', desc: 'Враг развивается медленно и нападает поздно.', gather: 0.7, workers: 16, firstAttack: 540, wave: 5, waveGrow: 2, think: 2.2, pause: 170 },
-  normal: { name: 'Рыцарь', desc: 'Честный противник: играет по тем же правилам.', gather: 1, workers: 28, firstAttack: 360, wave: 8, waveGrow: 5, think: 1.2, pause: 120 },
-  hard: { name: 'Король', desc: 'Быстрая экономика и частые атаки. Враг добывает на 30% больше.', gather: 1.3, workers: 38, firstAttack: 270, wave: 10, waveGrow: 7, think: 0.7, pause: 90 },
+export type Difficulty = 'novice' | 'easy' | 'normal' | 'hard';
+export const DIFF: Record<Difficulty, { name: string; desc: string; gather: number; workers: number; firstAttack: number; wave: number; waveGrow: number; think: number; pause: number; army: number }> = { // army: за сколько секунд предел войска растёт на одного бойца
+  novice: { name: 'Паж', desc: 'Для первого знакомства: враг слаб, приходит редко и малым отрядом.', gather: 0.5, workers: 14, firstAttack: 780, wave: 3, waveGrow: 1, think: 3.2, pause: 300, army: 200 },
+  easy: { name: 'Оруженосец', desc: 'Враг развивается медленно и нападает поздно.', gather: 0.7, workers: 16, firstAttack: 540, wave: 5, waveGrow: 2, think: 2.2, pause: 170, army: 24 },
+  normal: { name: 'Рыцарь', desc: 'Честный противник: играет по тем же правилам.', gather: 1, workers: 28, firstAttack: 360, wave: 8, waveGrow: 5, think: 1.2, pause: 120, army: 11 },
+  hard: { name: 'Король', desc: 'Быстрая экономика и частые атаки. Враг добывает на 30% больше.', gather: 1.3, workers: 38, firstAttack: 270, wave: 10, waveGrow: 7, think: 0.7, pause: 90, army: 11 },
 };
 export const PLAYER_COLORS = [
   { name: 'Синие', css: '#3d8fe0', hex: 0x2f7fd6 }, { name: 'Красные', css: '#d8433b', hex: 0xc92f2b },

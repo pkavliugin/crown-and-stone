@@ -13,5 +13,5 @@ const escort = (path: (w: World) => P[]) => { let i = 0; return (w: World) => {
 }; };
 const around = (w: World): P[] => { const [h, g, sw, ne] = w.map.starts; return [ne, h, sw, g].map((p) => ({ x: p.x, z: p.z })); }, rush = (w: World): P[] => [w.map.starts[1]];
 
-for (const [d, spared] of [['easy', true], ['normal', true], ['normal', false], ['hard', true]] as const) it(`«Последний обоз» (${d}, ${spared ? 'пощада' : 'казнь'})`, () => { const w = start('convoy', d, { spared }); const log = run(w, 30, escort(around)); sum(w, log); if (d !== 'hard') expect(w.over).toBe('win'); }, 300000);
+for (const [d, spared] of [['novice', false], ['easy', true], ['normal', true], ['normal', false], ['hard', true]] as const) it(`«Последний обоз» (${d}, ${spared ? 'пощада' : 'казнь'})`, () => { const w = start('convoy', d, { spared }); const log = run(w, 30, escort(around)); sum(w, log); if (d !== 'hard') expect(w.over).toBe('win'); }, 300000);
 it('повозки без охраны не проходят', () => { const w = start('convoy', 'normal', {}); const log = run(w, 30, (q) => { if (q.tickNo < 40) { const g = rush(q)[0]; q.orderMove(q.units.filter((u) => u.owner === 0 && u.type === 'cart'), g.x, g.z); } }); sum(w, log); expect(w.over).not.toBe('win'); }, 300000);

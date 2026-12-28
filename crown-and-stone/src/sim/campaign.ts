@@ -31,7 +31,7 @@ export interface MissionDef {
 }
 interface Script { update(): void; third(): boolean; choose?(i: number): void }
 
-const FORCE: Record<Difficulty, number> = { easy: 0.65, normal: 1, hard: 1.4 };
+const FORCE: Record<Difficulty, number> = { novice: 0.4, easy: 0.65, normal: 1, hard: 1.4 };
 const BASE = ['castle', 'house', 'lumbermill', 'mine', 'windmill', 'farm', 'barracks', 'worker', 'spearman'];
 const HUNT = [...BASE, 'archery', 'archer', 'saws', 'picks', 'plough'];
 const WAR = [...HUNT, 'tower', 'wall', 'gate'];

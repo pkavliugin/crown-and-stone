@@ -92,7 +92,7 @@ export class Ai {
     const w = this.w, me = w.players[this.p]; if (nw + castle.queue.length < this.d.workers && castle.queue.length < 2 && !(this.saving() && nw > 14 && me.res.food < 450 && me.age === 1)) w.train(castle, 'worker');
     const hall = this.mine('townhall', true)[0]; if (hall && nw + castle.queue.length < this.d.workers && !hall.queue.length && !this.saving()) w.train(hall, 'worker');
     const danger = this.threat && w.time - this.threat.at < 15; if (this.saving() && !danger && me.pop - nw > 6 && !w.techBusy(this.p, 'age2') && !w.techBusy(this.p, 'age3')) return;
-    const armyCap = Math.min(this.limit, 10 + w.time / (this.d.think < 2 ? 11 : 24)); if (!danger && me.pop - nw > armyCap) return;
+    const armyCap = Math.min(this.limit, (this.d.army > 60 ? 3 : 10) + w.time / this.d.army); if (!danger && me.pop - nw > armyCap) return;
     if (this.goal && !danger && me.pop - nw >= Math.min(12, armyCap * 0.7) && !w.canAfford(this.p, BUILDINGS[this.goal].cost)) return; // войска хватает, копим на город
     const opts: [BuildingId, UnitId][] = [['workshop', 'catapult'], ['stables', 'cavalry'], ['nomads', 'horsearcher'], ['barracks', 'swordsman'], ['archery', 'archer'], ['barracks', 'spearman']]; const cats = w.units.filter((u) => u.owner === this.p && u.type === 'catapult').length;
     for (const [b, u] of opts) { if (u === 'catapult' && cats >= 4) continue; if (u === 'spearman' && me.age > 1 && w.rng.next() < 0.6) continue; if (u === 'horsearcher' && w.rng.next() < 0.5) continue; for (const q of this.mine(b, true)) if (q.queue.length < 2) { w.train(q, u); } }
