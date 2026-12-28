@@ -3,6 +3,7 @@ import { Biome } from '../sim/maps';
 import { hash2, vnoise } from '../sim/rng';
 import type { World } from '../sim/world';
 import { G, GLSL_BUMP, GLSL_FOW, GLSL_NOISE, liteDefine } from './materials';
+import type { Streets } from './streets';
 import { detailTexture } from './textures';
 
 type C3 = [number, number, number];
@@ -17,7 +18,7 @@ export const LOOK: Record<Biome, BiomeLook> = {
 /** Рельеф, вода и трава. */
 export class Terrain {
   readonly group = new THREE.Group(); readonly mesh: THREE.Mesh; private hi: Float32Array; private H: number; readonly look: BiomeLook; private ground: Uint8Array; private groundTex: THREE.DataTexture; private gv = -1; private grassMeshes: THREE.Mesh[] = [];
-  constructor(private w: World, grassK: number) {
+  constructor(private w: World, grassK: number, private streets: Streets) {
     const n = w.n, look = (this.look = LOOK[w.map.info.biome]); this.H = n * 2 + 1; const H = this.H; this.hi = new Float32Array(H * H); const src = w.map.height, W = n + 1, seed = w.map.seed;
     const at = (x: number, z: number) => src[Math.max(0, Math.min(n, z)) * W + Math.max(0, Math.min(n, x))]; const cub = (a: number, b: number, c: number, d: number) => (-a + 9 * b + 9 * c - d) / 16;
     for (let j = 0; j < H; j++) for (let i = 0; i < H; i++) {
@@ -42,6 +43,9 @@ export class Terrain {
         col=mix(col,cFor*(.55+.9*d1.g),smoothstep(.25,.7,gd.g+(n2-.5)*.5)*.85);
         // утоптанная земля проступает между травинками
         float dirt=smoothstep(.32,.56,gd.r+(n2-.5)*.6+(.5-d1.r)*.3); col=mix(col,cDirt*(.5+.95*d1.g)*(.84+.32*n2),dirt); h=mix(h,d1.g*.04,dirt);
+        // мостовая: ряды неровных камней с пылью в швах
+        float pv=smoothstep(.3,.5,gd.a+(n2-.5)*.35); if(pv>.01){ vec2 cb=q/vec2(.25,.19); cb.x+=.5*mod(floor(cb.y),2.)+.35*h21(vec2(floor(cb.y),5.)); vec2 id=floor(cb),f=fract(cb)-.5; f+=(vec2(h21(id),h21(id+9.))-.5)*.22; float r=h21(id+3.); f=pow(abs(f)*2.,vec2(2.6)); float cw=max(fwidth(q.x),fwidth(q.y)),st=1.-smoothstep(.5-cw*2.,.86+cw*3.,f.x+f.y); float far=1.-smoothstep(.04,.13,cw);
+          vec3 stone=mix(cRock,vec3(.42,.38,.32),.45)*(.78+.5*r)*(.8+.4*d2.b); stone*=mix(1.,.58+.48*st,far*.9+.1); stone=mix(stone,vec3(.8,.85,.92),uSnow*.45*smoothstep(.3,.8,n2+(1.-st)*.3)); col=mix(col,stone,pv); h=mix(h,st*.03*far,pv); }
         float beach=1.-smoothstep(.16,.42,vWP.y+(n2-.5)*.5); vec3 sand=cSand*(.86+.2*n2)*(.88+.24*d2.g); sand=mix(sand,sand*vec3(.5,.53,.56),1.-smoothstep(-.08,.16,vWP.y)); col=mix(col,sand,beach); h=mix(h,d1.g*.02,beach);
         // скала: текстура ложится на склон с трёх сторон, поэтому не тянется
         float rk=max(1.-smoothstep(.74,.86,ny+(n2-.5)*.2),smoothstep(.38,.62,gd.b+(n2-.5)*.45));
@@ -70,11 +74,11 @@ export class Terrain {
   h(x: number, z: number) { const H = this.H, m = H - 1.001; x = Math.max(0, Math.min(m, x * 2)); z = Math.max(0, Math.min(m, z * 2)); const i = x | 0, j = z | 0, fx = x - i, fz = z - j, o = j * H + i, a = this.hi; return (a[o] * (1 - fx) + a[o + 1] * fx) * (1 - fz) + (a[o + H] * (1 - fx) + a[o + H + 1] * fx) * fz; }
   /** Перерисовать карту почвы: утоптанная земля у зданий, лесная подстилка у деревьев. */
   syncGround(force = false) {
-    if (!force && this.gv === this.w.groundVersion) return; this.gv = this.w.groundVersion; const w = this.w, n = w.n, g = this.ground; for (let i = 0; i < n * n; i++) { g[i * 4] = g[i * 4 + 1] = 0; g[i * 4 + 2] = w.map.terrain[i] === 2 ? 255 : 0; }
+    if (!force && this.gv === this.w.groundVersion) return; this.gv = this.w.groundVersion; const w = this.w, n = w.n, g = this.ground; for (let i = 0; i < n * n; i++) { g[i * 4] = g[i * 4 + 1] = g[i * 4 + 3] = 0; g[i * 4 + 2] = w.map.terrain[i] === 2 ? 255 : 0; }
     const add = (cx: number, cz: number, r: number, ch: number, v: number) => { for (let j = Math.floor(cz - r); j <= cz + r; j++) for (let i = Math.floor(cx - r); i <= cx + r; i++) { if (i < 0 || j < 0 || i >= n || j >= n) continue; const d = Math.hypot(i + 0.5 - cx, j + 0.5 - cz); if (d > r) continue; const o = (j * n + i) * 4 + ch; g[o] = Math.min(255, Math.max(g[o], v * Math.min(1, ((r - d) / r) * 2.2))); } };
-    for (const b of w.buildings) if (b.type !== 'wall' && b.type !== 'gate' ? true : false) add(b.x, b.z, b.size * 0.5 + (b.type === 'farm' ? 0.9 : 1.7), 0, b.type === 'farm' ? 255 : 235); else add(b.x, b.z, 1.7, 0, 170);
+    this.streets.sync(); for (const [c, v] of this.streets.paving) { g[c * 4 + 3] = v; g[c * 4] = 235; } for (const b of w.buildings) if (b.type !== 'wall' && b.type !== 'gate' ? true : false) add(b.x, b.z, b.size * 0.5 + (b.type === 'farm' ? 0.9 : 1.7), 0, b.type === 'farm' ? 255 : 235); else add(b.x, b.z, 1.7, 0, 170);
     // тропинки от замка и ратуши к зданиям того же игрока
-    const hubs = w.buildings.filter((b) => b.done && (b.type === 'castle' || b.type === 'townhall')); for (const b of w.buildings) { if (!b.done || b.type === 'wall' || b.type === 'gate' || b.type === 'farm' || b.type === 'castle') continue; let hub = null, bd = 24; for (const c of hubs) { const d = Math.hypot(c.x - b.x, c.z - b.z); if (c !== b && c.owner === b.owner && d < bd) { bd = d; hub = c; } } if (!hub) continue;
+    const hubs = w.buildings.filter((b) => b.done && (b.type === 'castle' || b.type === 'townhall')); for (const b of w.buildings) { if (!b.done || b.type === 'wall' || b.type === 'gate' || b.type === 'farm' || b.type === 'castle' || this.streets.of(b)?.left) continue; /* к улице ведёт одна тропинка, к крайнему дому */ let hub = null, bd = 24; for (const c of hubs) { const d = Math.hypot(c.x - b.x, c.z - b.z); if (c !== b && c.owner === b.owner && d < bd) { bd = d; hub = c; } } if (!hub) continue;
       const bend = (b.v - 0.5) * 0.35 * bd, nx = -(b.z - hub.z) / bd, nz = (b.x - hub.x) / bd; for (let s = 0; s <= bd; s += 0.7) { const k = s / bd, o = Math.sin(k * Math.PI) * bend, x = hub.x + (b.x - hub.x) * k + nx * o, z = hub.z + (b.z - hub.z) * k + nz * o; if (!w.map.terrain[(z | 0) * n + (x | 0)]) add(x, z, 1.25, 0, 165); } }
     for (const q of w.nodes) if (q.type === 'tree') add(q.x, q.z, 1.9, 1, 190); else if (q.type === 'gold' || q.type === 'stone') add(q.x, q.z, 1.9, 0, 150); this.groundTex.needsUpdate = true;
   }

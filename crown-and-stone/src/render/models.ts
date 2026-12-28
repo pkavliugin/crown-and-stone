@@ -4,10 +4,10 @@ import { hash2 } from '../sim/rng';
 import { Assets, mergeGeos, paint } from './assets';
 import { kennelGeo } from './beasts';
 
-/** Как показывать каждое здание: модель, масштаб, поворот и мелкие детали вокруг. */
+/** Как показывать каждое здание, кроме дома (он в houses.ts): модель, масштаб, поворот и мелкие детали вокруг. */
 export interface Look { model: string; s: number; y?: number; r?: number; /** Своя геометрия вместо готовой модели. */ geo?: () => THREE.BufferGeometry; extra?: [string, number, number, number, number][] }
 export const BLOOK: Partial<Record<BuildingId, Look>> = {
-  castle: { model: 'castle', s: 2.05 }, house: { model: 'homeA', s: 2.0 }, lumbermill: { model: 'lumbermill', s: 1.95, extra: [['lumber', 1.35, 1.0, 0.4, 1.5], ['logs', -1.2, 1.1, 1.2, 0.45]] }, mine: { model: 'mine', s: 1.55, extra: [['stonePile', 1.15, 1.2, 0.5, 1.4], ['wheelbarrow', -1.0, 1.35, 2.2, 1.7]] },
+  castle: { model: 'castle', s: 2.05 }, lumbermill: { model: 'lumbermill', s: 1.95, extra: [['lumber', 1.35, 1.0, 0.4, 1.5], ['logs', -1.2, 1.1, 1.2, 0.45]] }, mine: { model: 'mine', s: 1.55, extra: [['stonePile', 1.15, 1.2, 0.5, 1.4], ['wheelbarrow', -1.0, 1.35, 2.2, 1.7]] },
   windmill: { model: 'windmill', s: 2.25, extra: [['haybale', 1.15, 1.1, 0.7, 1.5], ['sack', -1.1, 1.1, 0.2, 3.2], ['sack', -0.85, 1.25, 1.2, 3.2]] }, market: { model: 'market', s: 2.15, extra: [['cart', 1.5, 1.5, 0.6, 1.9]] }, tavern: { model: 'tavern', s: 2.1, extra: [['barrel', 1.25, 1.05, 0, 1.7], ['barrel', 1.0, 1.3, 0, 1.5]] }, church: { model: 'church', s: 2.35 },
   barracks: { model: 'barracks', s: 2.35, extra: [['weaponrack', 1.75, 1.4, 1.57, 1.9], ['target', -1.65, 1.6, 0.3, 1.9]] }, archery: { model: 'archery', s: 2.2, extra: [['target', 1.5, 1.4, -0.4, 1.9]] }, stables: { model: 'stables', s: 1.8 }, blacksmith: { model: 'blacksmith', s: 2.1, extra: [['weaponrack', 1.2, 1.1, 0.6, 1.6]] },
   granary: { model: '', s: 1, geo: barnGeo, extra: [['haybale', 1.3, 0.95, 0.5, 1.5], ['haybale', 1.25, 0.4, 1.4, 1.3], ['sack', -1.2, 1.2, 0.3, 3], ['sack', -0.95, 1.35, 1.3, 3]] },
@@ -17,14 +17,14 @@ export const BLOOK: Partial<Record<BuildingId, Look>> = {
   kennel: { model: '', s: 1, geo: kennelGeo, extra: [['trough', -1.25, 0.95, 1.57, 1.5], ['barrel', 1.45, 0.45, 0, 1.5]] },
   workshop: { model: 'workshop', s: 2.2 }, tower: { model: 'towerA', s: 1.7 }, camp: { model: 'tent', s: 1.75, extra: [['crate', 1.3, 1.1, 0.4, 1.6], ['barrel', 1.45, 0.4, 0, 1.6], ['banner', -1.2, 1.1, 0, 3.4]] },
 };
-const box = (w: number, h: number, d: number, x: number, y: number, z: number, c: [number, number, number]) => paint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), c);
+export const box = (w: number, h: number, d: number, x: number, y: number, z: number, c: [number, number, number]) => paint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), c);
 export const STONE: [number, number, number] = [0.6, 0.63, 0.66];
-type C3 = [number, number, number];
+export type C3 = [number, number, number];
 const TIMBER: C3 = [0.56, 0.31, 0.22], PLASTER: C3 = [0.93, 0.88, 0.78], DARK: C3 = [0.3, 0.2, 0.16], WHITE: C3 = [0.95, 0.95, 0.95], GOLD: C3 = [0.95, 0.72, 0.25], GLASS: C3 = [0.3, 0.42, 0.55];
 /** Призма вдоль оси z по точкам профиля (против часовой стрелки). */
-function prism(pts: [number, number][], d: number, z: number, c: C3, team = 0) { const s = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y))); return paint(new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }).translate(0, 0, z - d / 2), c, team); }
-/** Скат крыши: доска от точки a к точке b вдоль всей длины d, цвета игрока. */
-function slab(a: [number, number], b: [number, number], d: number, t = 0.1) { const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy), nx = (-dy / L) * t, ny = (dx / L) * t; const f = ny < 0 ? -1 : 1; const q: [number, number][] = [a, b, [b[0] + nx * f, b[1] + ny * f], [a[0] + nx * f, a[1] + ny * f]]; return prism(f > 0 ? q : q.reverse(), d, 0, WHITE, 1); }
+export function prism(pts: [number, number][], d: number, z: number, c: C3, team = 0) { const s = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y))); return paint(new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }).translate(0, 0, z - d / 2), c, team); }
+/** Скат крыши: доска от точки a к точке b вдоль всей длины d, по умолчанию цвета игрока. */
+export function slab(a: [number, number], b: [number, number], d: number, t = 0.1, c: C3 = WHITE, team = 1) { const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy), nx = (-dy / L) * t, ny = (dx / L) * t; const f = ny < 0 ? -1 : 1; const q: [number, number][] = [a, b, [b[0] + nx * f, b[1] + ny * f], [a[0] + nx * f, a[1] + ny * f]]; return prism(f > 0 ? q : q.reverse(), d, 0, c, team); }
 /** Амбар: каменный низ, дощатые стены, ломаная крыша. */
 function barnGeo(): THREE.BufferGeometry {
   const L = [box(2.3, 0.3, 2.1, 0, 0.13, -0.2, STONE), prism([[-0.98, 0.25], [0.98, 0.25], [0.98, 1.15], [0.66, 1.72], [0, 2.02], [-0.66, 1.72], [-0.98, 1.15]], 1.8, -0.2, PLASTER)];
