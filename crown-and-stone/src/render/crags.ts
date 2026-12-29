@@ -26,7 +26,7 @@ const CRAG: Record<string, (s: number) => THREE.BufferGeometry[]> = {
   isles: (s) => { const L: THREE.BufferGeometry[] = []; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { const x = (i + (j % 2) * 0.5) * 0.62, z = j * 0.54, d = Math.hypot(x, z); if (d > 1.45) continue; const h = Math.max(0.35, 3.3 - d * 1.6 + (hash2(i, j, s) - 0.5) * 1.4); L.push(facet(new THREE.CylinderGeometry(0.33, 0.35, h + 0.4, 6).translate(x, h / 2 - 0.2, z))); } return L; },
 };
 /** Скала вместо готовой модели crag1..crag4. null: край обходится готовой. */
-export function regionCrag(i: number): THREE.BufferGeometry | null { const f = CRAG[LAND.id]; return f ? mergeGeos(f(i + 1).map((g) => paint(g, GREY))) : null; }
+export function regionCrag(i: number): THREE.BufferGeometry | null { const f = CRAG[LAND.id]; return f ? mergeGeos(f(i + 1).map((g) => paint(LAND.id === 'dunes' ? g.scale(0.78, 0.72, 0.78) : g, GREY))) : null; }
 
 /** Кусты у дороги: кактусы и агавы в песках, лаванда у моря, папоротники на островах, ёлочки на перевалах. */
 export function regionBush(i: number): THREE.BufferGeometry | null {

@@ -20,7 +20,7 @@ const glade = (x, z) => hyp(x - ROOM[0], z - ROOM[1]) < ROOM[2];
 const hidden = (x, z) => GAPS.some(([a, b, c, d, L, k]) => { const q = hyp(c - a, d - b), u = (c - a) / q, v = (d - b) / q, f = (x - a) * u + (z - b) * v; return f > -4 && f < L && Math.abs((x - a) * v - (z - b) * u) < 2.5 + Math.max(0, f) * k; });
 /** Деревья: p(x, z) вероятность в клетке. */
 const woods = (w, rnd, p) => { for (let z = 3; z < w.n - 3; z++) for (let x = 3; x < w.n - 3; x++) if (free(w, x, z, 1) && w.map.height[z * (w.n + 1) + x] > 0.3 && !hidden(x, z) && !glade(x, z) && rnd() < p(x, z)) w.addNode('tree', x, z, rnd()); };
-const put = (w, add, t, x, z, s, lvl = 3) => (free(w, x, z, s) && !glade(x + s / 2, z + s / 2) ? add(t, x, z, 0, lvl) : null);
+const put = (w, add, t, x, z, s, lvl = 3) => (free(w, x, z, s) && !glade(x + s / 2, z + s / 2) && !(ROOM[2] && z > 82 && hidden(x + s / 2, z + s / 2)) ? add(t, x, z, 0, lvl) : null);
 /** Цвет хозяина у всех построек сцены. */
 const own = (o, fill) => (w, add, rnd) => fill(w, (t, x, z, _p, lvl) => add(t, x, z, o, lvl), rnd);
 /** Стены по ломаной: башни на углах и через каждые step клеток. */

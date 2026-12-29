@@ -31,7 +31,7 @@ const ridges = (x: number, z: number, f: number, s: number) => { let r = 0, a = 
 export function massif(id: LandId, h: number, d: number, x: number, z: number, seed: number): number {
   if (d <= 0 || id === 'valley') return h; const k = ss(0, 1.6, d), up = Math.min(d, 9);
   if (id === 'passes') return h + k * up * (0.25 + 1.15 * ridges(x, z, 0.13, seed + 60) ** 2.2);
-  if (id === 'dunes') { const lo = Math.min(h, 1.2), step = 2.5 + Math.floor(vnoise(x * 0.09, z * 0.09, seed + 61) * 3.6) * 1.25, side = ss(0.2, 1.3, d + (vnoise(x * 0.6, z * 0.6, seed + 62) - 0.5) * 0.9), top = ss(2.6, 3.5, d + (vnoise(x * 0.5, z * 0.5, seed + 63) - 0.5) * 1.2) * 1.7; return lo + side * step + top + vnoise(x * 0.8, z * 0.8, seed + 64) * 0.25; }
+  if (id === 'dunes') { const lo = Math.min(h, 1.2), step = 2.0 + Math.floor(vnoise(x * 0.09, z * 0.09, seed + 61) * 3.6) * 0.8, side = ss(0.2, 1.3, d + (vnoise(x * 0.6, z * 0.6, seed + 62) - 0.5) * 0.9), top = ss(2.6, 3.5, d + (vnoise(x * 0.5, z * 0.5, seed + 63) - 0.5) * 1.2) * 1.2; return lo + side * step + top + vnoise(x * 0.8, z * 0.8, seed + 64) * 0.25; }
   if (id === 'lakes') { const lo = Math.min(h, 1.3), dome = Math.sqrt(Math.min(1, d / 5)); return lo + dome * (1.2 + 2.6 * vnoise(x * 0.17, z * 0.17, seed + 65)) + k * vnoise(x * 0.5, z * 0.5, seed + 66) * 0.5; }
   if (id === 'sea') { const q = Math.min(h, 1.4) + k * (0.9 + up * 0.5 * (0.5 + vnoise(x * 0.14, z * 0.14, seed + 67))) + vnoise(x * 0.5, z * 0.5, seed + 68) * 0.7 * k, t = q / 1.15, f = t - Math.floor(t); return mixn(q, (Math.floor(t) + ss(0.62, 0.98, f)) * 1.15, k * 0.85); }
   return Math.min(h, 1.6) + k * (0.8 + up ** 1.25 * (0.4 + 0.75 * ridges(x, z, 0.2, seed + 69) ** 1.6));
