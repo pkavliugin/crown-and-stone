@@ -356,4 +356,4 @@ const SMOKE: Partial<Record<BuildingId, [number, number, number]>> = { blacksmit
 const sprout = (b: Building) => (b.ripe < 0.5 ? 0 : b.ripe < 1 ? 1 : 2);
 const lotKey = (p: LotPlan) => [p.side, p.left ? p.leftAt : '', p.right ? p.rightAt : ''].join();
 const UP = new THREE.Vector3(0, 1, 0), V1 = new THREE.Vector3(), V2 = new THREE.Vector3(), Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), E1 = new THREE.Euler(), M1 = new THREE.Matrix4(), SP = new THREE.Sphere(); const tcs = new Map<number, THREE.Color>(); const TC = (o: number) => { let c = tcs.get(o); if (!c) tcs.set(o, (c = teamColor(o))); return c; };
-const HP = (f: number, o: number) => (o !== 0 ? [0.95, 0.2, 0.12] : f > 0.6 ? [0.25, 0.85, 0.3] : f > 0.3 ? [0.95, 0.75, 0.2] : [0.95, 0.25, 0.15]);
+const HP = (f: number, o: number) => (o !== 0 && o !== NEUTRAL ? [0.95, 0.2, 0.12] : f > 0.6 ? [0.25, 0.85, 0.3] : f > 0.3 ? [0.95, 0.75, 0.2] : [0.95, 0.25, 0.15]);
