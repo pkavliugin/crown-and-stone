@@ -11,6 +11,7 @@ import { paintPreview } from '../render/preview';
 import { ChampId, isChamp, newChamp } from '../sim/heroes';
 import { heroPicker } from './hero';
 import { MAX_TOWNS, MIN_TOWNS } from '../sim/peace';
+import { openBio, showCodex } from './codex';
 import type { Assets } from '../render/assets';
 import type { Quality } from '../render/view';
 
@@ -48,7 +49,8 @@ export function showMenu(ui: HTMLElement, start: (c: Choice) => void, sound: () 
   const tale = el('button', 'btn go tale', `${I.crown}<span>Кампании<small>${won ? `Пройдено миссий: ${won}` : 'Путь к короне и четыре героя'}</small></span>`); tale.onclick = () => { sound(); leave(); campaign(); };
   const free = el('button', 'btn free', `${I.army}<span>Свободная игра<small>Война с соперниками или мирная торговля</small></span>`); free.onclick = () => { sound(); setup.style.display = ''; clip.play(false); draw(); crew.run(true); };
   const gfx = seg([['low', 'Простая'], ['medium', 'Средняя'], ['high', 'Высокая']], () => st.quality, (v) => (st.quality = v as Quality)), gl = el('div', 'gfx', '<span>Графика</span>'); gl.append(gfx.box);
-  pick.append(tale, free); inn.append(pick, gl);
+  const book = el('button', 'btn book', `${I.book}<span>Энциклопедия<small>Герои, друзья и враги</small></span>`); book.onclick = () => { sound(); m.style.display = 'none'; clip.play(false); showCodex(ui, () => { m.style.display = ''; clip.play(true); book.focus({ preventScroll: true }); }, sound); };
+  pick.append(tale, free, book); inn.append(pick, gl);
 
   // ---------- настройка свободной игры ----------
   const setup = el('div', 'realm setup'), views = el('div'), head = el('header', '', '<h1>Свободная игра</h1>'), back = el('button', 'btn', 'Назад'), names = el('nav', 'maps'), plan = el('canvas', 'plan'), brief = el('section', 'brief'), word = el('div', 'word'), title = el('h2'), desc = el('p'), other = el('button', 'btn', 'Другая местность');
@@ -59,7 +61,7 @@ export function showMenu(ui: HTMLElement, start: (c: Choice) => void, sound: () 
   const size = seg(Object.entries(SIZES), () => st.size!, (v) => (st.size = v as MapSize));
   const mode = seg([['war', 'Война'], ['calm', 'Мир']], () => (st.calm ? 'calm' : 'war'), (v) => (st.calm = v === 'calm')), towns = seg([2, 3, 4, 5].map((n) => [String(n), String(n)]), () => String(st.towns), (v) => (st.towns = +v));
   const aims = el('div', 'aims'), play = el('div', 'play'), named = (t: string, e: HTMLElement) => { const b = el('div', '', `<h3>${t}</h3>`); b.append(e); return b; }, start1 = el('div', 'start'), go = el('button', 'btn go', 'В бой'), hint = el('div', 'hint'); go.onclick = () => { save(); leave(); start({ ...st, peace: st.calm ? st.towns : undefined, difficulty: st.calm ? 'novice' : st.difficulty, champ: st.hero ? newChamp(st.hero) : undefined }); };
-  const crew = heroPicker(() => st.hero!, (id) => { sound(); st.hero = id; save(); draw(); }, ready);
+  const crew = heroPicker(() => st.hero!, (id) => { sound(); st.hero = id; save(); draw(); }, ready, (id) => { sound(); openBio(ui, id, sound); });
   start1.append(go); const rivals = named('Соперники', foes.box), folk = named('Вольные города', towns.box), hard = named('Сложность', diff.box); aims.append(named('Размер карты', size.box), rivals, folk); play.append(named('Режим', mode.box), hard, hint, start1); brief.append(word, aims, play); setup.append(views, el('div', 'shade'), head, names, crew.box, plan, brief);
 
   let last = '';

@@ -328,3 +328,5 @@ h1, h2, h3 { font-family: var(--title); font-weight: 400; color: var(--text); } 
   .menu .in { padding: 10px 26px; } .menu .motto { display: none; } .menu h1 { font-size: min(17vh, 64px); } .menu .pick { margin: 10px 0; gap: 8px; width: 330px; } .menu .pick .btn { font-size: 20px; padding: 7px 16px 10px; } .menu .pick .btn > svg { width: 28px; height: 28px; } .menu .pick small { font-size: 13.5px; }
 }
 @media (prefers-reduced-motion: reduce) { .fd.seen { animation: none; } .toast, .talk { animation-duration: 0.01s; } .fl { animation: none; } }
+
+.cz { display: inline-block; margin-right: 8px; color: var(--dim); } .cz.ok { color: #9be08a; }
