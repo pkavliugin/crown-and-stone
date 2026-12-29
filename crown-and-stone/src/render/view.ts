@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { lodeSize } from '../sim/stock';
 import { BUILDINGS, BuildingId, GRANARY, NODES, PLAYER_COLORS, UNITS, UnitId, isShore } from '../sim/defs';
 import type { PathId } from '../sim/paths';
 import { hash2 } from '../sim/rng';
@@ -33,10 +34,10 @@ const TOOL: Record<string, number> = { chop: 1, mine: 2, build: 3, farm: 4 }; co
 
 /** Герои одеты как лучшие воины, но крупнее. */
 const HERO_LOOK: Record<HeroId, [UnitId, number]> = { ratibor: ['swordsman', 1.32], lada: ['archer', 1.24], arina: ['horsearcher', 1.16] };
-/** Герои королевства чуть крупнее бойцов. */ const CHAMP_SCALE = 1.25; const scaleOf = (id: string) => (isHero(id) ? HERO_LOOK[id][1] : isChamp(id) ? CHAMP_SCALE : 1);
+/** Герои королевства чуть крупнее бойцов. */ export const CHAMP_SCALE = 1.25; const scaleOf = (id: string) => (isHero(id) ? HERO_LOOK[id][1] : isChamp(id) ? CHAMP_SCALE : 1);
 interface UStat { anim: string; at: number; prevFrame: number; blend: number; lastFrame: number }
 /** Отряд одного типа: один вызов отрисовки на всех. */
-class UnitBatch {
+export class UnitBatch {
   readonly mesh: THREE.Mesh; private a: THREE.InstancedBufferAttribute[] = []; n = 0; readonly geo: THREE.InstancedBufferGeometry;
   constructor(readonly model: UnitModel, readonly cap = 260, scale = 1) {
     const g = (this.geo = new THREE.InstancedBufferGeometry()); g.index = model.geo.index; for (const k in model.geo.attributes) g.setAttribute(k, model.geo.attributes[k]); for (const k of ['iA', 'iB', 'iC']) { const at = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); at.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, at); this.a.push(at); }
@@ -158,7 +159,7 @@ export class View {
     const T = this.time; for (const it of this.treeItems) { const q = it.q; if (q.dead || !this.inView(q.x, q.z, 3.5)) continue; let s = it.s; if (NODES[q.type].sea) {
       const fish = q.type === 'fish'; if (fish) { s *= 0.55 + 0.45 * (q.amount / q.max); if (this.w.isVisible(q.x, q.z) && Math.random() < 0.02) this.fx.chips(q.x + Math.random() - 0.5, 0.06, q.z + Math.random() - 0.5, [0.85, 0.95, 1], 3); }
       m.compose(V1.set(q.x, fish ? -0.02 + Math.sin(T * 1.7 + q.v * 9) * 0.05 : Math.sin(T * 0.9 + q.v * 9) * 0.03, q.z), Q1.setFromEuler(E1.set(0, fish ? T * 0.45 + it.r : it.r, fish ? 0 : Math.sin(T * 0.8) * 0.03)), V2.set(s, s, s)); this.nodeB.get(it.m)!.add(m, 1, 1, 1, 1); continue;
-    } const ore = q.type === 'gold' || q.type === 'stone'; if (ore) s *= 0.6 + 0.4 * (q.amount / q.max); const sh = q.type === 'tree' && this.w.time - q.hitAt < 0.3 ? Math.sin(T * 30) * 0.012 : 0; const jx = q.type === 'tree' ? (((q.v * 53) % 1) - 0.5) * 0.4 : 0, jz = q.type === 'tree' ? (((q.v * 91) % 1) - 0.5) * 0.4 : 0; m.compose(V1.set(q.x + jx, this.terrain.h(q.x + jx, q.z + jz) - (q.type === 'tree' ? 0.03 : 0), q.z + jz), Q1.setFromEuler(E1.set(sh, it.r, sh)), V2.set(s, s * it.h, s)); this.nodeB.get(it.m)!.add(m, it.tint[0], it.tint[1], it.tint[2], it.tint[3]); if (q.type === 'gold' && Math.random() < 0.02 && q.seen && this.w.isVisible(q.x, q.z)) this.fx.glint(q.x, this.terrain.h(q.x, q.z) + 0.4, q.z); if (q.type === 'chest' && Math.random() < 0.06 && q.seen) this.fx.glint(q.x, this.terrain.h(q.x, q.z) + 0.3, q.z); }
+    } const ore = q.type === 'gold' || q.type === 'stone'; if (ore) s *= (0.6 + 0.4 * (q.amount / q.max)) * lodeSize(q.max); const sh = q.type === 'tree' && this.w.time - q.hitAt < 0.3 ? Math.sin(T * 30) * 0.012 : 0; const jx = q.type === 'tree' ? (((q.v * 53) % 1) - 0.5) * 0.4 : 0, jz = q.type === 'tree' ? (((q.v * 91) % 1) - 0.5) * 0.4 : 0; m.compose(V1.set(q.x + jx, this.terrain.h(q.x + jx, q.z + jz) - (q.type === 'tree' ? 0.03 : 0), q.z + jz), Q1.setFromEuler(E1.set(sh, it.r, sh)), V2.set(s, s * it.h, s)); this.nodeB.get(it.m)!.add(m, it.tint[0], it.tint[1], it.tint[2], it.tint[3]); if (q.type === 'gold' && Math.random() < 0.02 && q.seen && this.w.isVisible(q.x, q.z)) this.fx.glint(q.x, this.terrain.h(q.x, q.z) + 0.4, q.z); if (q.type === 'chest' && Math.random() < 0.06 && q.seen) this.fx.glint(q.x, this.terrain.h(q.x, q.z) + 0.3, q.z); }
     for (const f of this.falling) { const k = Math.min(1, f.t / 0.9), a = k * k * 1.5, y = this.terrain.h(f.x, f.z) - Math.max(0, f.t - 1.6) * 0.5; Q1.setFromAxisAngle(V1.set(Math.cos(f.a), 0, Math.sin(f.a)), a).multiply(Q2.setFromAxisAngle(V2.set(0, 1, 0), f.it.r)); m.compose(V1.set(f.x, y, f.z), Q1, V2.set(f.it.s, f.it.s * f.it.h, f.it.s)); this.nodeB.get(f.it.m)!.add(m, f.it.tint[0], f.it.tint[1], f.it.tint[2], f.it.tint[3]); } for (const b of this.nodeB.values()) b.end();
   }
 

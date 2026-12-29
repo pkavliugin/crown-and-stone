@@ -1,4 +1,5 @@
 import { NodeId, SEA_MIN, VAST } from './defs';
+import { Stock } from './stock';
 import { Rng, fbm, vnoise } from './rng';
 import { waterOf } from './seas';
 
@@ -17,7 +18,7 @@ export const MAPS: MapInfo[] = [
   { id: 'isles', name: 'Архипелаг', desc: 'У каждого королевства свой остров. Без кораблей войны не будет: стройте порт, верфь и транспорты.', biome: 'desert', size: 144, big: 192, huge: 240, maxPlayers: 4, sea: true, isles: true },
 ];
 
-export interface MapNode { type: NodeId; x: number; z: number; v: number }
+export interface MapNode { type: NodeId; x: number; z: number; v: number; /** Запас. Если не указан, берётся обычный из NODES. */ amount?: number }
 export interface MapData {
   info: MapInfo; n: number; seed: number;
   /** Высоты в узлах сетки (n+1)². Вода на уровне 0. */
@@ -96,22 +97,24 @@ export function generateMap(id: string, seed: number, size: MapSize = 'small'): 
   const free = (x: number, z: number, s: number, pad = 0) => { for (let j = z - pad; j < z + s + pad; j++) for (let i = x - pad; i < x + s + pad; i++) if (i < 2 || j < 2 || i >= n - 2 || j >= n - 2 || terrain[j * n + i] || used[j * n + i]) return false; return true; };
   const place = (type: NodeId, x: number, z: number, s: number) => { for (let j = z; j < z + s; j++) for (let i = x; i < x + s; i++) used[j * n + i] = 1; nodes.push({ type, x, z, v: rng.next() }); };
   for (const s of starts) for (let j = -5; j <= 5; j++) for (let i = -5; i <= 5; i++) used[(s.z + j) * n + s.x + i] = 1;
-  const cluster = (type: NodeId, cx: number, cz: number, count: number, spread: number, size: number) => {
-    let k = 0; for (let t = 0; t < 260 && k < count; t++) { const a = rng.range(0, 6.283), r = Math.sqrt(rng.next()) * (spread + t * 0.02); const x = Math.round(cx + Math.cos(a) * r), z = Math.round(cz + Math.sin(a) * r); if (free(x, z, size)) { place(type, x, z, size); k++; } }
+  const stock = new Stock(seed);
+  const cluster = (type: NodeId, cx: number, cz: number, count: number, spread: number, size: number, role: 'home' | 'wild' | 'prize' = 'wild') => {
+    const from = nodes.length; let k = 0; for (let t = 0; t < 260 && k < count; t++) { const a = rng.range(0, 6.283), r = Math.sqrt(rng.next()) * (spread + t * 0.02); const x = Math.round(cx + Math.cos(a) * r), z = Math.round(cz + Math.sin(a) * r); if (free(x, z, size)) { place(type, x, z, size); k++; } }
+    stock.fill(nodes.slice(from), role);
   };
   const desert = info.biome === 'desert' && !info.isles;
   starts.forEach((s) => {
     const base = Math.atan2(c - s.z, c - s.x); const spot = (da: number, r: number) => ({ x: s.x + Math.cos(base + da) * r, z: s.z + Math.sin(base + da) * r });
-    let p = spot(1.25, 9.5); cluster('berries', p.x, p.z, 7, 2, 1);
-    p = spot(-1.15, 11.5); cluster('gold', p.x, p.z, 3, 2.4, 2);
-    p = spot(-2.05, 11.5); cluster('stone', p.x, p.z, 3, 2.4, 2);
+    let p = spot(1.25, 9.5); cluster('berries', p.x, p.z, 7, 2, 1, 'home');
+    p = spot(-1.15, 11.5); cluster('gold', p.x, p.z, 3, 2.4, 2, 'home');
+    p = spot(-2.05, 11.5); cluster('stone', p.x, p.z, 3, 2.4, 2, 'home');
     p = spot(2.35, 13); cluster('tree', p.x, p.z, 42, 5, 1); p = spot(-2.9, 13); cluster('tree', p.x, p.z, desert ? 22 : 34, 4.5, 1); p = spot(0.45, 14); cluster('tree', p.x, p.z, desert ? 12 : 22, 3.5, 1);
   });
   const farFromStarts = (x: number, z: number) => Math.min(...starts.map((s) => Math.hypot(x - s.x, z - s.z)));
   // спорные богатства
-  if (id === 'lakes' || id === 'dunes') { cluster('gold', c, c, Math.round((id === 'lakes' ? 5 : 6) * K), (id === 'lakes' ? 6 : 15) * K, 2); cluster('stone', c, c, Math.round(3 * K), 11 * K, 2); }
-  if (info.sea) { cluster('gold', c, c, Math.round(5 * K), 9 * K, 2); cluster('stone', c, c, Math.round(3 * K), 10 * K, 2); }
-  if (info.isles) for (const [u, v] of [[0.7, 0], [-0.7, 0], [0, 0.7], [0, -0.7]]) { cluster('gold', c + (u * n) / 2, c + (v * n) / 2, 3, 4 * K, 2); cluster('stone', c + (u * n) / 2, c + (v * n) / 2, 2, 5 * K, 2); }
+  if (id === 'lakes' || id === 'dunes') { cluster('gold', c, c, Math.round((id === 'lakes' ? 5 : 6) * K), (id === 'lakes' ? 6 : 15) * K, 2, 'prize'); cluster('stone', c, c, Math.round(3 * K), 11 * K, 2, 'prize'); }
+  if (info.sea) { cluster('gold', c, c, Math.round(5 * K), 9 * K, 2, 'prize'); cluster('stone', c, c, Math.round(3 * K), 10 * K, 2, 'prize'); }
+  if (info.isles) for (const [u, v] of [[0.7, 0], [-0.7, 0], [0, 0.7], [0, -0.7]]) { cluster('gold', c + (u * n) / 2, c + (v * n) / 2, 3, 4 * K, 2, 'prize'); cluster('stone', c + (u * n) / 2, c + (v * n) / 2, 2, 5 * K, 2, 'prize'); }
   if (id === 'dunes') cluster('tree', c, c, Math.round(60 * K), 15 * K, 1);
   const extras = Math.round((n / 9) * K); let placed = 0;
   for (let t = 0; t < 900 * K && placed < extras; t++) {
@@ -129,6 +132,7 @@ export function generateMap(id: string, seed: number, size: MapSize = 'small'): 
   // лес не должен запирать игроков
   carve(terrain, nodes, n, starts);
   seaNodes(terrain, nodes, n, starts, seed);
+  stock.rest(nodes);
   return { info, n, seed, height, terrain, starts, nodes, camps };
 }
 
