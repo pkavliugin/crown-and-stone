@@ -1,5 +1,5 @@
 // Дороги, уют домов и лавки. Числа правятся здесь.
-import type { BuildingId } from './defs';
+import { BuildingId, isPlot } from './defs';
 import type { Building, World } from './world';
 
 /** Под этим именем дороги открываются в миссиях кампании (список allow). */
@@ -12,7 +12,7 @@ export const COZY = { near: 9, across: 4, pop: 2, mood: 10 };
 export const SHOP = { near: 9, homes: 2, max: 4 };
 
 export const HOMES = new Set<BuildingId>(['house', 'manor']);
-const GREEN = new Set<BuildingId>(['park', 'fountain', 'masters', 'column']), LIFE = new Set<BuildingId>(['well', 'market', 'tavern', 'church', 'shop']);
+const GREEN = new Set<BuildingId>(['park', 'orchard', 'fountain', 'masters', 'column']), LIFE = new Set<BuildingId>(['well', 'market', 'tavern', 'church', 'shop']);
 export interface Comfort { street: boolean; green: boolean; life: boolean }
 export const cosy = (c: Comfort) => c.street && c.green && c.life;
 
@@ -66,7 +66,7 @@ export function roadCells(a: { x: number; z: number }, b: { x: number; z: number
 }
 /** Узел, к которому тянется конец дороги: вплотную к фасадам и вровень с уже уложенной мостовой. */
 export function roadNode(w: World, owner: number, fx: number, fz: number, from?: { x: number; z: number } | null): { x: number; z: number } {
-  let best = { x: Math.round(fx), z: Math.round(fz) }, bs = -1e9; const X = best.x, Z = best.z, n = w.n, lot = (x: number, z: number) => { const b = w.building(w.occ[z * n + x]); return !!b && b.owner === owner && b.type !== 'farm'; }, road = (x: number, z: number) => hasRoad(w, z * n + x, owner);
+  let best = { x: Math.round(fx), z: Math.round(fz) }, bs = -1e9; const X = best.x, Z = best.z, n = w.n, lot = (x: number, z: number) => { const b = w.building(w.occ[z * n + x]); return !!b && b.owner === owner && !isPlot(b.type); }, road = (x: number, z: number) => hasRoad(w, z * n + x, owner);
   for (let x = X - 1; x <= X + 1; x++) for (let z = Z - 1; z <= Z + 1; z++) {
     if (x < 3 || z < 3 || x > n - 4 || z > n - 4) continue; let s = -Math.hypot(x - fx, z - fz) * 0.9, free = 0, laid = 0; for (const [i, j] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) { const c = (z + j) * n + x + i; if (!w.occ[c] && !w.map.terrain[c]) free++; if (road(x + i, z + j)) laid++; }
     s += free * 0.3 + (laid === 4 ? 0.7 : laid ? -0.4 : 0); for (const [p, q] of [[[x - 1, z + 1], [x, z + 1]], [[x - 1, z - 2], [x, z - 2]], [[x + 1, z - 1], [x + 1, z]], [[x - 2, z - 1], [x - 2, z]]]) { if (lot(p[0], p[1]) || lot(q[0], q[1])) s += 0.35; if (road(p[0], p[1]) && road(q[0], q[1])) s += 0.2; }
