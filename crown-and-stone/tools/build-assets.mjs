@@ -15,7 +15,8 @@ import { MeshoptSimplifier } from 'meshoptimizer';
 
 const SRC = process.argv[2];
 if (!SRC) throw new Error('Укажите путь к папке files пакета @nice2dev/assets-3d-games');
-const OUT = path.resolve(import.meta.dirname, '../public/assets');
+/** Второй параметр: собрать ещё и побочных персонажей для портретов энциклопедии. Такой набор нужен только для съёмки и в игру не попадает. */
+const CAST = process.argv[3], OUT = CAST ? path.resolve(CAST) : path.resolve(import.meta.dirname, '../public/assets');
 const FPS = 20;
 await MeshoptSimplifier.ready;
 const io = new NodeIO().registerExtensions([KHRMeshQuantization]);
@@ -461,6 +462,7 @@ function vessel(name, hull, cargo, scale, sway) {
   const rays = [on(made(new THREE.TorusGeometry(0.62, 0.035, 6, 28).translate(0, 1.72, -0.42), GOLD))]; for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.283, L = i % 2 ? 0.2 : 0.34; rays.push(on(made(new THREE.ConeGeometry(0.055, L, 4).translate(0, 0.66 + L / 2, 0).rotateZ(a).translate(0, 1.72, -0.42), i % 2 ? '#ffdf86' : GOLD))); }
   await humanoid('yaroslava', K + 'mage.glb', { paint: kind, drop: ['Hat'], ratio: 0.6, dye: { 1: hue('#ffd673', '#cf8a2b'), 8: hue('#fff4d2', '#e0b45c'), 9: hue('#fff4d2', '#e0b45c'), 15: hue('#f6c65c', '#b97a25'), 10: 'team', 17: 'team', 18: hue('#ffe39a', '#c98b2e'), 22: hue('#ffe39a', '#c98b2e') }, items: [rigid(await weapon(W + 'staff-d', 0.8), 'R', 0, M4(0, 0, 0, 0, 0, 0, 1)), ...rays], anims: {
     idle: c('Idle_A'), walk: c('Running_A'), attack: c('Ranged_Magic_Shoot', { hit: 0.5 }), death: c('Death_A', { loop: false }) } });
+  if (CAST) await (await import('./cast.mjs')).cast({ THREE, humanoid, handMade, rigid, weapon, readModel, optimize, kind, c, T, M4, W, K, R, H });
 }
 fs.mkdirSync(OUT, { recursive: true });
 fs.writeFileSync(path.join(OUT, 'pack.bin'), Buffer.concat(chunks));

@@ -1,5 +1,6 @@
 import { Base, CHAMPS, CHAMP_IDS, Card, ChampId, ChampState, LEVEL_XP, MAX_HERO, Need, SkillId, levelOf, levelPart, needsOf, pointsOf } from '../sim/heroes';
 import { ROMAN } from '../sim/levels';
+import { BIO } from '../sim/sagas/bio';
 import type { Assets } from '../render/assets';
 import { Figures } from '../render/figures';
 import { I } from './icons';
@@ -64,12 +65,14 @@ export function cardsHtml(l: Card[], img: (k: string) => string) {
   return `<h2>Расклад карт</h2><p class="lead">Выберите карту: туман над этим местом рассеется.</p><div class="deck">${l.map((c, i) => `<button class="tarot" data-i="${i}" style="--i:${i}"><u>${ROMAN[i + 1]}</u>${img(c.img)}<b>${c.name}</b><small>${c.desc}</small></button>`).join('')}</div>`;
 }
 /** Выбор героя перед свободной игрой: живые фигурки в ряд, выбранная выходит вперёд. Пока модели грузятся, видны имена; если 3D нет, вместо фигурок остаются портреты. */
-export function heroPicker(get: () => ChampId | '', set: (id: ChampId | '') => void, ready: Promise<Assets>): { box: HTMLElement; mark: () => void; run: (on: boolean) => void; end: () => void } {
-  const box = el('div', 'crew'), row = el('div', 'faces wait'), cv = el('canvas'), word = el('p'), none = el('button', 'none', 'Играть без героя'); cv.setAttribute('aria-hidden', 'true'); row.append(cv); box.append(row, word, none); let figs: Figures | null = null, on = false, gone = false;
-  const all = CHAMP_IDS.map((id) => { const b = el('button', 'hc', `${portrait(id)}<span>${CHAMPS[id].name}<small>${CHAMPS[id].title}</small></span>`); b.dataset.id = id; b.onclick = () => set(id); row.append(b); return { id, b }; }); none.onclick = () => set('');
+export function heroPicker(get: () => ChampId | '', set: (id: ChampId | '') => void, ready: Promise<Assets>, tell: (id: ChampId) => void): { box: HTMLElement; mark: () => void; run: (on: boolean) => void; end: () => void } {
+  const box = el('div', 'crew'), row = el('div', 'faces wait'), cv = el('canvas'), word = el('p'), none = el('button', 'none', 'Играть без героя'), about = el('button', 'none', 'История героя'), foot = el('div', 'foot'); let over: ChampId | '' = ''; cv.setAttribute('aria-hidden', 'true'); row.append(cv); about.onclick = () => { const id = get(); if (id) tell(id); }; foot.append(about, none); box.append(row, word, foot); let figs: Figures | null = null, on = false, gone = false;
+  const all = CHAMP_IDS.map((id) => { const b = el('button', 'hc', `${portrait(id)}<span>${CHAMPS[id].name}<small>${CHAMPS[id].title}</small></span>`); b.dataset.id = id; b.onclick = () => set(id); const hover = (v: ChampId | '') => { over = v; say(); }; b.onpointerenter = (e) => { if (e.pointerType === 'mouse') hover(id); }; b.onpointerleave = () => hover(''); b.onfocus = () => { if (b.matches(':focus-visible')) hover(id); }; b.onblur = () => hover(''); row.append(b); return { id, b }; }); none.onclick = () => set('');
   const lay = () => { for (const { id, b } of all) { const q = figs!.spotOf(id); b.style.left = cv.offsetLeft + q.x * cv.clientWidth + 'px'; b.style.width = q.wide * cv.clientWidth + 'px'; b.style.top = q.top * 100 + '%'; b.style.setProperty('--low', `${(q.low - q.top) * cv.clientHeight}px`); } };
   const flat = () => { row.classList.remove('wait', 'live'); figs = null; all.forEach(({ b }) => b.removeAttribute('style')); };
   const wake = () => { if (!on || gone) return; if (figs) return figs.run(true); void ready.then((a) => { if (gone || !on || figs) return; figs = new Figures(cv, a, lay); row.classList.replace('wait', 'live'); figs.pick(get()); figs.run(true); }).catch(flat); };
-  const mark = () => { const id = get(); row.querySelectorAll<HTMLElement>('.hc').forEach((b) => { const on = b.dataset.id === id; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }); figs?.pick(id); none.classList.toggle('on', !id); none.setAttribute('aria-pressed', String(!id)); word.innerHTML = id ? `<b>${CHAMPS[id].motto}</b> ${CHAMPS[id].gift} Умения: «${CHAMPS[id].act.name}» и раз в месяц «${CHAMPS[id].month.name}».` : 'Без героя не будет его умений и школы. Остальное как прежде.'; };
+  /* под курсором видна история героя, без курсора его умения */
+  const say = () => { const id = get(); word.innerHTML = over ? `<b>${BIO[over].who}</b> ${BIO[over].short}` : id ? `<b>${CHAMPS[id].motto}</b> ${CHAMPS[id].gift} Умения: «${CHAMPS[id].act.name}» и раз в месяц «${CHAMPS[id].month.name}».` : 'Без героя не будет его умений и школы. Остальное как прежде.'; };
+  const mark = () => { const id = get(); row.querySelectorAll<HTMLElement>('.hc').forEach((b) => { const on = b.dataset.id === id; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }); figs?.pick(id); none.classList.toggle('on', !id); none.setAttribute('aria-pressed', String(!id)); about.style.visibility = id ? '' : 'hidden'; say(); };
   return { box, mark, run: (v) => { on = v; if (v) wake(); else figs?.run(false); }, end: () => { gone = true; figs?.dispose(); figs = null; } };
 }

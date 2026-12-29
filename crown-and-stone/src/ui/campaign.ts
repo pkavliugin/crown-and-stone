@@ -3,7 +3,7 @@ import { loadChamp, saveChamp } from '../champs';
 import { CHAMPS, learnSkill, levelOf, pointsOf } from '../sim/heroes';
 import { heroSheet, plainStudy } from './hero';
 import { SAGAS, Saga, sagaOf } from '../sim/sagas';
-import { BIO } from '../sim/sagas/bio';
+import { openBio, sheet } from './codex';
 import { DIFF, Difficulty, PLAYER_COLORS } from '../sim/defs';
 import type { Assets } from '../render/assets';
 import { Choice as Fork, Goal, HeroKey, Line, MISSIONS, MissionDef, Who, missionDef } from '../sim/campaign';
@@ -122,20 +122,8 @@ function showMap(ui: HTMLElement, tale: Tale, go: (c: Choice) => void, back: () 
   };
   draw();
 }
-/** Лист во весь экран поверх карты. Закрывается кнопкой, клавишей Escape или щелчком мимо. */
-function sheet(ui: HTMLElement, sound: () => void, fill: () => HTMLElement, done?: () => void) {
-  const v = el('div', 'veil'), d = el('div', 'dlg panel wide'), close = () => { v.remove(); removeEventListener('keydown', key, true); done?.(); }, key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
-  const draw = () => { const r = el('div', 'btns'), b = el('button', 'btn go', 'Готово'); b.onclick = () => { sound(); close(); }; r.append(b); d.replaceChildren(fill(), r); };
-  draw(); v.append(d); v.onclick = (e) => { if (e.target === v) close(); }; ui.append(v); addEventListener('keydown', key, true); return draw;
-}
 /** Навыки героя между миссиями: за очки, без школы. */
 function openSheet(ui: HTMLElement, hero: HeroKey, sound: () => void, done: () => void) {
   const s = loadChamp(hero), draw = sheet(ui, sound, () => heroSheet(s, plainStudy(s, (id) => { if (learnSkill(s, id)) { saveChamp(s); sound(); draw(); } })), done);
-}
-/** Справка о герое: кто это, где вырос и о чём главы его кампании. */
-function openBio(ui: HTMLElement, hero: HeroKey, sound: () => void) {
-  const b = BIO[hero], c = CHAMPS[hero], acts = [...new Set(SAGAS.find((q) => q.hero === hero)!.missions.map((m) => m.act))], box = el('div', 'hsheet bio'); box.style.setProperty('--tale', `var(--tale-${hero})`);
-  box.innerHTML = `<div class="who"><h2>${c.name} ${c.title}</h2></div><p class="motto">${b.who}</p><div class="life"><dl>${b.facts.map(([k, t]) => `<div><dt>${k}</dt><dd>${t}</dd></div>`).join('')}</dl><div class="tell">${b.story.map((t) => `<p>${t}</p>`).join('')}<p class="cry">«${c.motto.replace(/\.$/, '')}»</p></div></div><ol>${acts.map((a, i) => { const [n, ...t] = a.split('. '); return `<li><small>${n}</small><h3>${t.join('. ')}</h3><p>${b.acts[i]}</p></li>`; }).join('')}</ol>`;
-  sheet(ui, sound, () => box);
 }
 function missionChoice(m: MissionDef, difficulty: Difficulty, quality = suggestQuality()): Choice { return { map: m.map, seed: m.seed, opponents: m.opponents, difficulty, quality, mission: missionStart(m.id) }; }
