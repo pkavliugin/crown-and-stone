@@ -10,6 +10,7 @@ import { Ai } from './ai';
 import { ClockStart, FRIDAY, GameDate, MONTH, MONTH_DAYS, SATURDAY, clockStart, darkness, dateAt } from './calendar';
 import { CANNON, CAPTURE, CHALICE, FIRE, FindId, HEROES, HeroId, LORE, LORE_YIELD, Lore, LoreId, RELICS, RelicId, SEAL, SITES, SKILL, SiteId, isHero, isSite, loreFor, siteSpots } from './finds';
 import { BEASTS, BeastId, GIFT, LEASH, TAME, WILD_ATK, YARD, dens, isBeast, isScout } from './beasts';
+import { GameId, HERDS, HUNT, herds, isGame } from './herds';
 import { CALM, MONUMENTS, MOOD_STEP, TAX, TAXES, TAX_AGE, TAX_EVERY, clampMood, labour } from './mood';
 import { CHAMPS, Card, ChampId, ChampState, GROW, HERO, LESSON, Need, SkillId, XP, addXp, isChamp, learnSkill, levelOf, needsOf, newChamp, skillInfo, whyNotLearn } from './heroes';
 import { FLARE, Flare, GLOW, GLOW_LEVEL, FIRE_LEVEL, LANTERNS, Lamp, NIGHT_BLUR, WARM } from './light';
@@ -19,10 +20,12 @@ export const DT = 1 / 20;
 export const BANDIT = 8;
 /** Дикие звери. С разбойниками не враждуют. */
 export const WILD = 9;
+/** Мирные стада: их не трогают без приказа, и сами они никому не враги. */
+export const HERD = 10;
 /** Ничьё: храм в кампании. Ни с кем не враждует. */
 export const NEUTRAL = 7;
 /** Время от начала замаха до удара, сек. */
-export const WINDUP: Record<UnitId, number> = { worker: 0.48, spearman: 0.6, swordsman: 0.45, archer: 1.1, cavalry: 0.48, catapult: 1.5, bandit: 0.8, horsearcher: 0.8, fishboat: 1, tradeship: 1, transport: 1, longship: 0.5, fireship: 0.15, cog: 0.5, bombard: 1.5, cart: 1, ratibor: 0.45, lada: 1.1, arina: 0.8, vlada: 0.6, anton: 0.4, andrey: 0.45, yaroslava: 0.6, blackcat: 0.35, tort: 0.4, tamer: 0.45, cat: 0.35, fox: 0.35, wolf: 0.4, boar: 0.45, wolverine: 0.4, bear: 0.6, buffalo: 0.55 };
+export const WINDUP: Record<UnitId, number> = { worker: 0.48, spearman: 0.6, swordsman: 0.45, archer: 1.1, cavalry: 0.48, catapult: 1.5, bandit: 0.8, horsearcher: 0.8, fishboat: 1, tradeship: 1, transport: 1, longship: 0.5, fireship: 0.15, cog: 0.5, bombard: 1.5, cart: 1, ratibor: 0.45, lada: 1.1, arina: 0.8, vlada: 0.6, anton: 0.4, andrey: 0.45, yaroslava: 0.6, blackcat: 0.35, tort: 0.4, tamer: 0.45, deer: 1, goat: 1, hare: 1, cat: 0.35, fox: 0.35, wolf: 0.4, boar: 0.45, wolverine: 0.4, bear: 0.6, buffalo: 0.55 };
 const BUILD_ARMOR: Partial<Record<BuildingId, number>> = { castle: 6, wall: 7, gate: 6, tower: 5, barracks: 3 };
 
 /** Что умеет настраивать Андрей: всё, что работает само, учит, стреляет или принимает груз. */
@@ -30,7 +33,7 @@ export const TUNABLE = (b: Building) => { const d = b.def; return b.type !== 'ca
 export type Order =
   | { t: 'move'; x: number; z: number } | { t: 'amove'; x: number; z: number } | { t: 'attack'; id: number }
   | { t: 'gather'; id: number } | { t: 'build'; id: number; /** Починка: чинить ли потом соседние здания и к какому делу вернуться. */ fix?: { all: boolean; back: Order | null } } | { t: 'return' }
-  /** Приручить зверя; отвести своего зверя жить на звериный двор. */ | { t: 'tame'; id: number } | { t: 'pen'; id: number } | /** Самому обходить неизведанное. */ { t: 'scout' }
+  /** Приручить зверя; отвести своего зверя жить на звериный двор. */ | { t: 'tame'; id: number } | { t: 'pen'; id: number } | /** Самому обходить неизведанное. */ { t: 'scout' } | /** Крестьянину добыть животное и разделать тушу. */ { t: 'hunt'; id: number }
   /** Сесть на транспорт, который подойдёт к точке берега (x, z). */ | { t: 'board'; id: number; x: number; z: number }
   /** Транспорт: встать у берега и ждать пассажиров до времени until; подойти к берегу и высадить всех, а потом послать их к точке. */ | { t: 'pick'; x: number; z: number; until: number } | { t: 'land'; x: number; z: number; attack: boolean; out: Unit[]; /** Чем заняться после высадки. */ job?: Order };
 export type Activity = 'idle' | 'walk' | 'chop' | 'mine' | 'farm' | 'build' | 'attack' | 'tame';
@@ -41,7 +44,7 @@ export interface Unit {
   target: number; cd: number; swing: number; act: Activity; actT: number; hold: boolean; homeX: number; homeZ: number; scan: number;
   carry: number; carryRes: Res | null; lastNode: number; lastRes: Res | null; dead: boolean; hurtAt: number; camp: number;
   /** До какого времени горит и кто поджёг. */ burn: number; burnBy: number; /** Рядом воевода или Ярослава со своим навыком. */ bold: boolean; /** Рядом Влада: до какого времени она бережёт от смертельного удара, и спасала ли уже. */ kept: number; saved: boolean; /** Рядом Андрей: до какого времени броня крепче. */ guarded: number; /** До какого времени сбит с толку и не дерётся. */ stun: number; /** Когда умение снова готово. */ ready: number;
-  /** Дикий зверь: насколько приручён (0..1), до какого времени усмирён, до какого времени его приручают, когда снова пройдётся у логова. */ tamed: number; calm: number; wanted: number; roam: number; /** Клетка, куда бежит разведчик. */ goal: number; /** Насколько далеко разведчик обходит опасность: 1 широко, меньше только когда иначе не пройти. */ care: number; /** Удар с разбега наготове. */ rush: boolean;
+  /** Дикий зверь: насколько приручён (0..1), до какого времени усмирён, до какого времени его приручают, когда снова пройдётся у логова. */ tamed: number; calm: number; wanted: number; roam: number; /** Клетка, куда бежит разведчик. */ goal: number; /** Насколько далеко разведчик обходит опасность: 1 широко, меньше только когда иначе не пройти. */ care: number; /** Стадо, на которое охотится крестьянин. */ prey: number; /** Несёт мясо, а не урожай. */ meat: boolean; /** Удар с разбега наготове. */ rush: boolean;
   /** Кто на борту. Пока бойцы плывут, на карте их нет. */ cargo: Unit[];
   /** Сколько клеток вокруг освещает сам, 0 не светит. */ light: number; /** До какого времени действует благословение церкви. */ blessed: number; /** Крестьянин в ополчении: ведёт себя как воин, пока его не вернут к работе. */ armed: boolean; /** Дело, к которому он вернётся. */ job: Order | null; /** Где его ударили: дальше нескольких клеток отсюда он не гонится. */ gx: number; gz: number;
 }
@@ -56,11 +59,11 @@ export interface Building {
   /** Особое улучшение, перезарядка пушки и куда она смотрит. */ lore: LoreId | null; /** Когда снова готова огненная стрела. */ flare: number; gun: number; aim: number;
   /** Во сколько раз лучше урожай поля рядом с амбаром, 1 без амбара. */ rich: number; /** Водоём, на котором стоит порт. */ body: number; /** Звери, которые живут на дворе. */ pen: BeastId[]; /** Выбранные пути развития. */ paths: PathId[]; /** До какого времени действует настройка Андрея. */ tuned: number;
 }
-export interface ResNode { kind: 'node'; id: number; type: NodeId; cx: number; cz: number; size: number; x: number; z: number; amount: number; max: number; v: number; dead: boolean; hitAt: number; seen: boolean; /** Сколько секунд место находки уже удерживают. */ held: number }
+export interface ResNode { kind: 'node'; id: number; type: NodeId; cx: number; cz: number; size: number; x: number; z: number; amount: number; max: number; v: number; dead: boolean; hitAt: number; seen: boolean; /** Сколько секунд место находки уже удерживают. */ held: number; /** Чья это туша и как она лежит. */ game?: GameId; dir?: number; stag?: boolean }
 export type Entity = Unit | Building | ResNode;
 export interface Projectile { id: number; type: Shot; x0: number; y0: number; z0: number; x1: number; z1: number; t: number; dur: number; target: number; dmg: number; owner: number; src: number; splash: number; bonusB: number; siege: boolean; fire?: boolean }
 /** Чем стреляют: стрела, камень катапульты, пушечное ядро, камень из пращи. */
-export type Shot = 'arrow' | 'boulder' | 'ball' | 'stone' | 'light';
+export type Shot = 'arrow' | 'spear' | 'boulder' | 'ball' | 'stone' | 'light';
 /** Дымовая завеса Антона. */
 export interface Cloud { x: number; z: number; r: number; from: number; until: number; owner: number }
 export interface Player {
@@ -83,7 +86,7 @@ export type GameEvent =
   | { t: 'trained'; u: Unit } | { t: 'tech'; id: TechId; owner: number } | { t: 'attacked'; x: number; z: number; owner: number } | { t: 'loot'; x: number; z: number; owner: number; text: string }
   | { t: 'deposit'; x: number; z: number; owner: number; res: Res; n: number } | { t: 'defeat'; owner: number } | { t: 'end'; win: boolean } | { t: 'placed'; b: Building }
   | { t: 'spotted'; n: ResNode } | { t: 'find'; id: FindId; owner: number; x: number; z: number } | { t: 'lore'; b: Building } | { t: 'skill'; u: Unit }
-  | { t: 'beasts'; u: Unit } | { t: 'growl'; u: Unit } | { t: 'scent'; x: number; z: number; what: 'chest' | 'camp' } | { t: 'rush'; x: number; z: number } | { t: 'tamed'; u: Unit; owner: number } | { t: 'penned'; b: Building; id: BeastId } | { t: 'note'; owner: number; text: string } | { t: 'blaze'; x: number; z: number } | { t: 'boarded'; u: Unit; ship: Unit } | { t: 'drowned'; ship: Unit; n: number }
+  | { t: 'beasts'; u: Unit } | { t: 'growl'; u: Unit } | { t: 'herd'; u: Unit } | { t: 'scent'; x: number; z: number; what: 'chest' | 'camp' } | { t: 'rush'; x: number; z: number } | { t: 'tamed'; u: Unit; owner: number } | { t: 'penned'; b: Building; id: BeastId } | { t: 'note'; owner: number; text: string } | { t: 'blaze'; x: number; z: number } | { t: 'boarded'; u: Unit; ship: Unit } | { t: 'drowned'; ship: Unit; n: number }
   | { t: 'levelup'; owner: number; id: ChampId; lvl: number } | { t: 'learned'; owner: number; id: SkillId } | { t: 'month'; u: Unit } | { t: 'saved'; u: Unit } | { t: 'bite'; from: Unit; to: Unit } | { t: 'tuned'; b: Building }
   /** Огненная стрела полетела освещать место. */ | { t: 'flare'; b: Building; f: Flare }
   /** Наступили новые сутки; month: вместе с ними новый месяц. */ | { t: 'day'; date: GameDate; month: boolean }
@@ -92,7 +95,7 @@ export type GameEvent =
 export interface GameOptions { map: string; seed: number; opponents: number; difficulty: Difficulty; humanAi?: boolean; mission?: MissionStart; /** Размер карты; размер в миссии задаёт её описание (wide). */ size?: MapSize; /** Главный герой игрока. В миссии его выводит сам сценарий через addHero. */ champ?: ChampState }
 
 export class World {
-  readonly map: MapData; readonly n: number; readonly rng: Rng; readonly pf: PathFinder;
+  readonly map: MapData; readonly n: number; rng: Rng; readonly pf: PathFinder;
   time = 0; tickNo = 0; private nextId = 1;
   units: Unit[] = []; buildings: Building[] = []; nodes: ResNode[] = []; projectiles: Projectile[] = []; players: Player[] = [];
   byId = new Map<number, Entity>(); occ: Int32Array;
@@ -126,19 +129,19 @@ export class World {
       if (isAi) this.players[p].ai = new Ai(this, p, diff);
     }
     if (opt.mission) { this.mission = new Mission(this, opt.mission); /* пока порт закрыт, рыба и купцы только сбивали бы с толку */ if (this.locked(0, 'port')) for (const q of this.nodes.filter((k) => NODES[k.type].sea)) this.removeNode(q); } else for (const c of this.map.camps) { const b = this.addBuilding('camp', BANDIT, c.x, c.z, true); for (let i = 0; i < 4; i++) { const a = (i / 4) * 6.283 + 0.7; const u = this.addUnit('bandit', BANDIT, c.x + 1.5 + Math.cos(a) * 2.6, c.z + 1.5 + Math.sin(a) * 2.6); u.camp = b.id; } }
-    if (!opt.mission) { this.placeSites(); this.placeBeasts(); if (opt.champ) { const s = this.map.starts[0]; this.addHero(0, { ...opt.champ, skills: [...opt.champ.skills] }, s.x + 0.5, s.z + 5); } }
+    if (!opt.mission) { this.placeSites(); this.placeBeasts(); this.placeHerds(); if (opt.champ) { const s = this.map.starts[0]; this.addHero(0, { ...opt.champ, skills: [...opt.champ.skills] }, s.x + 0.5, s.z + 5); } }
     this.recount(); this.updateFog();
   }
 
   // ---------- создание и удаление ----------
   addNode(type: NodeId, cx: number, cz: number, v: number, amount = NODES[type].amount): ResNode {
     const d = NODES[type]; const q: ResNode = { kind: 'node', id: this.nextId++, type, cx, cz, size: d.size, x: cx + d.size / 2, z: cz + d.size / 2, amount, max: amount, v, dead: false, hitAt: -9, seen: false, held: 0 };
-    this.nodes.push(q); this.byId.set(q.id, q); this.mark(cx, cz, d.size, q.id, type === 'chest' ? 1 : 0); return q;
+    this.nodes.push(q); this.byId.set(q.id, q); this.mark(cx, cz, d.size, q.id, type === 'chest' || type === 'carcass' ? 1 : 0); return q;
   }
   addUnit(type: UnitId, owner: number, x: number, z: number, def = UNITS[type]): Unit {
     const u: Unit = {
       kind: 'unit', id: this.nextId++, type, def, owner, x, z, px: x, pz: z, dir: this.rng.range(0, 6.28), hp: def.hp, maxHp: def.hp, order: null, queue: [], path: null, pi: 0, pathOk: true, pathKey: '', waiting: false, stuck: 0, lastX: x, lastZ: z, cap: 0,
-      target: 0, cd: 0, swing: -1, act: 'idle', actT: 0, hold: false, homeX: x, homeZ: z, scan: this.rng.next() * 0.5, carry: 0, carryRes: null, lastNode: 0, lastRes: null, dead: false, hurtAt: -9, camp: 0, burn: 0, burnBy: -1, bold: false, kept: 0, saved: false, guarded: 0, stun: 0, ready: 0, tamed: 0, calm: 0, wanted: 0, roam: 0, goal: -1, care: 1, rush: false, armed: false, light: 0, blessed: 0, cargo: [], job: null, gx: x, gz: z,
+      target: 0, cd: 0, swing: -1, act: 'idle', actT: 0, hold: false, homeX: x, homeZ: z, scan: this.rng.next() * 0.5, carry: 0, carryRes: null, lastNode: 0, lastRes: null, dead: false, hurtAt: -9, camp: 0, burn: 0, burnBy: -1, bold: false, kept: 0, saved: false, guarded: 0, stun: 0, ready: 0, tamed: 0, calm: 0, wanted: 0, roam: 0, goal: -1, care: 1, prey: 0, meat: false, rush: false, armed: false, light: 0, blessed: 0, cargo: [], job: null, gx: x, gz: z,
     };
     if (type === 'worker') u.hp = u.maxHp = def.hp + MILITIA.hp[this.militia(owner)]; else if (this.soldier(def) && this.players[owner]?.techs.has('elite')) u.hp = u.maxHp = Math.round(def.hp * (1 + SCI.elite)); else if (def.naval && this.players[owner]?.techs.has('hulls')) u.hp = u.maxHp = Math.round(def.hp * (1 + FLEET.hulls));
     for (const [k, [t, n]] of Object.entries(CRAFT.hp) as [TechId, [UnitId, number]][]) if (t === type && this.studied(owner, k)) u.hp = u.maxHp = Math.round(u.maxHp * (1 + n));
@@ -214,7 +217,7 @@ export class World {
   private team = [0, 1, 2, 3, 4, 5, 6, NEUTRAL, BANDIT, BANDIT];
   ally(a: number, b: number) { this.team[a] = this.team[b]; }
   friends(a: number, b: number) { return this.team[a] === this.team[b]; }
-  hostile(a: number, b: number) { return a !== NEUTRAL && b !== NEUTRAL && this.team[a] !== this.team[b]; }
+  hostile(a: number, b: number) { return a !== NEUTRAL && b !== NEUTRAL && a !== HERD && b !== HERD && this.team[a] !== this.team[b]; }
   canAfford(p: number, c: Cost, k = 1) { const r = this.players[p].res; return RES.every((q) => r[q] >= (c[q] ?? 0) * k); }
   private pay(p: number, c: Cost, k = 1) { for (const q of RES) this.players[p].res[q] -= (c[q] ?? 0) * k; }
   rectDist(x: number, z: number, e: { cx: number; cz: number; size: number }) { const dx = Math.max(e.cx - x, 0, x - e.cx - e.size), dz = Math.max(e.cz - z, 0, z - e.cz - e.size); return Math.hypot(dx, dz); }
@@ -286,7 +289,7 @@ export class World {
     const s = this.nearestFree(e.x, e.z, u.owner, undefined, u.def.naval); return s && { t: 'move', x: s.x, z: s.z };
   }
   private begin(u: Unit, o: Order | null) {
-    u.order = o; u.target = 0; u.path = null; u.pathKey = ''; u.waiting = false; u.stuck = 0; if (u.swing >= 0 && u.type !== 'catapult') u.swing = -1; if (o) u.hold = false; if (o && u.armed && (o.t === 'gather' || o.t === 'build' || o.t === 'return')) { u.armed = false; u.job = null; }
+    u.order = o; u.target = 0; u.path = null; u.pathKey = ''; u.waiting = false; u.stuck = 0; if (u.swing >= 0 && u.type !== 'catapult') u.swing = -1; if (o) { u.hold = false; u.prey = 0; } if (o && u.armed && (o.t === 'gather' || o.t === 'hunt' || o.t === 'build' || o.t === 'return')) { u.armed = false; u.job = null; }
     if (o && (o.t === 'move' || o.t === 'amove')) { u.homeX = o.x; u.homeZ = o.z; } else if (!o) { u.homeX = u.x; u.homeZ = u.z; }
   }
   private next(u: Unit) { this.begin(u, u.queue.shift() ?? null); if (!u.order) u.cap = 0; }
@@ -440,7 +443,7 @@ export class World {
     u.px = u.x; u.pz = u.z; if (u.cd > 0) u.cd -= DT;
     if (u.swing >= 0) { const before = u.swing; u.swing += DT; const w = WINDUP[u.type]; if (before < w && u.swing >= w) this.strike(u); if (u.swing >= Math.max(w + 0.25, this.reload(u) * 0.9)) u.swing = -1; else { const t = this.byId.get(u.target); if (t) this.face(u, t.x, t.z); if (u.def.projectile || u.swing < w) return; } }
     if (u.stun > this.time) { u.swing = -1; this.setAct(u, 'idle'); return; }
-    if (u.type === 'worker' && !u.armed && u.target && u.order?.t !== 'attack' && this.rebuff(u)) return;
+    if (u.type === 'worker' && !u.armed && u.target && u.order?.t !== 'attack' && u.order?.t !== 'hunt' && this.rebuff(u)) return;
     const o = u.order; if (!o) { this.idle(u); return; }
     switch (o.t) {
       case 'move': this.go(u, { x0: o.x | 0, z0: o.z | 0, x1: o.x | 0, z1: o.z | 0 }, 0, `m${o.x.toFixed(1)}:${o.z.toFixed(1)}`); if (this.follow(u)) this.next(u); break;
@@ -451,7 +454,7 @@ export class World {
       case 'attack': { const t = this.byId.get(o.id); if (!t || t.kind === 'node') { this.next(u); break; } u.target = t.id; if (!this.fight(u, t)) this.next(u); break; }
       case 'gather': this.gather(u, o.id); break;
       case 'tame': this.tame(u, o.id); break;
-      case 'scout': this.scout(u); break;
+      case 'scout': this.scout(u); break; case 'hunt': this.hunt(u, o.id); break;
       case 'pen': this.enterPen(u, o.id); break;
       case 'return': this.deliver(u); break;
       case 'build': this.construct(u, o.id); break;
@@ -462,7 +465,7 @@ export class World {
   }
   private idle(u: Unit) {
     this.setAct(u, 'idle'); if ((u.def.naval && !u.def.atk) || u.type === 'cart') return; if (u.type === 'worker' && !u.armed) { if (!u.hold && (this.tickNo + u.id) % 20 === 0 && this.players[u.owner] && !this.players[u.owner].ai) { const b = this.nextWorn(u); if (b) this.mendWith([u], b, true); } return; }
-    if (u.owner === WILD && this.wild(u)) return;
+    if (u.owner === HERD) { this.graze(u); return; } if (u.owner === WILD) { this.wild(u); return; }
     if ((u.target || !this.players[u.owner] || !isScout(u.type)) && this.engage(u)) return; const d = Math.hypot(u.x - u.homeX, u.z - u.homeZ);
     if (!u.hold && d > 4) { this.go(u, { x0: u.homeX | 0, z0: u.homeZ | 0, x1: u.homeX | 0, z1: u.homeZ | 0 }, 1.5, `h${u.homeX | 0}:${u.homeZ | 0}`); if (this.follow(u)) { u.homeX = u.x; u.homeZ = u.z; } } else if (u.path) { u.path = null; u.pathKey = ''; }
   }
@@ -491,7 +494,7 @@ export class World {
   }
   private nearestBuilding(u: Unit, r: number) { let best: Building | undefined, bd = r; for (const b of this.buildings) { if (!this.hostile(u.owner, b.owner) || b.type === 'camp') continue; const d = this.rectDist(u.x, u.z, b); if (d < bd) { bd = d; best = b; } } return best; }
   private fight(u: Unit, t: Unit | Building): boolean {
-    if (!this.hostile(u.owner, t.owner) || !this.canReach(u, t)) return false; const range = this.rangeOf(u), d = this.distTo(u, t);
+    if ((!this.hostile(u.owner, t.owner) && t.owner !== HERD) || !this.canReach(u, t)) return false; const range = this.rangeOf(u), d = this.distTo(u, t);
     if (d <= range + (t.kind === 'building' ? 0.45 : 0.05)) {
       if (u.def.minRange && d < u.def.minRange && !(u.def.naval && t.kind === 'building')) { return false; }
       u.path = null; u.pathKey = ''; u.waiting = false; this.face(u, t.x, t.z); if (u.type === 'boar' && u.act === 'walk' && this.players[u.owner]) u.rush = this.time - u.actT > GIFT.rush.run; this.setAct(u, 'attack'); if (u.cd <= 0 && u.swing < 0) { u.swing = 0; u.cd = this.reload(u); } return true;
@@ -504,7 +507,7 @@ export class World {
   atkOf(u: Unit) { if (u.def.cls === 'beast') return this.fangs(u); const t = this.players[u.owner]?.techs; if (!t) return u.def.atk; const r = u.def.cls; if (u.type === 'worker') return u.def.atk + MILITIA.atk[this.militia(u.owner)]; if (r === 'ship') return u.def.atk + (u.def.projectile === 'arrow' ? (t.has('arrows1') ? 1 : 0) + (t.has('arrows2') ? 1 : 0) + (t.has('ballistas') ? FLEET.ballistas.atk : 0) : 0); if (r === 'siege' || isCivil(u.def)) return u.def.atk; return u.def.atk + (isChamp(u.type) ? this.growth(u, GROW.atk) : 0) + (u.bold ? 3 : 0) + (u.type === 'cavalry' && t.has('lances') ? CRAFT.lances : 0) + (this.players[u.owner].paths.has('edge') ? PATH.edge : 0) + (this.has(u.owner, 'banner') ? 2 : 0) + (u.def.projectile === 'arrow' ? (t.has('arrows1') ? 2 : 0) + (t.has('arrows2') ? 3 : 0) : (t.has('blades1') ? 3 : 0) + (t.has('blades2') ? 4 : 0)); }
   armorOf(u: Unit, pierce: boolean) { const t = this.players[u.owner]?.techs; return (pierce ? u.def.pierce : u.def.armor) + (t && !isCivil(u.def) && u.def.cls !== 'siege' && u.def.cls !== 'beast' && u.def.cls !== 'ship' ? (t.has('armor1') ? 2 : 0) + (t.has('armor2') ? 2 : 0) : 0) + (this.shoulder(u) ? MILITIA.wall.armor : 0) + (pierce && (u.type === 'spearman' || u.type === 'swordsman') && t?.has('shields') ? CRAFT.shields : 0) + (u.blessed > this.time ? PATH.bless : 0) + (u.guarded > this.time ? HERO.friend : 0); }
   private strike(u: Unit) {
-    const t = this.byId.get(u.target); if (!t || t.kind === 'node') return; const atk = this.atkOf(u); if (u.type === 'fireship') { this.blaze(u); return; } if (this.lost(u)) return;
+    const t = this.byId.get(u.target); if (!t || t.kind === 'node') return; if (u.order?.t === 'hunt') { if (t.kind === 'unit') this.shoot('spear', u.x, 0.9, u.z, t, HUNT.dmg, u.owner, u.id); return; } const atk = this.atkOf(u); if (u.type === 'fireship') { this.blaze(u); return; } if (this.lost(u)) return;
     if (u.def.projectile) for (let i = 0; i < (u.def.volley ?? 1); i++) this.shoot(u.def.projectile, u.x + (i ? this.rng.range(-0.5, 0.5) : 0), u.def.projectile === 'boulder' ? 1.6 : u.type === 'cog' ? 1.7 : 0.8, u.z + (i ? this.rng.range(-0.5, 0.5) : 0), t, atk + (t.kind === 'unit' ? u.def.bonus?.[t.def.cls] ?? 0 : 0), u.owner, u.id, (u.def.splash ?? 0) + (u.type === 'catapult' && this.studied(u.owner, 'grapeshot') ? CRAFT.grapeshot : 0), (u.def.bonus?.building ?? 0) + (u.def.cls === 'siege' && this.players[u.owner]?.techs.has('siegecraft') ? SCI.siege.building : 0), u.def.projectile === 'boulder'); if (u.def.projectile) return;
     if (this.distTo(u, t) > u.def.range + 1.1) return;
     const rush = u.rush; u.rush = false; if (u.type === 'bear' && this.players[u.owner]) this.near(t.x, t.z, GIFT.sweep.r + 1, (o) => { if (o !== t && this.hostile(u.owner, o.owner) && !o.def.naval && !this.spared(u, o) && Math.hypot(o.x - t.x, o.z - t.z) < GIFT.sweep.r + o.def.radius) this.hurt(o, atk * GIFT.sweep.part - this.armorOf(o, false), u.owner, u.id); });
@@ -512,22 +515,22 @@ export class World {
     else { this.damageB(t, atk * 0.4 + (u.def.bonus?.building ?? 0) - (BUILD_ARMOR[t.type] ?? 2), u.owner); this.events.push({ t: 'hit', x: u.x, z: u.z, metal: false }); const s = t.def.spikes; /* шипы ранят, но тревогу у хозяина воина не поднимают */ if (s && t.done && !t.dead) { if (u.hp > s) u.hp -= s; else this.hurt(u, s, t.owner, 0); } }
   }
   private shoot(type: Shot, x: number, y: number, z: number, t: Unit | Building, dmg: number, owner: number, src: number, splash = 0, bonusB = 0, siege = false) {
-    const d = Math.hypot(t.x - x, t.z - z); const sp = type === 'arrow' ? 15 : type === 'light' ? 13 : type === 'stone' ? 12 : type === 'ball' ? 19 : 8.5; let tx = t.x, tz = t.z; if (t.kind === 'building') { tx = Math.max(t.cx + 0.3, Math.min(t.cx + t.size - 0.3, x)); tz = Math.max(t.cz + 0.3, Math.min(t.cz + t.size - 0.3, z)); }
+    const d = Math.hypot(t.x - x, t.z - z); const sp = type === 'arrow' ? 15 : type === 'light' || type === 'spear' ? 13 : type === 'stone' ? 12 : type === 'ball' ? 19 : 8.5; let tx = t.x, tz = t.z; if (t.kind === 'building') { tx = Math.max(t.cx + 0.3, Math.min(t.cx + t.size - 0.3, x)); tz = Math.max(t.cz + 0.3, Math.min(t.cz + t.size - 0.3, z)); }
     this.projectiles.push({ id: this.nextId++, type, x0: x, y0: this.height(x, z) + y, z0: z, x1: tx, z1: tz, t: 0, dur: Math.max(0.15, d / sp), target: t.id, dmg, owner, src, splash, bonusB, siege }); this.events.push({ t: 'shoot', x, z, type });
   }
   private updateProjectiles() {
     for (const p of this.projectiles) {
-      p.t += DT; const t = this.byId.get(p.target); if ((p.type === 'arrow' || p.type === 'stone' || p.type === 'light') && t?.kind === 'unit') { p.x1 = t.x; p.z1 = t.z; } if (p.t < p.dur) continue;
+      p.t += DT; const t = this.byId.get(p.target); if ((p.type === 'arrow' || p.type === 'spear' || p.type === 'stone' || p.type === 'light') && t?.kind === 'unit') { p.x1 = t.x; p.z1 = t.z; } if (p.t < p.dur) continue;
       if (p.splash) {
         this.events.push({ t: 'impact', x: p.x1, z: p.z1 }); this.near(p.x1, p.z1, p.splash, (u) => { if (this.hostile(u.owner, p.owner) && Math.hypot(u.x - p.x1, u.z - p.z1) < p.splash + u.def.radius) this.hurt(u, p.dmg - this.armorOf(u, true) * 0.5, p.owner, p.src); });
         for (const b of [...this.buildings]) if ((this.hostile(b.owner, p.owner) && this.rectDist(p.x1, p.z1, b) < 0.4) || (b.sacred && this.rectDist(p.x1, p.z1, b) < p.splash)) this.damageB(b, p.dmg + p.bonusB, p.owner);
-      } else if (t?.kind === 'unit' && p.type === 'arrow' && this.clouds.length && this.smoked(t.x, t.z, t.owner, true) && this.rng.next() < HERO.smoke.cover) { /* стрела ушла в дым */ } else if (t?.kind === 'unit') { this.hurt(t, p.dmg - this.armorOf(t, true), p.owner, p.src); if (p.fire && !t.dead) { t.burn = this.time + FIRE.sec; t.burnBy = p.owner; } this.events.push({ t: 'hit', x: t.x, z: t.z, metal: false }); } else if (t?.kind === 'building') this.damageB(t, p.dmg * 0.25 - 1, p.owner);
+      } else if (t?.kind === 'unit' && p.type === 'arrow' && this.clouds.length && this.smoked(t.x, t.z, t.owner, true) && this.rng.next() < HERO.smoke.cover) { /* стрела ушла в дым */ } else if (t?.kind === 'unit') { this.hurt(t, p.dmg - this.armorOf(t, true), p.owner, p.src); if (p.fire && !t.dead) { t.burn = this.time + FIRE.sec; t.burnBy = p.owner; } if (t.owner !== HERD) this.events.push({ t: 'hit', x: t.x, z: t.z, metal: false }); } else if (t?.kind === 'building') this.damageB(t, p.dmg * 0.25 - 1, p.owner);
     }
     this.projectiles = this.projectiles.filter((p) => p.t < p.dur);
   }
   private alert(x: number, z: number, owner: number) { if (owner === 0 && this.time - this.alertAt > 14) { this.alertAt = this.time; this.events.push({ t: 'attacked', x, z, owner }); } this.players[owner]?.ai?.onAttacked(x, z); }
   private hurt(u: Unit, dmg: number, by: number, src: number) {
-    if (u.dead) return; u.hp -= Math.max(1, dmg); u.hurtAt = this.time; this.alert(u.x, u.z, u.owner);
+    if (u.dead) return; u.hp -= Math.max(1, dmg); u.hurtAt = this.time; if (u.owner === HERD) { const s = this.unit(src); this.scare(u.camp, s ?? u); if (u.hp <= 0) this.fell(u); return; } this.alert(u.x, u.z, u.owner);
     if (u.hp <= 0 && u.kept > this.time && !u.saved) { u.saved = true; u.hp = u.maxHp / 3; this.events.push({ t: 'saved', u }); }
     if (u.hp <= 0) { this.credit(by, u); this.kill(u); const k = this.players[by]; if (k) k.stats.killed++; if (k && u.owner === WILD) { const n = BEASTS[u.type as BeastId].meat; k.res.food += n; this.events.push({ t: 'deposit', x: u.x, z: u.z, owner: by, res: 'food', n }); } return; }
     const s = this.unit(src); if (s && !u.target && (!u.hold || !this.fights(u)) && !(u.def.naval && !u.def.projectile) && u.type !== 'cart' && this.answers(u) && this.canReach(u, s) && this.distTo(u, s) < (u.type === 'worker' && !u.armed ? MILITIA.leash : 14)) { u.target = s.id; if (!this.fights(u)) u.hold = false; u.gx = u.x; u.gz = u.z; u.pathKey = ''; }
@@ -601,17 +604,17 @@ export class World {
     this.goEntity(u, e, 1.0); if (this.follow(u) && this.rectDist(u.x, u.z, e) > 1.0) { u.pathKey = ''; if (!u.pathOk || ++u.stuck > 12) this.next(u); }
   }
   private gather(u: Unit, id: number) {
-    const e = this.byId.get(id); if (u.def.naval) { if (e?.kind === 'node') this.sail(u, e); else this.next(u); return; } const cap = this.capOf(u); if (e?.kind === 'node') {
+    const e = this.byId.get(id); if (u.def.naval) { if (e?.kind === 'node') this.sail(u, e); else this.next(u); return; } if (e?.kind === 'node') {
       if (!isOre(e.type)) { this.goEntity(u, e, 1); if (this.follow(u)) this.next(u); return; }
       const res = NODES[e.type].res; u.lastRes = res; u.lastNode = id; if (u.carry > 0 && u.carryRes !== res) { u.carry = 0; }
-      if (u.carry >= cap) { this.deliver(u); return; }
+      const meat = e.type === 'carcass', cap = this.capOf(u) * (meat ? HUNT.load : 1); u.meat = meat; if (u.carry >= cap) { this.deliver(u); return; }
       const max = e.type === 'tree' ? 3 : e.type === 'berries' ? 3 : 7;
-      if (this.rectDist(u.x, u.z, e) <= 1.0) { u.path = null; u.pathKey = ''; this.work(u, e.x, e.z, res === 'wood' ? 'chop' : res === 'food' ? 'farm' : 'mine'); u.carryRes = res; const k = Math.min(e.amount, this.rate(u, GATHER[res], res) * DT, cap - u.carry); u.carry += k; e.amount -= k * this.wear(u.owner, e, res); e.hitAt = this.time; if (e.amount <= 0.001) { this.events.push({ t: 'fell', n: e }); this.removeNode(e); if (u.carry < 4) this.retask(u, res, e.x, e.z); } return; }
+      if (this.rectDist(u.x, u.z, e) <= 1.0) { u.path = null; u.pathKey = ''; this.work(u, e.x, e.z, res === 'wood' ? 'chop' : res === 'food' ? 'farm' : 'mine'); u.carryRes = res; const k = Math.min(e.amount, this.rate(u, GATHER[res], res) * (meat ? HUNT.carve : 1) * DT, cap - u.carry); u.carry += k; e.amount -= k * this.wear(u.owner, e, res); e.hitAt = this.time; if (e.amount <= 0.001) { this.events.push({ t: 'fell', n: e }); this.removeNode(e); if (u.carry < 4) this.retask(u, res, e.x, e.z); } return; }
       if (this.tickNo % 20 === u.id % 20 && this.usersOf(id, u.id) >= max) { const alt = this.findNode(u.owner, e.x, e.z, res, 10, u); if (alt && alt.id !== id) { u.order = { t: 'gather', id: alt.id }; u.pathKey = ''; } }
       this.goEntity(u, e, 1.0); if (this.follow(u) && this.rectDist(u.x, u.z, e) > 1.0) { if (u.stuck > 1 || !u.pathOk) { const alt = this.findNode(u.owner, u.x, u.z, res, 14, u, id); if (alt) { u.order = { t: 'gather', id: alt.id }; u.pathKey = ''; u.stuck = 0; } else this.next(u); } else { u.pathKey = ''; u.stuck++; } } return;
     }
     if (e?.kind === 'building' && e.type === 'farm' && e.owner === u.owner) {
-      if (!e.done) { this.construct(u, id); return; } u.lastRes = 'food'; u.lastNode = id; if (u.carry > 0 && u.carryRes !== 'food') u.carry = 0; if (u.carry >= cap) { this.deliver(u); return; }
+      const cap = this.capOf(u); u.meat = false; if (!e.done) { this.construct(u, id); return; } u.lastRes = 'food'; u.lastNode = id; if (u.carry > 0 && u.carryRes !== 'food') u.carry = 0; if (u.carry >= cap) { this.deliver(u); return; }
       if (this.tickNo % 20 === u.id % 20 && this.units.some((o) => o !== u && o.owner === u.owner && o.order?.t === 'gather' && o.order.id === id && o.id < u.id)) { const f = this.freeFarm(u.owner, e.x, e.z, u); if (f) { u.order = { t: 'gather', id: f.id }; u.pathKey = ''; } else this.retask(u, 'food', e.x, e.z); return; }
       if (this.rectDist(u.x, u.z, e) <= 0.02 && (!u.path || u.pi >= u.path.length)) { this.work(u, e.x, e.z, 'farm'); u.carryRes = 'food'; u.carry = Math.min(cap, u.carry + this.rate(u, FARM_RATE, 'food') * e.rich * (e.rich > 1 && this.studied(u.owner, 'manure') ? CRAFT.manure : 1) * (this.has(u.owner, 'chalice') ? CHALICE : 1) * (e.def.yield ?? 1) * this.tuning(e, 'work') * (this.players[u.owner].techs.has('rotation') ? SCI.rotation : 1) * DT); return; }
       const k = ((this.time / 20) | 0) + u.id, sx = e.cx + (k % 3), sz = e.cz + (((k * 7) / 3 | 0) % 3); if (!u.path && !u.waiting) this.go(u, { x0: sx, z0: sz, x1: sx, z1: sz }, 0, `f${id}:${sx}:${sz}`); if (this.follow(u)) u.path = null; return;
@@ -632,6 +635,7 @@ export class World {
   private reachable(q: { cx: number; cz: number; size: number }, owner: number, land = 0) { for (let j = q.cz - 1; j <= q.cz + q.size; j++) for (let i = q.cx - 1; i <= q.cx + q.size; i++) if (this.canPass(j * this.n + i, owner) && (!land || this.land[j * this.n + i] === land)) return true; return false; }
   private freeFarm(owner: number, x: number, z: number, u: Unit) { let best: Building | undefined, bd = 16; for (const b of this.buildings) if (b.owner === owner && b.type === 'farm') { const d = Math.hypot(b.x - x, b.z - z); if (d < bd && this.usersOf(b.id, u.id) === 0) { bd = d; best = b; } } return best; }
   private retask(u: Unit, res: Res, x: number, z: number) {
+    if (res === 'food' && u.prey && this.chase(u)) return;
     const n = this.findNode(u.owner, x, z, res, 13, u) ?? (res === 'food' ? this.freeFarm(u.owner, x, z, u) : undefined); if (n) { u.order = { t: 'gather', id: n.id }; u.pathKey = ''; u.path = null; u.stuck = 0; } else if (u.carry > 0.5) { u.order = { t: 'return' }; u.pathKey = ''; } else this.next(u);
   }
   dropFor(owner: number, res: Res, x: number, z: number, u?: Unit) { const sea = u?.def.naval ? this.body[this.cell(u.x, u.z)] : 0; let best: Building | undefined, bd = 1e9; for (const b of this.buildings) if (b.owner === owner && b.done && b.def.drop?.includes(res === 'gold' && sea ? 'food' : res) && (!sea || b.body === sea)) { const d = this.rectDist(x, z, b); if (d < bd) { bd = d; best = b; } } return best; }
@@ -993,6 +997,50 @@ export class World {
     }
   }
 
+  // ---------- стада и охота ----------
+  private placeHerds() {
+    const open = this.wilds(), dens = new Map<number, { x: number; z: number }>(); for (const u of this.units) if (u.owner === WILD) dens.set(u.camp, { x: u.homeX, z: u.homeZ });
+    const away = [...this.sites, ...this.buildings.filter((b) => b.type === 'camp'), ...dens.values()], rng = this.rng; this.rng = new Rng(this.opt.seed ^ 0x6a3e); /* свой генератор: расклад остальной партии не меняется */
+    for (const h of herds(this.n, open, this.map.starts.slice(0, this.players.length), away, this.map.info.biome, this.opt.seed)) this.addHerd(h.type, h.x, h.z, h.n); this.rng = rng;
+  }
+  /** Выпустить стадо. Сценарий миссии может вызвать это сам. */
+  addHerd(type: GameId, x: number, z: number, n = HERDS[type].n): Unit[] {
+    const herd = this.nextId++, out: Unit[] = []; for (let i = 0; i < n; i++) { const a = i * 2.4, r = 0.5 + Math.sqrt(i) * 1.1, s = this.nearestFree(x + Math.cos(a) * r, z + Math.sin(a) * r, HERD); if (!s) continue; const u = this.addUnit(type, HERD, s.x, s.z); u.camp = herd; u.homeX = x; u.homeZ = z; u.gx = x; u.gz = z; u.roam = this.time + 1 + i * 1.7; out.push(u); } return out;
+  }
+  /** Прямая дорога от животного в сторону a, не длиннее r. */
+  private dash(u: Unit, a: number, r: number) { let x = u.x, z = u.z, k = 0.5; for (; k <= r; k += 0.5) { const X = u.x + Math.cos(a) * k, Z = u.z + Math.sin(a) * k; if (!this.canPass(this.cell(X, Z), HERD)) break; x = X; z = Z; } return { x, z, r: k - 0.5 }; }
+  /** Пасётся: щиплет траву, понемногу переходит и следит, не подошёл ли кто слишком близко. */
+  private graze(u: Unit) {
+    const type = u.type as GameId; if (this.tickNo % 8 === u.id % 8) {
+      if (!this.met.has(type) && this.players[0] && !this.players[0].ai && this.isVisible(u.x, u.z)) { this.met.add(type); this.events.push({ t: 'herd', u }); }
+      if (u.calm < this.time) { let by: Unit | null = null, bd = HERDS[type].shy; this.near(u.x, u.z, bd, (o) => { if (o.owner === HERD || o.def.naval) return; const d = Math.hypot(o.x - u.x, o.z - u.z); if (d < bd) { bd = d; by = o; } }); if (by) this.scare(u.camp, by); }
+    }
+    if (u.path) { u.cap = u.calm > this.time ? (u.hp < u.maxHp ? u.def.speed * HUNT.limp : 0) : HUNT.graze; if (this.follow(u) || u.stuck > 2) { u.path = null; u.stuck = 0; } return; }
+    if (this.time < u.roam) return; u.roam = this.time + 5 + ((u.id * 7 + this.tickNo) % 90) / 10; const back = Math.hypot(u.x - u.homeX, u.z - u.homeZ) > 3.5, a = back ? Math.atan2(u.homeZ - u.z, u.homeX - u.x) : ((u.id * 137 + this.tickNo) % 628) / 100, d = this.dash(u, a, back ? 4 : 2.2); if (d.r > 0.6) { u.path = [d.x, d.z]; u.pi = 0; }
+  }
+  /** Стадо срывается с места и бежит прочь, но родных мест совсем не покидает. */
+  private scare(herd: number, by: { x: number; z: number }) {
+    const l = this.units.filter((o) => o.owner === HERD && o.camp === herd && !o.dead); if (!l.length || l[0].calm > this.time + 1.5) return; const mx = l.reduce((s, o) => s + o.x, 0) / l.length, mz = l.reduce((s, o) => s + o.z, 0) / l.length; let to = { x: mx, z: mz }, best = -1e9;
+    for (let i = 0; i < 16; i++) { const a = i * 0.3927, lead = this.dash(l[0], a, HUNT.run), out = Math.max(0, Math.hypot(lead.x - l[0].gx, lead.z - l[0].gz) - HUNT.far), s = Math.hypot(lead.x - by.x, lead.z - by.z) - out * 1.5; if (s > best) { best = s; to = lead; } }
+    for (const o of l) { const x = to.x + (o.x - mx) * 0.6, z = to.z + (o.z - mz) * 0.6, L = Math.hypot(x - o.x, z - o.z), d = this.dash(o, Math.atan2(z - o.z, x - o.x), L); o.homeX = to.x; o.homeZ = to.z; o.calm = this.time + 3.5; o.roam = this.time + 5; o.stuck = 0; if (d.r > 0.4) { o.path = [d.x, d.z]; o.pi = 0; } }
+  }
+  /** Животное добыто: на его месте остаётся туша, мясо с неё носят крестьяне. */
+  private fell(u: Unit) {
+    this.kill(u); let c = -1, bd = 1e9; const n = this.n, X = u.x | 0, Z = u.z | 0; for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { const x = X + i, z = Z + j, d = Math.hypot(x + 0.5 - u.x, z + 0.5 - u.z), k = z * n + x; if (x > 0 && z > 0 && x < n && z < n && d < bd && !this.occ[k] && this.canPass(k, HERD)) { bd = d; c = k; } } if (c < 0) return;
+    const q = this.addNode('carcass', c % n, (c / n) | 0, 0.5, HERDS[u.type as GameId].meat); q.game = u.type as GameId; q.dir = u.dir; q.stag = u.id % 5 < 2; if (bd < 0.75) { q.x = u.x; q.z = u.z; } q.seen = !!this.explored[c];
+  }
+  /** Следующее животное того же стада. @returns true, если охота продолжается. */
+  private chase(u: Unit): boolean {
+    let best: Entity | undefined, bd = 45; for (const q of this.nodes) if (q.type === 'carcass' && !q.dead && this.usersOf(q.id, u.id) < HUNT.crew) { const d = Math.hypot(q.x - u.x, q.z - u.z); if (d < Math.min(bd, 14)) { bd = d; best = q; } }
+    if (!best) for (const o of this.units) if (o.owner === HERD && o.camp === u.prey) { const d = Math.hypot(o.x - u.x, o.z - u.z) - (o.hp < o.maxHp ? 6 : 0); if (d < bd) { bd = d; best = o; } } if (!best) { u.prey = 0; return false; }
+    if (best.kind === 'unit' && u.carry >= this.capOf(u) * 0.7 && u.carryRes === 'food') u.order = { t: 'return' }; else u.order = best.kind === 'unit' ? { t: 'hunt', id: best.id } : { t: 'gather', id: best.id }; u.pathKey = ''; u.path = null; u.waiting = false; u.stuck = 0; u.target = 0; return true;
+  }
+  private hunt(u: Unit, id: number) {
+    const e = this.unit(id); if (!e || e.owner !== HERD) { if (!u.prey || !this.chase(u)) this.next(u); return; } if (u.type !== 'worker' || !this.canReach(u, e)) { this.next(u); return; }
+    u.prey = e.camp; u.lastRes = 'food'; if (u.carry > 0 && u.carryRes !== 'food') u.carry = 0; if (this.distTo(u, e) <= HUNT.range) { u.path = null; u.pathKey = ''; u.waiting = false; u.target = e.id; this.face(u, e.x, e.z); this.setAct(u, 'attack'); if (u.cd <= 0 && u.swing < 0) { u.swing = 0; u.cd = HUNT.wait; } return; }
+    if (u.swing >= 0) return; this.goEntity(u, e, 3); if (this.follow(u)) { u.pathKey = ''; if (!u.pathOk || ++u.stuck > 40) this.next(u); }
+  }
+
   // ---------- дикие звери ----------
   private placeBeasts() {
     const open = this.wilds(), away = [...this.sites, ...this.buildings.filter((b) => b.type === 'camp')];
@@ -1003,19 +1051,19 @@ export class World {
     const den = this.nextId++, out: Unit[] = []; for (let i = 0; i < n; i++) { const a = (i / n) * 6.283 + x, r = n > 1 ? 1.4 : 0, s = this.nearestFree(x + Math.cos(a) * r, z + Math.sin(a) * r, WILD); if (!s) continue; const u = this.addUnit(type, WILD, s.x, s.z); u.camp = den; u.roam = this.time + 2 + i * 3; out.push(u); } return out;
   }
   private met = new Set<string>();
-  /** Зверь у логова: бродит, зализывает раны, усмирённый стоит смирно. @returns true, если драться сейчас не будет. */
-  private wild(u: Unit): boolean {
+  /** Зверь у логова: бродит, зализывает раны, усмирённый стоит смирно. */
+  private wild(u: Unit) {
     if (this.tickNo % 10 === u.id % 10) {
       if (u.calm < this.time) u.tamed = Math.max(0, u.tamed - 0.05); if (u.hp < u.maxHp && this.time - u.hurtAt > 6) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * 0.02);
       if (!this.met.has(u.type) && this.players[0] && !this.players[0].ai && this.isVisible(u.x, u.z)) { this.met.add(u.type); this.events.push({ t: 'beasts', u }); }
     }
-    if (u.calm > this.time) { u.target = 0; u.path = null; u.pathKey = ''; return true; } const had = u.target; if (this.engage(u)) { if (!had) this.events.push({ t: 'growl', u }); return true; }
+    if (u.calm > this.time) { u.target = 0; u.path = null; u.pathKey = ''; return; } const had = u.target; if (this.engage(u)) { if (!had) this.events.push({ t: 'growl', u }); return; }
     if (had) { u.path = null; u.pathKey = ''; u.waiting = false; u.roam = 0; } /* погоня окончена: домой */
-    if (u.path) { if (this.follow(u)) { u.path = null; u.pathKey = ''; } return true; } if (u.waiting) return true;
-    const far = Math.hypot(u.x - u.homeX, u.z - u.homeZ) > 4; if (!far && this.time < u.roam) return false; u.roam = this.time + 5 + ((u.id * 7 + this.tickNo) % 80) / 10;
+    if (u.path) { if (this.follow(u)) { u.path = null; u.pathKey = ''; } return; } if (u.waiting) return;
+    const far = Math.hypot(u.x - u.homeX, u.z - u.homeZ) > 4; if (!far && this.time < u.roam) return; u.roam = this.time + 5 + ((u.id * 7 + this.tickNo) % 80) / 10;
     // гуляем только туда, куда есть прямая дорога, чтобы не обходить полкарты; издалека возвращаемся в само логово
     const a = ((u.id * 137 + this.tickNo) % 628) / 100; let x = u.homeX, z = u.homeZ; if (!far) for (let k = 1; k <= 8; k++) { const X = u.homeX + Math.cos(a) * k * 0.3, Z = u.homeZ + Math.sin(a) * k * 0.3; if (!this.canPass(this.cell(X, Z), WILD)) break; x = X; z = Z; }
-    this.go(u, { x0: x | 0, z0: z | 0, x1: x | 0, z1: z | 0 }, 0, `r${x | 0}:${z | 0}`); return true;
+    this.go(u, { x0: x | 0, z0: z | 0, x1: x | 0, z1: z | 0 }, 0, `r${x | 0}:${z | 0}`);
   }
   /** Кого не бьют без приказа: зверя, которого приручают; дикие звери не трогают крестьян компьютерных соперников. */
   private spared(u: Unit, t: Unit) { if ((t.type === 'cat' || t.type === 'fox') && this.unseen(t, u.x, u.z)) return true; return t.owner === WILD ? u.owner === 0 && Math.max(t.calm, t.wanted) > this.time : u.owner === WILD && isCivil(t.def) && !!this.players[t.owner]?.ai; }
