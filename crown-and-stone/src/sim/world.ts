@@ -410,7 +410,7 @@ export class World {
     let budget = 12; while (budget-- > 0 && this.pathQueue.length) {
       const q = this.pathQueue.shift()!, u = q.u; if (u.dead || !u.waiting) { budget++; continue; } u.waiting = false;
       const sea = u.def.naval, risk = u.order?.t === 'scout' ? this.threats(u) : null, free = (c: number) => this.canPass(c, u.owner, sea) && !risk?.[c]; const s = free(this.cell(u.x, u.z)) ? { x: u.x, z: u.z } : this.nearestFree(u.x, u.z, u.owner, undefined, sea); if (!s) continue;
-      const r = this.pf.find(s.x | 0, s.z | 0, q.rect, q.reach, free, !u.target && this.apart(u, q.rect) ? 5000 : Math.max(16000, this.n * this.n), this.roadCount && !u.def.naval ? (c) => this.roads[c] === u.owner + 1 : undefined); u.path = r.pts; u.pi = 0; u.pathOk = r.ok; u.stuck = 0;
+      const r = this.pf.find(s.x | 0, s.z | 0, q.rect, q.reach, free, !u.target && this.apart(u, q.rect) ? 5000 : Math.max(16000, this.n * this.n), this.roadCount && !u.def.naval ? (c) => this.roads[c] === u.owner + 1 : undefined); if (!r.ok && !sea && this.unpocket(u)) { u.path = null; u.pathKey = ''; continue; } u.path = r.pts; u.pi = 0; u.pathOk = r.ok; u.stuck = 0;
     }
   }
   /** Запросить путь, если цель изменилась. */
@@ -736,6 +736,15 @@ export class World {
     const X = x | 0, Z = z | 0; let best = 0, bd = 1e9; for (let j = Z - r; j <= Z + r; j++) for (let i = X - r; i <= X + r; i++) { if (i < 0 || j < 0 || i >= this.n || j >= this.n) continue; const l = this.land[j * this.n + i], d = (i - X) ** 2 + (j - Z) ** 2; if (l && d < bd) { bd = d; best = l; } } return best;
   }
   /** Лежит ли цель пути заведомо за водой: тогда нет смысла обшаривать всю карту. */
+  /** Толпа может вдавить бойца в закуток между деревьями и водой, откуда нет выхода. Такого выводим на ближайшее открытое место. Закуток, закрытый зданием или стеной, не трогаем. */
+  private unpocket(u: Unit): boolean {
+    const c0 = this.cell(u.x, u.z), q = this.canPass(c0, u.owner) ? this.pocket(c0, u.owner) : null; if (!q || q.some((c) => this.beside(c).some((e) => !this.canPass(e, u.owner) && this.byId.get(this.occ[e])?.kind === 'building'))) return false;
+    const n = this.n, out: { c: number; d: number }[] = []; for (let j = -8; j <= 8; j++) for (let i = -8; i <= 8; i++) { const X = (u.x | 0) + i, Z = (u.z | 0) + j; if (X < 0 || Z < 0 || X >= n || Z >= n) continue; const c = Z * n + X; if (this.land[c] === this.land[c0] && this.canPass(c, u.owner)) out.push({ c, d: Math.hypot(X + 0.5 - u.x, Z + 0.5 - u.z) }); }
+    const to = out.sort((a, b) => a.d - b.d).find((o) => !this.pocket(o.c, u.owner)); if (!to) return false; u.x = (to.c % n) + 0.5; u.z = ((to.c / n) | 0) + 0.5; return true;
+  }
+  private beside(c: number) { const n = this.n, x = c % n; return [x < n - 1 ? c + 1 : -1, x > 0 ? c - 1 : -1, c + n < n * n ? c + n : -1, c - n].filter((e) => e >= 0); }
+  /** Клетки закутка вокруг c, если он не больше дюжины клеток; иначе место открытое. */
+  private pocket(c: number, owner: number): number[] | null { const q = [c]; for (let i = 0; i < q.length; i++) for (const e of this.beside(q[i])) if (!q.includes(e) && this.canPass(e, owner) && q.push(e) > 12) return null; return q; }
   private apart(u: Unit, r: Rect) {
     const reg = u.def.naval ? this.body : this.land, my = reg[this.cell(u.x, u.z)]; if (!my) return false; for (let j = r.z0 - 1; j <= r.z1 + 1; j++) for (let i = r.x0 - 1; i <= r.x1 + 1; i++) if (i >= 0 && j >= 0 && i < this.n && j < this.n && reg[j * this.n + i] === my) return false; return true;
   }
