@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { CHAMPS, CHAMP_IDS, ChampId, ChampState, HERO, LEVEL_XP, SkillId, addXp, canLearn, learnSkill, levelOf, newChamp, pointsOf, readChamp } from '../src/sim/heroes';
-import { MONTH, dateOf } from '../src/sim/calendar';
+import { DAY, MONTH } from '../src/sim/calendar';
 import { BUILDINGS } from '../src/sim/defs';
 import { DT, World } from '../src/sim/world';
 
 const make = (id: ChampId, skills: SkillId[] = [], xp = 0) => { const w = new World({ map: 'valley', seed: 5, opponents: 1, difficulty: 'easy', champ: { id, xp, bonus: 9, skills } }); w.players[1].ai = null; for (const u of w.units.filter((q) => q.owner > 3)) w.kill(u); const p = w.players[0]; p.res = { wood: 9999, food: 9999, stone: 9999, gold: 9999 }; return w; };
 const run = (w: World, s: number) => { for (let i = 0; i < s / DT; i++) w.tick(); };
 const hero = (w: World) => w.units.find((u) => u.def.champ)!;
-/** Перевести часы к ближайшему дню недели. */
-const to = (w: World, day: number) => { for (let i = 0; i < 9999 && dateOf(w.time).weekday !== day; i++) w.time += 1; };
+/** Прожить дни до нужного дня недели. */
+const to = (w: World, day: number) => { for (let i = 0; i < 8 && (!i || w.weekday !== day); i++) { if (w.weekday === day) return; w.time += DAY; w.tick(); } };
 
 describe('опыт и навыки', () => {
   it('у каждого героя две ветки по три навыка, и ни один не повторяется', () => { const all = CHAMP_IDS.flatMap((c) => CHAMPS[c].branches.flatMap((b) => b.skills.map((q) => q.id))); expect(all).toHaveLength(24); expect(new Set(all).size).toBe(24); });
@@ -42,8 +42,8 @@ describe('Влада', () => {
   it('лечит рядом и всех сразу', () => { const w = make('vlada'), h = hero(w), a = w.addUnit('swordsman', 0, h.x + 2, h.z), far = w.addUnit('swordsman', 0, h.x, h.z + 16); a.hp = far.hp = 20; run(w, 3); expect(a.hp).toBeGreaterThan(28); expect(far.hp).toBe(20); expect(w.skill(h)).toBeNull(); expect(a.hp).toBeGreaterThan(100); expect(far.hp).toBe(20); expect(w.skill(h)).toContain('Готово через'); });
   it('большое сердце лечит всё войско', () => { const w = make('vlada', ['herbs', 'hope', 'heart']), h = hero(w), far = w.addUnit('swordsman', 0, h.x, h.z + 16); far.hp = 20; expect(w.skill(h)).toBeNull(); expect(far.hp).toBe(100); });
   it('последняя надежда спасает один раз', () => { const w = make('vlada', ['herbs', 'hope']), h = hero(w), a = w.addUnit('spearman', 0, h.x + 1, h.z); run(w, 1); const foe = w.addUnit('bandit', 1, a.x + 0.8, a.z); foe.hp = foe.maxHp = 9999; a.hp = 1; for (let i = 0; i < 200 && !a.saved; i++) w.tick(); expect(a.saved && !a.dead).toBe(true); a.hp = 1; for (let i = 0; i < 400 && !a.dead; i++) { a.hp = Math.min(a.hp, 1); w.tick(); } expect(a.dead).toBe(true); });
-  it('дар и слава поднимают настроение, дар раз в месяц', () => { const w = make('vlada', ['fame']), h = hero(w); w.recount(); const g = w.players[0].moodGoal; expect(g).toBe(50 + HERO.fame); expect(w.monthly(h)).toBeNull(); expect(w.players[0].moodGoal).toBe(g + HERO.gift); expect(w.monthly(h)).toContain('следующего месяца'); w.time += MONTH; expect(w.whyNotMonth(h)).toBeNull(); });
-  it('за ней идут люди', () => { const w = make('vlada', ['fame', 'bread', 'faith']); const n = () => w.units.filter((u) => u.owner === 0 && u.type === 'worker').length, was = n(); w.time = MONTH - 1; run(w, 2); expect(n()).toBe(was + 2); });
+  it('дар и слава поднимают настроение, дар раз в месяц', () => { const w = make('vlada', ['fame']), h = hero(w); w.recount(); const g = w.players[0].moodGoal; expect(g).toBe(50 + HERO.fame); expect(w.monthly(h)).toBeNull(); expect(w.players[0].moodGoal).toBe(g + HERO.gift); expect(w.monthly(h)).toContain('новом месяце'); w.time += MONTH; w.tick(); expect(w.whyNotMonth(h)).toBeNull(); });
+  it('за ней идут люди', () => { const w = make('vlada', ['fame', 'bread', 'faith']); const n = () => w.units.filter((u) => u.owner === 0 && u.type === 'worker').length, was = n(); w.setClock({ day: 10, hour: 23.9 }); run(w, 2); expect(n()).toBe(was + 2); });
 });
 describe('Антон', () => {
   it('по субботам всё быстрее', () => { const w = make('anton'); to(w, 4); expect(w.holiday(0)).toBe(1); to(w, 5); expect(w.holiday(0)).toBeCloseTo(1.15); expect(w.holiday(1)).toBe(1); const v = make('anton', ['friday', 'charm', 'bath']); to(v, 4); expect(v.holiday(0)).toBeCloseTo(1.3); expect(v.unitCost(v.castle(0)!, 'worker').food).toBe(45); });
@@ -52,13 +52,13 @@ describe('Антон', () => {
   it('семь жизней', () => { const w = make('anton', ['eyes', 'rings', 'lives']); w.kill(hero(w)); run(w, 10); expect(hero(w)).toBeUndefined(); run(w, 12); expect(hero(w)?.type).toBe('anton'); expect(w.players[0].res.gold).toBe(9999); });
 });
 describe('Андрей', () => {
-  it('настраивает три здания в месяц', () => { const w = make('andrey'), c = w.castle(0)!, l = [0, 1, 2, 3].map((i) => w.addBuilding('barracks', 0, c.cx - 10 + i * 6, c.cz + 14, true)); expect(l.map((b) => w.tune(b)).filter((q) => q === null)).toHaveLength(3); expect(w.pace(l[0])).toBeCloseTo(1.5); expect(w.pace(l[3])).toBe(1); expect(w.tune(w.addBuilding('house', 0, c.cx + 10, c.cz, true))).toContain('незачем'); w.time += MONTH + 1; expect(w.pace(l[0])).toBe(1); expect(w.tune(l[3])).toBeNull(); });
+  it('настраивает три здания в месяц', () => { const w = make('andrey'), c = w.castle(0)!, l = [0, 1, 2, 3].map((i) => w.addBuilding('barracks', 0, c.cx - 10 + i * 6, c.cz + 14, true)); expect(l.map((b) => w.tune(b)).filter((q) => q === null)).toHaveLength(3); expect(w.pace(l[0])).toBeCloseTo(1.5); expect(w.pace(l[3])).toBe(1); expect(w.tune(w.addBuilding('house', 0, c.cx + 10, c.cz, true))).toContain('незачем'); w.time += MONTH + 1; w.tick(); expect(w.pace(l[0])).toBe(1); expect(w.tune(l[3])).toBeNull(); });
   it('Торт сбивает врагов с толку, без пса не выйдет', () => { const w = make('andrey'), h = hero(w), f = w.addUnit('swordsman', 1, h.x + 3, h.z); expect(w.skill(h)).toBeNull(); expect(f.hp).toBe(f.maxHp - 30); expect(f.stun).toBeGreaterThan(w.time); w.setPets(0, false); h.ready = 0; expect(w.skill(h)).toContain('Торта нет'); });
   it('меткий глаз и починка', () => { const w = make('andrey', ['aim']), c = w.castle(0)!; expect(w.buildCost(0, 'barracks').wood).toBe(Math.round(BUILDINGS.barracks.cost.wood! * 0.9)); c.hp = 1000; run(w, 5); expect(c.hp).toBeGreaterThan(1050); });
 });
 describe('Ярослава', () => {
   it('карты открывают место под туманом', () => {
-    const w = make('yaroslava'), h = hero(w); w.tick(); expect(w.monthly(h)).toBeNull(); const l = w.cards!; expect(l).toHaveLength(3); for (const q of l) expect(w.isExplored(q.x, q.z)).toBe(false); w.draw(1); expect(w.cards).toBeNull(); expect(w.isVisible(l[1].x, l[1].z)).toBe(true); expect(w.isExplored(l[0].x, l[0].z)).toBe(false); run(w, 25); expect(w.isVisible(l[1].x, l[1].z)).toBe(false); expect(w.isExplored(l[1].x, l[1].z)).toBe(true); expect(w.monthly(h)).toContain('следующего');
+    const w = make('yaroslava'), h = hero(w); w.tick(); expect(w.monthly(h)).toBeNull(); const l = w.cards!; expect(l).toHaveLength(3); for (const q of l) expect(w.isExplored(q.x, q.z)).toBe(false); w.draw(1); expect(w.cards).toBeNull(); expect(w.isVisible(l[1].x, l[1].z)).toBe(true); expect(w.isExplored(l[0].x, l[0].z)).toBe(false); run(w, 25); expect(w.isVisible(l[1].x, l[1].z)).toBe(false); expect(w.isExplored(l[1].x, l[1].z)).toBe(true); expect(w.monthly(h)).toContain('новом месяце');
   });
   it('лишняя и счастливая карты', () => { const w = make('yaroslava', ['extra', 'far', 'luck']), h = hero(w); w.monthly(h); w.draw(0); expect(w.players[0].res.gold).toBe(9999 + 150); expect(w.monthly(h)).toBeNull(); w.draw(0); expect(w.monthly(h)).not.toBeNull(); });
   it('вспышка и солнечный круг', () => { const w = make('yaroslava', ['dawn', 'noon', 'sunny']), h = hero(w), a = w.addUnit('spearman', 0, h.x + 1, h.z), f = w.addUnit('swordsman', 1, h.x + 6, h.z); expect(w.skill(h)).toBeNull(); expect(f.hp).toBeLessThanOrEqual(f.maxHp - 80); run(w, 0.6); expect(w.atkOf(a)).toBe(12); });

@@ -7,11 +7,11 @@ import { MapData, MapSize, generateMap, regions, waterBodies } from './maps';
 import { PathFinder, Rect } from './path';
 import { Rng } from './rng';
 import { Ai } from './ai';
+import { ClockStart, FRIDAY, GameDate, MONTH, MONTH_DAYS, SATURDAY, clockStart, darkness, dateAt } from './calendar';
 import { CANNON, CAPTURE, CHALICE, FIRE, FindId, HEROES, HeroId, LORE, LORE_YIELD, Lore, LoreId, RELICS, RelicId, SEAL, SITES, SKILL, SiteId, isHero, isSite, loreFor, siteSpots } from './finds';
 import { BEASTS, BeastId, GIFT, LEASH, TAME, WILD_ATK, YARD, dens, isBeast, isScout } from './beasts';
 import { CALM, MONUMENTS, MOOD_STEP, TAX, TAXES, TAX_AGE, TAX_EVERY, clampMood, labour } from './mood';
 import { CHAMPS, Card, ChampId, ChampState, GROW, HERO, LESSON, SkillId, XP, addXp, isChamp, learnSkill, levelOf, newChamp, skillInfo, whyNotLearn } from './heroes';
-import { MONTH, dateOf } from './calendar';
 import { Line, Mission, MissionStart, missionDef } from './campaign';
 
 export const DT = 1 / 20;
@@ -84,6 +84,7 @@ export type GameEvent =
   | { t: 'spotted'; n: ResNode } | { t: 'find'; id: FindId; owner: number; x: number; z: number } | { t: 'lore'; b: Building } | { t: 'skill'; u: Unit }
   | { t: 'beasts'; u: Unit } | { t: 'growl'; u: Unit } | { t: 'scent'; x: number; z: number; what: 'chest' | 'camp' } | { t: 'rush'; x: number; z: number } | { t: 'tamed'; u: Unit; owner: number } | { t: 'penned'; b: Building; id: BeastId } | { t: 'note'; owner: number; text: string } | { t: 'blaze'; x: number; z: number } | { t: 'boarded'; u: Unit; ship: Unit } | { t: 'drowned'; ship: Unit; n: number }
   | { t: 'levelup'; owner: number; id: ChampId; lvl: number } | { t: 'learned'; owner: number; id: SkillId } | { t: 'month'; u: Unit } | { t: 'saved'; u: Unit } | { t: 'bite'; from: Unit; to: Unit } | { t: 'tuned'; b: Building }
+  /** Наступили новые сутки; month: вместе с ними новый месяц. */ | { t: 'day'; date: GameDate; month: boolean }
   | { t: 'talk'; line: Line } | { t: 'goal'; text: string; ok: boolean };
 
 export interface GameOptions { map: string; seed: number; opponents: number; difficulty: Difficulty; humanAi?: boolean; mission?: MissionStart; /** Размер карты; миссии всегда идут на обычной. */ size?: MapSize; /** Главный герой игрока. В миссии его выводит сам сценарий через addHero. */ champ?: ChampState }
@@ -106,10 +107,11 @@ export class World {
   sites: ResNode[] = []; offer: LoreId[] | null = null;
   /** Дым Антона, места, открытые картами Ярославы, и сами карты, пока игрок выбирает. */
   clouds: Cloud[] = []; glimpses: { x: number; z: number; r: number; until: number }[] = []; cards: Card[] | null = null; private month = 0;
+  /** С какой даты и часа пошёл отсчёт. */ clock: ClockStart; private day!: GameDate;
   private pathQueue: { u: Unit; rect: Rect; reach: number }[] = []; private grid = new Map<number, Unit[]>(); private alertAt = -99;
 
   constructor(readonly opt: GameOptions) {
-    this.map = generateMap(opt.map, opt.seed, opt.mission ? 'small' : opt.size); this.n = this.map.n; this.rng = new Rng(opt.seed ^ 0x51ab); const m = this.n * this.n;
+    this.map = generateMap(opt.map, opt.seed, opt.mission ? 'small' : opt.size); this.n = this.map.n; this.rng = new Rng(opt.seed ^ 0x51ab); const m = this.n * this.n; this.clock = { ...clockStart(this.map.info.biome), nights: !opt.mission }; this.day = dateAt(0, this.clock);
     this.pf = new PathFinder(this.n); this.occ = new Int32Array(m); this.pass = new Uint8Array(m); this.explored = new Uint8Array(m); this.visible = new Uint8Array(m); this.sea = new Uint8Array(m); const wb = waterBodies(this.map.terrain, this.n); this.body = wb.id; this.bodySize = wb.size; this.land = regions(this.map.terrain, this.n, 0).id;
     for (let i = 0; i < m; i++) { this.pass[i] = this.map.terrain[i] ? 0 : 1; this.sea[i] = this.map.terrain[i] === 1 ? 1 : 0; }
     for (const q of this.map.nodes) this.addNode(q.type, q.x, q.z, q.v);
@@ -156,6 +158,22 @@ export class World {
   }
   removeNode(q: ResNode) { q.dead = true; this.byId.delete(q.id); this.mark(q.cx, q.cz, q.size, 0, 1); this.nodes.splice(this.nodes.indexOf(q), 1); }
   removeBuilding(b: Building) { b.dead = true; this.byId.delete(b.id); this.mark(b.cx, b.cz, b.size, 0, 1); this.buildings.splice(this.buildings.indexOf(b), 1); this.recount(); }
+
+  // ---------- календарь ----------
+  /** Сегодняшняя дата и час. */
+  get date(): GameDate { return this.day; }
+  /** Суббота ли сегодня и тому подобное: 0 понедельник, 6 воскресенье. */
+  get weekday() { return this.day.weekday; }
+  /** Насколько сейчас темно, от 0 до 1. */
+  get dark() { return this.clock.nights ? darkness(this.day.hour) : 0; }
+  isNight() { return this.dark > 0.5; }
+  /** Поставить дату и час прямо сейчас. Чего нет в c, остаётся как было. В миссиях ночи по умолчанию нет, её включает nights: true. */
+  setClock(c: Partial<ClockStart>) {
+    const d = this.day, k = { month: d.month, day: d.day, weekday: d.weekday, hour: d.hour, nights: this.clock.nights, hold: this.clock.hold, ...c }; this.clock = k; this.since = this.time; this.passed = { days: d.days, months: d.months }; this.day = this.today();
+  }
+  private since = 0; private passed = { days: 0, months: 0 };
+  private today() { const d = dateAt(this.clock.hold ? 0 : this.time - this.since, this.clock); d.days += this.passed.days; d.months += this.passed.months; return d; }
+  private turnDay() { const was = this.day; this.day = this.today(); if (this.day.days !== was.days) this.events.push({ t: 'day', date: this.day, month: this.day.months !== was.months }); }
 
   // ---------- справки ----------
   get<T extends Entity = Entity>(id: number): T | undefined { return this.byId.get(id) as T | undefined; }
@@ -325,7 +343,7 @@ export class World {
 
   // ---------- основной шаг ----------
   tick() {
-    this.tickNo++; this.time += DT; this.buildGrid(); this.runPaths();
+    this.tickNo++; this.time += DT; this.turnDay(); this.buildGrid(); this.runPaths();
     for (const u of [...this.units]) if (!u.dead) this.updateUnit(u);
     this.separate(); for (const b of [...this.buildings]) if (!b.dead) this.updateBuilding(b);
     if (this.tickNo % 20 === 0) this.govern();
@@ -799,8 +817,8 @@ export class World {
   private growth(u: Unit, k: number) { const c = this.champ(u.owner, u.type as ChampId); return c ? k * (levelOf(c) - 1) : 0; }
   /** Субботняя работа Антона: во сколько раз быстрее идёт любое дело. */
   holiday(owner: number): number {
-    const p = this.players[owner]; if (!p?.alive.has('anton')) return 1; const d = dateOf(this.time);
-    return d.weekday === 5 || (d.weekday === 4 && this.knows(owner, 'friday')) || p.dayOff === d.days ? 1 + (this.knows(owner, 'bath') ? HERO.bath : HERO.saturday) : 1;
+    const p = this.players[owner]; if (!p?.alive.has('anton')) return 1; const d = this.date;
+    return d.weekday === SATURDAY || (d.weekday === FRIDAY && this.knows(owner, 'friday')) || p.dayOff === d.days ? 1 + (this.knows(owner, 'bath') ? HERO.bath : HERO.saturday) : 1;
   }
   /** Настройка Андрея у здания. */
   tuning(b: Building, k: 'work' | 'yield') { return b.tuned > this.time ? (this.knows(b.owner, 'gem') ? HERO.gem : HERO.tune)[k] : 1; }
@@ -834,27 +852,26 @@ export class World {
     else {
       const dog = u.type === 'andrey'; if (dog && !this.players[o].pets) return 'Торта нет рядом'; const far = this.knows(o, 'noon'), hard = this.knows(o, 'storm'), R = dog ? HERO.bite.r : far ? HERO.flash.far : HERO.flash.r;
       const l = this.units.filter((q) => this.hostile(o, q.owner) && !(dog && q.def.naval) && !this.spared(u, q)).map((q) => ({ q, d: Math.hypot(q.x - u.x, q.z - u.z) })).filter((e) => e.d <= R + e.q.def.radius).sort((a, b) => a.d - b.d); if (!l.length) return 'Рядом нет врагов';
-      for (const { q } of dog ? l.slice(0, hard ? HERO.bite.more : HERO.bite.n) : l) { if (dog) { q.stun = this.time + HERO.bite.stun; this.events.push({ t: 'bite', from: u, to: q }); } this.hurt(q, dog ? (hard ? HERO.bite.hard : HERO.bite.dmg) : HERO.flash.dmg * (far ? 2 : 1) * (this.night > 0.5 ? 2 : 1), o, u.id); }
+      for (const { q } of dog ? l.slice(0, hard ? HERO.bite.more : HERO.bite.n) : l) { if (dog) { q.stun = this.time + HERO.bite.stun; this.events.push({ t: 'bite', from: u, to: q }); } this.hurt(q, dog ? (hard ? HERO.bite.hard : HERO.bite.dmg) : HERO.flash.dmg * (far ? 2 : 1) * (this.isNight() ? 2 : 1), o, u.id); }
     }
     u.ready = this.time + HERO.wait; this.events.push({ t: 'skill', u }); return null;
   }
-  /** Насколько сейчас темно, от 0 до 1. */
-  private get night() { return dateOf(this.time).dark; }
 
   /** Сколько раз умение месяца ещё можно применить. Для Андрея это число зданий. */
-  chargesOf(owner: number, id: ChampId): number { const s = this.players[owner].spent.get(id), max = id === 'andrey' ? (this.knows(owner, 'mates') ? HERO.mates : HERO.tuned) : id === 'yaroslava' && this.knows(owner, 'extra') ? 2 : 1; return Math.max(0, max - (s && s.month === dateOf(this.time).months ? s.n : 0)); }
-  private spend(owner: number, id: ChampId) { const m = dateOf(this.time).months, s = this.players[owner].spent.get(id); this.players[owner].spent.set(id, { month: m, n: (s?.month === m ? s.n : 0) + 1 }); }
-  whyNotMonth(u: Unit): string | null { if (u.dead || !isChamp(u.type) || !this.champ(u.owner, u.type)) return 'Это умеют только герои'; return this.chargesOf(u.owner, u.type) ? null : `Снова можно со следующего месяца, через ${Math.ceil(dateOf(this.time).left)} с`; }
+  chargesOf(owner: number, id: ChampId): number { const s = this.players[owner].spent.get(id), max = id === 'andrey' ? (this.knows(owner, 'mates') ? HERO.mates : HERO.tuned) : id === 'yaroslava' && this.knows(owner, 'extra') ? 2 : 1; return Math.max(0, max - (s && s.month === this.date.months ? s.n : 0)); }
+  private spend(owner: number, id: ChampId) { const m = this.date.months, s = this.players[owner].spent.get(id); this.players[owner].spent.set(id, { month: m, n: (s?.month === m ? s.n : 0) + 1 }); }
+  private newMonth() { const n = MONTH_DAYS + 1 - this.date.day; return n < 2 ? 'завтра' : `через ${n} ${n < 5 ? 'дня' : 'дней'}`; }
+  whyNotMonth(u: Unit): string | null { if (u.dead || !isChamp(u.type) || !this.champ(u.owner, u.type)) return 'Это умеют только герои'; return this.chargesOf(u.owner, u.type) ? null : `Снова можно в новом месяце, ${this.newMonth()}`; }
   /** Умение месяца, клавиша E. Андрей выбирает здания через tune. @returns причину, если сейчас нельзя. */
   monthly(u: Unit): string | null {
     const why = this.whyNotMonth(u); if (why) return why; const p = this.players[u.owner];
     if (u.type === 'andrey') return 'Выберите здание, которое он настроит';
-    if (u.type === 'anton') { if (this.holiday(u.owner) > 1) return 'Сегодня и так суббота'; p.dayOff = dateOf(this.time).days; }
+    if (u.type === 'anton') { if (this.holiday(u.owner) > 1) return 'Сегодня и так суббота'; p.dayOff = this.date.days; }
     if (u.type === 'vlada') { p.giftUntil = this.time + HERO.giftFor; }
     if (u.type === 'yaroslava') { if (this.cards) return 'Карты уже на столе'; const l = this.deal(u); if (!l.length) return 'Тумана почти не осталось: картам нечего показать'; this.cards = l; }
     this.spend(u.owner, u.type as ChampId); this.recount(); this.events.push({ t: 'month', u }); return null;
   }
-  whyNotTune(b: Building): string | null { if (!this.players[b.owner]?.alive.has('andrey')) return 'Нужен Андрей'; if (!b.done || !TUNABLE(b)) return 'Это здание настраивать незачем'; if (b.tuned > this.time) return 'Уже настроено'; return this.chargesOf(b.owner, 'andrey') ? null : `В этом месяце он уже всё настроил. Снова через ${Math.ceil(dateOf(this.time).left)} с`; }
+  whyNotTune(b: Building): string | null { if (!this.players[b.owner]?.alive.has('andrey')) return 'Нужен Андрей'; if (!b.done || !TUNABLE(b)) return 'Это здание настраивать незачем'; if (b.tuned > this.time) return 'Уже настроено'; return this.chargesOf(b.owner, 'andrey') ? null : `В этом месяце он уже всё настроил. Новый месяц ${this.newMonth()}`; }
   /** Андрей настраивает здание на месяц. @returns причину, если нельзя. */
   tune(b: Building): string | null { const why = this.whyNotTune(b); if (why) return why; b.tuned = this.time + MONTH; this.spend(b.owner, 'andrey'); this.events.push({ t: 'tuned', b }); return null; }
 
@@ -876,7 +893,7 @@ export class World {
   }
   /** Дважды в секунду: помощь героев тем, кто рядом, новый месяц, возвращение Антона. */
   private updateChamps() {
-    this.clouds = this.clouds.filter((c) => c.until > this.time); this.glimpses = this.glimpses.filter((g) => g.until > this.time); const m = dateOf(this.time).months, fresh = m !== this.month; this.month = m;
+    this.clouds = this.clouds.filter((c) => c.until > this.time); this.glimpses = this.glimpses.filter((g) => g.until > this.time); const m = this.date.months, fresh = m !== this.month; this.month = m;
     for (const p of this.players) {
       if (!p.champs.length || p.defeated) continue; const o = p.id;
       for (const id of p.alive) {
