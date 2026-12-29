@@ -16,7 +16,8 @@ describe('улучшение зданий', () => {
     const w = make(1), h = put(w, 'house'); expect(w.whyNotUpgrade(h)).toContain('Город'); expect(w.upgrade(h)).toBe(false); w.players[0].age = 2; expect(w.upgrade(h)).toBe(true); expect(w.upgrade(h)).toBe(false); run(w, 13); expect(h.lvl).toBe(2); expect(w.whyNotUpgrade(h)).toContain('Королевство');
   });
   it('дом: ресурсы списаны, мест и прочности больше, урон сохраняется, дальше третьего уровня нельзя', () => {
-    const w = make(), h = put(w, 'house'); w.recount(); const cap = w.players[0].popCap, max = h.maxHp; h.hp = 200; w.upgrade(h); expect(w.players[0].res.wood).toBe(4960); run(w, 13); expect(w.players[0].popCap).toBe(cap + 4); expect(h.maxHp).toBe(Math.round(max * 1.3)); expect(h.maxHp - h.hp).toBeCloseTo(max - 200, 0);
+    /* крестьяне стоят, чтобы не починить дом */
+    const w = make(), h = put(w, 'house'); w.recount(); const cap = w.players[0].popCap, max = h.maxHp; h.hp = 200; w.units.forEach((u) => (u.hold = true)); w.upgrade(h); expect(w.players[0].res.wood).toBe(4960); run(w, 13); expect(w.players[0].popCap).toBe(cap + 4); expect(h.maxHp).toBe(Math.round(max * 1.3)); expect(h.maxHp - h.hp).toBeCloseTo(max - 200, 0);
     w.upgrade(h); run(w, 17); expect(h.lvl).toBe(3); expect(w.players[0].popCap).toBe(cap + 8); expect(w.upgradeOf(h)).toBeUndefined(); expect(w.upgrade(h)).toBe(false);
   });
   it('отмена возвращает всё', () => { const w = make(), b = put(w, 'barracks'); w.upgrade(b); w.cancelUpgrade(b); w.cancelUpgrade(b); expect(w.players[0].res).toMatchObject({ wood: 5000, stone: 5000 }); run(w, 30); expect(b.lvl).toBe(1); });
