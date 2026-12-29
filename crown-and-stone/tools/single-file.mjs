@@ -11,7 +11,7 @@ const about = 'Средневековая 3D-стратегия в реальн�
 const out = `<!DOCTYPE html>
 <html lang="ru"><head><meta charset="utf-8"><title>Корона и Камень</title><meta name="claude:search" content="${about}">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
-<style>${style}</style><style>:root{${[['hero', 'hero'], ['realm', 'realm'], ...['summer', 'autumn', 'winter', 'desert'].map((b) => ['land-' + b, 'land-' + b])].map(([k, f]) => `--${k}:url(data:image/jpeg;base64,${b64(`assets/${f}.jpg`)})`).join(';')}}</style></head>
+<style>${style}</style><style>:root{${[['hero', 'hero'], ['realm', 'realm'], ['champs', 'champs'], ...['summer', 'autumn', 'winter', 'desert'].map((b) => ['land-' + b, 'land-' + b])].map(([k, f]) => `--${k}:url(data:image/jpeg;base64,${b64(`assets/${f}.jpg`)})`).join(';')}}</style></head>
 <body><canvas id="view"></canvas><div id="ui"></div>
 <script type="application/json" id="pack-json">${read('assets/pack.json')}</script>
 <script type="text/plain" id="pack-bin">${b64('assets/pack.bin')}</script>
