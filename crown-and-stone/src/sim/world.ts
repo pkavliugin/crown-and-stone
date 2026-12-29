@@ -7,6 +7,7 @@ import { MapData, MapSize, generateMap, regions, waterBodies } from './maps';
 import { PathFinder, Rect } from './path';
 import { Rng } from './rng';
 import { Ai } from './ai';
+import { ClockStart, GameDate, clockStart, darkness, dateAt } from './calendar';
 import { CANNON, CAPTURE, CHALICE, FIRE, FindId, HEROES, HeroId, LORE, LORE_YIELD, Lore, LoreId, RELICS, RelicId, SEAL, SITES, SKILL, SiteId, isHero, isSite, loreFor, siteSpots } from './finds';
 import { BEASTS, BeastId, GIFT, LEASH, TAME, WILD_ATK, YARD, dens, isBeast, isScout } from './beasts';
 import { CALM, MONUMENTS, MOOD_STEP, TAX, TAXES, TAX_AGE, TAX_EVERY, clampMood, labour } from './mood';
@@ -74,6 +75,7 @@ export type GameEvent =
   | { t: 'deposit'; x: number; z: number; owner: number; res: Res; n: number } | { t: 'defeat'; owner: number } | { t: 'end'; win: boolean } | { t: 'placed'; b: Building }
   | { t: 'spotted'; n: ResNode } | { t: 'find'; id: FindId; owner: number; x: number; z: number } | { t: 'lore'; b: Building } | { t: 'skill'; u: Unit }
   | { t: 'beasts'; u: Unit } | { t: 'growl'; u: Unit } | { t: 'scent'; x: number; z: number; what: 'chest' | 'camp' } | { t: 'rush'; x: number; z: number } | { t: 'tamed'; u: Unit; owner: number } | { t: 'penned'; b: Building; id: BeastId } | { t: 'note'; owner: number; text: string } | { t: 'blaze'; x: number; z: number } | { t: 'boarded'; u: Unit; ship: Unit } | { t: 'drowned'; ship: Unit; n: number }
+  /** Наступили новые сутки; month: вместе с ними новый месяц. */ | { t: 'day'; date: GameDate; month: boolean }
   | { t: 'talk'; line: Line } | { t: 'goal'; text: string; ok: boolean };
 
 export interface GameOptions { map: string; seed: number; opponents: number; difficulty: Difficulty; humanAi?: boolean; mission?: MissionStart; /** Размер карты; миссии всегда идут на обычной. */ size?: MapSize }
@@ -94,10 +96,11 @@ export class World {
   events: GameEvent[] = []; over: null | 'win' | 'lose' = null; mission: Mission | null = null;
   /** Места находок и свитки, из которых игрок должен выбрать один. */
   sites: ResNode[] = []; offer: LoreId[] | null = null;
+  /** С какой даты и часа пошёл отсчёт. */ clock: ClockStart; private day!: GameDate;
   private pathQueue: { u: Unit; rect: Rect; reach: number }[] = []; private grid = new Map<number, Unit[]>(); private alertAt = -99;
 
   constructor(readonly opt: GameOptions) {
-    this.map = generateMap(opt.map, opt.seed, opt.mission ? 'small' : opt.size); this.n = this.map.n; this.rng = new Rng(opt.seed ^ 0x51ab); const m = this.n * this.n;
+    this.map = generateMap(opt.map, opt.seed, opt.mission ? 'small' : opt.size); this.n = this.map.n; this.rng = new Rng(opt.seed ^ 0x51ab); const m = this.n * this.n; this.clock = { ...clockStart(this.map.info.biome), nights: !opt.mission }; this.day = dateAt(0, this.clock);
     this.pf = new PathFinder(this.n); this.occ = new Int32Array(m); this.pass = new Uint8Array(m); this.explored = new Uint8Array(m); this.visible = new Uint8Array(m); this.sea = new Uint8Array(m); const wb = waterBodies(this.map.terrain, this.n); this.body = wb.id; this.bodySize = wb.size; this.land = regions(this.map.terrain, this.n, 0).id;
     for (let i = 0; i < m; i++) { this.pass[i] = this.map.terrain[i] ? 0 : 1; this.sea[i] = this.map.terrain[i] === 1 ? 1 : 0; }
     for (const q of this.map.nodes) this.addNode(q.type, q.x, q.z, q.v);
@@ -143,6 +146,22 @@ export class World {
   }
   removeNode(q: ResNode) { q.dead = true; this.byId.delete(q.id); this.mark(q.cx, q.cz, q.size, 0, 1); this.nodes.splice(this.nodes.indexOf(q), 1); }
   removeBuilding(b: Building) { b.dead = true; this.byId.delete(b.id); this.mark(b.cx, b.cz, b.size, 0, 1); this.buildings.splice(this.buildings.indexOf(b), 1); this.recount(); }
+
+  // ---------- календарь ----------
+  /** Сегодняшняя дата и час. */
+  get date(): GameDate { return this.day; }
+  /** Суббота ли сегодня и тому подобное: 0 понедельник, 6 воскресенье. */
+  get weekday() { return this.day.weekday; }
+  /** Насколько сейчас темно, от 0 до 1. */
+  get dark() { return this.clock.nights ? darkness(this.day.hour) : 0; }
+  isNight() { return this.dark > 0.5; }
+  /** Поставить дату и час прямо сейчас. Чего нет в c, остаётся как было. В миссиях ночи по умолчанию нет, её включает nights: true. */
+  setClock(c: Partial<ClockStart>) {
+    const d = this.day, k = { month: d.month, day: d.day, weekday: d.weekday, hour: d.hour, nights: this.clock.nights, hold: this.clock.hold, ...c }; this.clock = k; this.since = this.time; this.passed = { days: d.days, months: d.months }; this.day = this.today();
+  }
+  private since = 0; private passed = { days: 0, months: 0 };
+  private today() { const d = dateAt(this.clock.hold ? 0 : this.time - this.since, this.clock); d.days += this.passed.days; d.months += this.passed.months; return d; }
+  private turnDay() { const was = this.day; this.day = this.today(); if (this.day.days !== was.days) this.events.push({ t: 'day', date: this.day, month: this.day.months !== was.months }); }
 
   // ---------- справки ----------
   get<T extends Entity = Entity>(id: number): T | undefined { return this.byId.get(id) as T | undefined; }
@@ -310,7 +329,7 @@ export class World {
 
   // ---------- основной шаг ----------
   tick() {
-    this.tickNo++; this.time += DT; this.buildGrid(); this.runPaths();
+    this.tickNo++; this.time += DT; this.turnDay(); this.buildGrid(); this.runPaths();
     for (const u of [...this.units]) if (!u.dead) this.updateUnit(u);
     this.separate(); for (const b of [...this.buildings]) if (!b.dead) this.updateBuilding(b);
     if (this.tickNo % 20 === 0) this.govern();

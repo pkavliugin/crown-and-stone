@@ -8,6 +8,7 @@ import { View } from './render/view';
 import { BUILDINGS, BuildingId, NODES, Res, TECHS, UNITS, UnitId, isCivil, isShore } from './sim/defs';
 import { Building, DT, Entity, GameEvent, Order, Unit, WILD, World } from './sim/world';
 import { ROMAN } from './sim/levels';
+import { MONTHS } from './sim/calendar';
 import { BEASTS, YARD, isBeast, isScout } from './sim/beasts';
 import { LORE, SITE_INFO, isHero, isSite } from './sim/finds';
 import { Hud } from './ui/hud';
@@ -86,6 +87,7 @@ export class Game {
       case 'growl': s('growl', e.u.x, e.u.z); break; case 'tamed': if (e.owner === 0) { this.sound.play('tech'); const g = BEASTS[e.u.type as keyof typeof BEASTS].gift; this.hud.toast(`${e.u.def.name} теперь с вами. ${g.name}: ${g.text}`, '', 7000); } break;
       case 'scent': this.sound.play('coin', 0.5); this.hud.toast(e.what === 'chest' ? 'Лиса учуяла сундук' : 'Лиса учуяла лагерь разбойников', '', 3500); this.hud.ping(e.x, e.z); break; case 'rush': s('thud', e.x, e.z); break;
       case 'penned': if (e.b.owner === 0) { const k = BEASTS[e.id].keep; this.sound.play('built', 0.6); this.hud.toast(`${UNITS[e.id].name} ${k.how}: +${k.n} ${k.res === 'gold' ? 'золота' : 'еды'} раз в ${YARD.every} секунд`, '', 4500); } break; case 'note': if (e.owner === 0) this.deny(e.text); break;
+      case 'day': if (e.month) this.hud.toast(`Наступил ${MONTHS[e.date.month].toLowerCase()}`, '', 3500); break;
       case 'talk': this.talk?.add(e.line); if (e.line.at) this.hud.ping(e.line.at.x, e.line.at.z); break; case 'goal': this.sound.play(e.ok ? 'coin' : 'error'); if (!e.ok) this.hud.toast(`Не удалось: ${e.text}`, 'bad'); break;
       case 'drowned': if (e.ship.owner === 0) this.hud.toast(`Транспорт потоплен. С ним погибли: ${e.n}`, 'bad', 5000); break; case 'blaze': s('collapse', e.x, e.z); break; case 'boarded': if (e.u.owner === 0) s('thud', e.ship.x, e.ship.z, 0.5); break;
       case 'defeat': if (e.owner !== 0) { this.sound.play('horn'); this.hud.toast(`${['', 'Красные', 'Жёлтые', 'Зелёные'][e.owner]} повержены`, 'big', 4500); } break; case 'end': setTimeout(() => this.end(e.win), 2600); this.sound.play(e.win ? 'win' : 'lose'); break;
