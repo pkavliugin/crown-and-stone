@@ -131,7 +131,7 @@ export const TECHS: Record<TechId, TechDef> = {
   age2: T({ id: 'age2', name: 'Эпоха: Город', desc: 'Открывает мечников, налоги, второй уровень зданий и новые постройки: сначала рынок, кузницу, конюшню и звериный двор, а за ними памятник мастерам, порт, академию, таверну и остальные.', cost: { food: 400, gold: 150 }, time: 45, age: 1, key: 'R' }),
   age3: T({ id: 'age3', name: 'Эпоха: Королевство', desc: 'Открывает катапульты, новый замок, колонну победы, лучшие улучшения и третий уровень зданий.', cost: { food: 700, gold: 450 }, time: 60, age: 2, key: 'R', needs: 'age2' }),
   age4: T({ id: 'age4', name: 'Эпоха: Держава', desc: 'Открывает четвёртый уровень зданий: каждое станет мастером в одном из своих путей. Новые улучшения кузницы и академии. Настроение +5.', cost: { food: 1000, gold: 800, stone: 400 }, time: 75, age: 3, key: 'R', needs: 'age3' }),
-  age5: T({ id: 'age5', name: 'Эпоха: Золотой век', desc: 'Открывает пятый, высший уровень зданий и великие науки академии. Настроение +12 вместо +5.', cost: { food: 1500, gold: 1300, stone: 700 }, time: 90, age: 4, key: 'R', needs: 'age4' }),
+  age5: T({ id: 'age5', name: 'Эпоха: Империя', desc: 'Открывает пятый, высший уровень зданий и великие науки академии. Настроение +12 вместо +5.', cost: { food: 1500, gold: 1300, stone: 700 }, time: 90, age: 4, key: 'R', needs: 'age4' }),
   blades3: T({ id: 'blades3', name: 'Булат', desc: 'Ещё +5 к атаке ближнего боя.', cost: { food: 450, gold: 400 }, time: 55, age: 4, key: 'Q', needs: 'blades2' }),
   arrows3: T({ id: 'arrows3', name: 'Бронебойные стрелы', desc: 'Ещё +4 к урону стрел.', cost: { wood: 450, gold: 400 }, time: 55, age: 4, key: 'W', needs: 'arrows2' }),
   armor3: T({ id: 'armor3', name: 'Кованые латы', desc: 'Ещё +2 к броне всех воинов.', cost: { food: 450, gold: 420 }, time: 55, age: 4, key: 'E', needs: 'armor2' }),
@@ -221,7 +221,7 @@ export const FLEET = { hulls: 0.25, sails: 1.15, ballistas: { atk: 3, range: 1 }
 export const isShore = (t: BuildingId) => t === 'port' || t === 'shipyard';
 /** Ополчение: прибавки за каждый уровень выучки, «Плечом к плечу», «Град камней» и на сколько клеток крестьянин отходит, давая сдачи. */
 export const MILITIA = { atk: [0, 0, 3, 6], hp: [0, 0, 20, 45], wall: { near: 2.5, mates: 2, armor: 2 }, sling: { range: 6.5, dmg: 14, wait: 15 }, leash: 6 };
-export const AGE_NAME = ['', 'Деревня', 'Город', 'Королевство', 'Держава', 'Золотой век'];
+export const AGE_NAME = ['', 'Деревня', 'Город', 'Королевство', 'Держава', 'Империя'];
 export const AGES: TechId[] = ['age2', 'age3', 'age4', 'age5'];
 /** Старшие эпохи сами радуют людей: прибавка к настроению по номеру эпохи. */
 export const AGE_MOOD = [0, 0, 0, 0, 5, 12];

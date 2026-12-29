@@ -1,4 +1,4 @@
-// Уровни IV и V: здания тянутся вверх, а в «Золотой век» получают золотые главы, ограды и статуи.
+// Уровни IV и V: здания тянутся вверх, а в эпоху «Империя» получают золотые главы, ограды и статуи.
 import * as THREE from 'three';
 import { BuildingId, isShore } from '../sim/defs';
 import { Assets, mergeGeos, paint } from './assets';

@@ -43,3 +43,11 @@ describe('уровни IV и V', () => {
     expect(w.atkOf(u)).toBe(atk + 8); expect(w.armorOf(u, false)).toBe(arm + 2); expect(u.maxHp).toBeGreaterThan(hp); expect(h.maxHp).toBe(Math.round(max * 1.25)); expect(put(w, 'house').maxHp).toBe(h.maxHp); expect(w.upgradeOf(h)!.cost.wood).toBe(cost * 0.8);
   });
 });
+
+describe('пять эпох в режиме «Мир»', () => {
+  it('здание доходит до пятого уровня, военные науки закрыты', () => {
+    const w = new World({ map: 'valley', seed: 5, opponents: 0, difficulty: 'easy', peace: 3 }), p = w.players[0]; expect(w.peace).toBeTruthy(); for (const t of ['age4', 'age5', 'fairs', 'plenty', 'eternal']) expect(w.locked(0, t), t).toBe(false); for (const t of ['blacksmith', 'veterans', 'legend']) expect(w.locked(0, t), t).toBe(true);
+    for (const r of Object.keys(p.res) as (keyof typeof p.res)[]) p.res[r] = 20000; p.age = 3; p.techs.add('age2').add('age3'); const c = w.castle(0)!; expect(w.whyNotTech(0, 'age4')).toBe(null); expect(w.research(c, 'age4')).toBe(true); for (let i = 0; i < 4000 && p.age < 4; i++) w.tick(); expect(p.age).toBe(4);
+    const m = w.addBuilding('market', 0, c.cx + 9, c.cz + 4, true), room = w.peace!.room(); w.raise(m, 5); expect(w.peace!.room()).toBe(room + 4);
+  });
+});
