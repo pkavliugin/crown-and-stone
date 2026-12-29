@@ -70,7 +70,7 @@ float ridge(float a,float f,float s){ float p=a*f; return fbm(vec2(p,s))*.75+abs
 export const isRim = (q) => !!q.isMesh && !q.material.isShaderMaterial && !q.geometry.boundingBox;
 export async function stage(canvas, o = {}) {
   const K = SKIES[o.sky ?? 'dusk'], cols = {}; for (const k of ['lo0', 'lo1', 'mi0', 'mi1', 'top', 'cl0', 'cl1', 'glow', 'hz0', 'hz1']) cols[k] = { value: new THREE.Vector3(...K[k]) }; if (o.sun) SUN.set(...o.sun).normalize(); if (o.seed) seed = o.seed;
-  const w = new World({ map: o.map ?? 'valley', seed: 7, opponents: 1, difficulty: 'normal', size: 'big' }); for (const p of w.players) p.ai = null;
+  const w = new World({ map: o.map ?? 'valley', seed: 7, opponents: 1, difficulty: 'normal', size: 'big' }); w.setClock({ nights: false }); for (const p of w.players) p.ai = null;
   for (const q of [...w.nodes]) w.removeNode(q); w.sites.length = 0; for (const b of [...w.buildings]) w.removeBuilding(b); for (const u of [...w.units]) w.leave(u); w.map.camps.length = 0;
   (o.build?.terrain ?? terrain)(w, o.sea); w.occ.fill(0); for (let i = 0; i < w.pass.length; i++) { w.pass[i] = w.map.terrain[i] ? 0 : 1; w.sea[i] = w.map.terrain[i] === 1 ? 1 : 0; } w.groundVersion++; w.reveal = true; w.conclude = () => {};
   if (o.build) o.build.fill(w, (t, x, z, p = 0, lvl = 3) => { const b = w.addBuilding(t, p, x, z, true); while (b.lvl < lvl) { const l = b.lvl; w.raise(b, l + 1); if (b.lvl === l) break; } return b; }, rnd); else { town(w, o.owner ?? 0); woods(w, o.trees ?? 1); } w.recount?.(); w.events.length = 0;
