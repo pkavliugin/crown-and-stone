@@ -23,7 +23,7 @@ export const sagaOpen = (s: Saga, p = progress()) => s.id !== 'night' || SAGAS.e
 /** open: можно играть, shut: ещё рано, other: игрок выбрал соседнюю дорогу (откроется, когда кампания будет пройдена). */
 export type Gate = 'open' | 'shut' | 'other';
 export function gate(id: string, p = progress()): Gate {
-  const s = sagaOf(id), m = missionDef(id); if (!s) { const i = MISSIONS.indexOf(m); return i === 0 || !!p.stars[MISSIONS[i - 1].id] ? 'open' : 'shut'; }
+  const s = sagaOf(id), m = missionDef(id); if (!s) { const i = MISSIONS.indexOf(m); return i === 0 || !!p.stars[id] || !!p.stars[MISSIONS[i - 1].id] ? 'open' : 'shut'; }
   if (p.stars[id]) return 'open'; if (!sagaOpen(s, p) || (m.after && !m.after.some((q) => p.stars[q]))) return 'shut'; return m.twin && p.stars[m.twin] && !sagaDone(s, p) ? 'other' : 'open';
 }
 /** Что играть дальше: на развилке это обе дороги. */
