@@ -3,7 +3,7 @@ import type { BuildingId, Difficulty, Res, UnitId } from './defs';
 import type { ChampState } from './heroes';
 import { isChamp, newChamp } from './heroes';
 import { Ai } from './ai';
-import { DIFF, UNITS, isCivil } from './defs';
+import { DIFF, UNITS, isCivil, isPlot } from './defs';
 import { fortress, outpost, temple } from './crown/kit';
 import { DOZOR, FLEET_WAR, HOME, HUNTING, NEST, WOLVES } from './crown';
 import { BASE, HUNT, REALM, SANDS, TOWN, TRADE, WAR, many } from './saga-kit';
@@ -275,7 +275,7 @@ function fordsFight(m: Mission): Script {
       while (i < waves.length && t >= waves[i].at) { const v = waves[i++]; v.f.forEach((f, j) => { m.raid(m.squad(1, v.us, w.n - 9, f.z), f); if (!j && v.say) m.say('ostromir', v.say, f); else w.events.push({ t: 'attacked', x: f.x, z: f.z, owner: 0 }); }); }
       if (!engine && t >= 640) { engine = true; m.raid(m.squad(1, many('catapult', Math.max(1, 1.5 * k)), w.n - 9, E.z), E); m.say('rogvold', 'Хватит скрестись о стены. Катите камнемёты!', E); m.say('ostromir', 'Камнемёты бьют дальше башен, но вблизи беззащитны. Доберитесь до них!'); }
       if (!help && t >= 460 && m.flags.spared) { help = true; m.squad(0, many('archer', 6), c.x - 1, c.z + 5); w.recount(); m.say('zhdan', 'Обещали не звать, а я пришёл сам. Со мной шестеро лучших луков в этом лесу.', c); }
-      for (const f of fords) { if (f.lost) continue; let foes = 0, own = 0; w.near(f.x, f.z, 9, (u) => { if (u.owner === 1) foes++; else if (u.owner === 0 && u.type !== 'worker') own++; }); if (foes >= 3 && !own && !w.buildings.some((b) => b.owner === 0 && b.done && b.type !== 'farm' && Math.hypot(b.x - f.x, b.z - f.z) < 9)) f.bad += 0.5; else f.bad = 0; if (f.bad >= 6) { f.lost = true; m.get('fords')!.have = fords.filter((q) => !q.lost).length; m.fail('fords'); m.say('ostromir', `${f.name} брод потерян! Встречайте их у деревни.`, f); } }
+      for (const f of fords) { if (f.lost) continue; let foes = 0, own = 0; w.near(f.x, f.z, 9, (u) => { if (u.owner === 1) foes++; else if (u.owner === 0 && u.type !== 'worker') own++; }); if (foes >= 3 && !own && !w.buildings.some((b) => b.owner === 0 && b.done && !isPlot(b.type) && Math.hypot(b.x - f.x, b.z - f.z) < 9)) f.bad += 0.5; else f.bad = 0; if (f.bad >= 6) { f.lost = true; m.get('fords')!.have = fords.filter((q) => !q.lost).length; m.fail('fords'); m.say('ostromir', `${f.name} брод потерян! Встречайте их у деревни.`, f); } }
       if (g.left <= 0 || (i === waves.length && engine && m.raidersLeft() === 0)) {
         m.done('hold'); m.done('fords'); const at = m.open(w.n - 20, E.z); camp = [m.put('barracks', 1, at.x, at.z), m.put('archery', 1, at.x - 1, at.z + 7), m.put('tower', 1, at.x - 5, at.z + 3)].filter((b): b is Building => !!b); m.squad(1, [...many('spearman', 6 * k), ...many('archer', 5 * k), ...many('swordsman', 2 * k)], at.x - 4, at.z + 5); m.scout(at.x, at.z, 10); guard = w.time + 150;
         m.squad(0, [...many('swordsman', 6), ...many('archer', 4), ...many('cavalry', 4)], c.x + 7, c.z - 2); w.recount(); m.goal('camp', 'Сожгите осадный лагерь Рогволда за рекой'); m.say('ostromir', 'Дружина здесь! Четырнадцать королевских бойцов теперь под вашей рукой.', c); m.say('ostromir', 'Барон отступил, но лагерь за рекой ещё стоит. Не дайте ему собраться с силами: перейдите брод и сожгите всё.', at);

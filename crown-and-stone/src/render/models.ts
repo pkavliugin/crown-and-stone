@@ -3,6 +3,7 @@ import { BuildingId } from '../sim/defs';
 import { hash2 } from '../sim/rng';
 import { Assets, mergeGeos, paint } from './assets';
 import { kennelGeo } from './beasts';
+import { parkGeo, wellGeo } from './villas';
 import { columnGeo, fountainGeo, mastersGeo } from './monuments';
 
 /** Как показывать каждое здание, кроме дома (он в houses.ts): модель, масштаб, поворот и мелкие детали вокруг. */
@@ -18,7 +19,7 @@ export const BLOOK: Partial<Record<BuildingId, Look>> = {
   kennel: { model: '', s: 1, geo: kennelGeo, extra: [['trough', -1.25, 0.95, 1.57, 1.5], ['barrel', 1.45, 0.45, 0, 1.5]] },
   school: { model: '', s: 1, geo: schoolGeo, extra: [['target', 1.12, 1.12, -0.35, 1.7], ['weaponrack', -1.12, 1.15, 0.5, 1.5]] },
   fountain: { model: '', s: 1, geo: fountainGeo }, masters: { model: '', s: 1, geo: mastersGeo }, column: { model: '', s: 1, geo: columnGeo },
-  bonfire: { model: '', s: 1, geo: bonfireGeo },
+  bonfire: { model: '', s: 1, geo: bonfireGeo }, park: { model: '', s: 1, geo: parkGeo }, well: { model: '', s: 1, geo: wellGeo },
   workshop: { model: 'workshop', s: 2.2 }, tower: { model: 'towerA', s: 1.7 }, camp: { model: 'tent', s: 1.75, extra: [['crate', 1.3, 1.1, 0.4, 1.6], ['barrel', 1.45, 0.4, 0, 1.6], ['banner', -1.2, 1.1, 0, 3.4]] },
 };
 export const box = (w: number, h: number, d: number, x: number, y: number, z: number, c: [number, number, number]) => paint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), c);

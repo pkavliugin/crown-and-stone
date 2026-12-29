@@ -1,0 +1,5 @@
+// Портреты побочных персонажей для энциклопедии: node tools/film/cast.cjs [имя ...]. Нужны запущенный `npx vite --port 5199` и набор фигурок tools/film/cast-pack (как его собрать, написано в tools/cast.mjs).
+const { spawn } = require('child_process'); const fs = require('fs'), os = require('os'), path = require('path'); const sharp = require('sharp');
+const OUT = path.join(__dirname, '../../public/assets/cast'), src = fs.readFileSync(path.join(__dirname, 'stills.js'), 'utf8'), all = [...src.match(/export const CAST = \{([^}]*)\}/)[1].matchAll(/(\w+): '/g)].map((m) => m[1]).concat('tort', 'cats'), list = process.argv.length > 2 ? process.argv.slice(2) : all;
+const one = (id) => new Promise((ok) => { const f = path.join(os.tmpdir(), `cast-${id}.jpg`); spawn('node', [path.join(__dirname, 'still.cjs'), 'c-' + id, '1440', '810', '1', f], { stdio: 'inherit' }).on('close', async () => { await sharp(f).jpeg({ quality: 74, mozjpeg: true }).toFile(path.join(OUT, id + '.jpg')); ok(); }); });
+(async () => { fs.mkdirSync(OUT, { recursive: true }); const q = [...list]; await Promise.all([0, 1, 2, 3].map(async () => { while (q.length) await one(q.shift()); })); })();
