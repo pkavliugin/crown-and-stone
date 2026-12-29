@@ -6,7 +6,7 @@ import type { Building, World } from '../sim/world';
 export const SIDES: readonly [number, number][] = [[0, 1], [1, 0], [0, -1], [-1, 0]];
 export const FORMS = 8, WALLS = 7;
 /** Здания, которые срастаются с соседом стена к стене. */
-const SOLID = new Set<BuildingId>(['house', 'market', 'tavern', 'church', 'granary', 'blacksmith', 'barracks', 'archery', 'workshop', 'academy', 'townhall', 'lumbermill', 'windmill']);
+const SOLID = new Set<BuildingId>(['house', 'market', 'tavern', 'church', 'granary', 'blacksmith', 'barracks', 'archery', 'workshop', 'academy', 'school', 'townhall', 'lumbermill', 'windmill']);
 /** Дворы, памятники и вышки: стоят в ряду и смотрят на улицу, но общей стены у них нет. */
 const YARD = new Set<BuildingId>(['mine', 'stables', 'kennel', 'nomads', 'outpost', 'fountain', 'masters', 'column']);
 const MONUMENT = new Set<BuildingId>(['fountain', 'masters', 'column']);

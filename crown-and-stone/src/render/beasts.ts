@@ -17,7 +17,7 @@ interface Shape {
   /** Толщина ног и размер лап. */ leg: number; paw: number;
   tail: number; tailR: number; tailUp: number;
   fur: C3; dark: C3; pale: C3; cell: number;
-  gait: 'gallop' | 'trot'; blow: 'bite' | 'rear' | 'toss'; stride: number;
+  gait: 'gallop' | 'trot'; blow: 'bite' | 'rear' | 'toss'; stride: number; /** Наклон ушей: больше 1.5, и уши висят. */ ear?: number; /** Сколько прядей торчит из шкуры. */ shag?: number; /** Без попоны. */ bare?: boolean; /** Без полос и пятен. */ plain?: boolean; iris?: C3;
 }
 const S: Record<BeastId, Shape> = {
   cat: { len: 0.46, front: 0.4, back: 0.42, chest: 0.125, belly: 0.115, rump: 0.13, w: 0.86, up: 0.13, fwd: 0.16, head: 0.122, snout: 0.075, nose: 0.052, neck: 0.085, leg: 0.05, paw: 0.056, tail: 0.42, tailR: 0.043, tailUp: 0.5, fur: [0.66, 0.5, 0.32], dark: [0.3, 0.2, 0.13], pale: [0.92, 0.82, 0.66], cell: 0.024, gait: 'gallop', blow: 'bite', stride: 0.75 },
@@ -77,6 +77,7 @@ const mix = (a: C3, b: C3, k: number): C3 => [a[0] + (b[0] - a[0]) * k, a[1] + (
 /** Окрас: спина темнее, брюхо светлее, у каждого вида своя примета. */
 function coat(id: BeastId, base: C3, p: V3, n: V3, R: Rig): C3 {
   const s = S[id], back = st(0.35, 0.95, n[1]), under = st(0.25, 0.85, -n[1]), torso = p[1] > s.back * 0.42 && p[2] < R.head[2] - s.head * 0.7, onHead = p[2] > R.head[2] - s.head * 0.75 && p[1] > R.muzzle[1] - s.head; let c = base;
+  if (s.plain) { const k = 0.9 + 0.2 * vnoise(p[0] * 13 + 40, p[2] * 7 + p[1] * 15 + 40, 5); return mix(c, s.pale, under * 0.5).map((v) => v * k) as C3; }
   if (torso) { c = mix(c, s.dark, back * (id === 'wolf' ? 0.8 : id === 'cat' ? 0.35 : id === 'fox' ? 0.12 : 0.45)); c = mix(c, s.pale, under * (id === 'cat' || id === 'wolf' || id === 'fox' ? 0.9 : 0.18)); }
   if (id === 'cat') { const w = Math.sin(p[2] * 46 + Math.abs(p[0]) * 12 + p[1] * 6); if (p[2] < R.head[2] - 0.08) c = mix(c, s.dark, st(0.35, 0.8, w) * (1 - under) * 0.85); else if (n[1] > 0.3) c = mix(c, s.dark, st(0.3, 0.8, Math.sin(p[0] * 90)) * 0.6); }
   if (id === 'wolf' || id === 'fox') { if (onHead && n[1] < 0.35) c = mix(c, s.pale, 0.55 * st(0.03, 0.1, Math.abs(p[0]))); if (torso && p[2] > s.len * 0.3 && n[1] < 0) c = mix(c, s.pale, 0.6); }
@@ -94,12 +95,12 @@ function details(b: Buf, id: BeastId, R: Rig) {
   const s = S[id], [, hy, hz] = R.head, r = s.head, IVORY: C3 = [0.93, 0.85, 0.68], INK: C3 = [0.07, 0.05, 0.05]; const ball = (q: number, x: number, y: number, z: number, c: C3, sx = 1, sy = 1, sz = 1) => paint(new THREE.IcosahedronGeometry(q, 2).scale(sx, sy, sz).translate(x, y, z), c);
   const wide = id === 'buffalo' || id === 'boar' ? 0.84 : 1, [, my, mz] = R.muzzle;
   for (const x of [-1, 1]) {
-    const eye = { cat: 0.21, fox: 0.16, wolf: 0.14, boar: 0.12, wolverine: 0.15, bear: 0.12, buffalo: 0.15 }[id] * r, ex = x * r * (id === 'cat' ? 0.45 : 0.52) * wide, ey = hy + r * (id === 'buffalo' ? 0.2 : 0.24), ez = hz + r * Math.sqrt(Math.max(0.1, 0.95 - (ex / r / wide) ** 2 - 0.06)); const iris: C3 = id === 'cat' ? [0.62, 0.78, 0.22] : id === 'wolf' || id === 'fox' ? [0.92, 0.66, 0.2] : INK;
+    const eye = { cat: 0.21, fox: 0.16, wolf: 0.14, boar: 0.12, wolverine: 0.15, bear: 0.12, buffalo: 0.15 }[id] * r, ex = x * r * (id === 'cat' ? 0.45 : 0.52) * wide, ey = hy + r * (id === 'buffalo' ? 0.2 : 0.24), ez = hz + r * Math.sqrt(Math.max(0.1, 0.95 - (ex / r / wide) ** 2 - 0.06)); const iris: C3 = s.iris ?? (id === 'cat' ? [0.62, 0.78, 0.22] : id === 'wolf' || id === 'fox' ? [0.92, 0.66, 0.2] : INK);
     push(b, ball(eye, ex, ey, ez, iris, 0.8, 1, 0.7), B.head); if (iris !== INK) push(b, ball(eye * 0.62, ex * 1.02, ey, ez + eye * 0.42, INK, id === 'cat' ? 0.45 : 0.8, 1, 0.7), B.head); push(b, ball(eye * 0.26, ex + eye * 0.25, ey + eye * 0.4, ez + eye * 0.72, [1, 0.95, 0.8]), B.head);
     // ухо: сплющенный конус у острых, шарик у круглых
     const round = id === 'bear' || id === 'wolverine', long = { cat: 1.05, fox: 1.3, wolf: 1.15, boar: 0.95, wolverine: 0.5, bear: 0.42, buffalo: 1 }[id] * r;
     if (round) { push(b, ball(long * 0.95, x * r * 0.68, hy + r * 0.74, hz - r * 0.1, s.fur, 1, 1, 0.55), B.head); push(b, ball(long * 0.6, x * r * 0.68, hy + r * 0.74, hz + r * 0.04, s.pale, 1, 1, 0.55), B.head); }
-    else { const tilt = id === 'buffalo' ? 1.55 : id === 'boar' ? 0.75 : id === 'wolf' ? 0.2 : 0.3, y = hy + r * (id === 'buffalo' ? 0.3 : 0.55), X = x * r * (id === 'buffalo' ? 0.75 : 0.52) * wide; for (const [k, c, dz] of [[1, id === 'buffalo' ? s.fur : mix(s.fur, s.dark, 0.5), 0], [0.68, s.pale, r * 0.09]] as [number, C3, number][]) push(b, paint(new THREE.ConeGeometry(long * 0.4 * k, long * k, 7).scale(1, 1, 0.42).translate(0, long * 0.42, dz).rotateZ(-x * tilt).translate(X, y, hz - r * 0.18), c), B.head); }
+    else { const tilt = s.ear ?? (id === 'buffalo' ? 1.55 : id === 'boar' ? 0.75 : id === 'wolf' ? 0.2 : 0.3), y = hy + r * (id === 'buffalo' ? 0.3 : s.ear ? 0.5 : 0.55), X = x * r * (id === 'buffalo' || s.ear ? 0.75 : 0.52) * wide; for (const [k, c, dz] of [[1, id === 'buffalo' ? s.fur : mix(s.fur, s.dark, 0.5), 0], [0.68, s.pale, r * 0.09]] as [number, C3, number][]) push(b, paint(new THREE.ConeGeometry(long * 0.4 * k, long * k, 7).scale(1, 1, 0.42).translate(0, long * 0.42, dz).rotateZ(-x * tilt).translate(X, y, hz - r * 0.18), c), B.head); }
     if (id === 'boar') { const t = new THREE.CatmullRomCurve3([[0.06, -0.03, -0.1], [0.115, -0.01, -0.06], [0.125, 0.06, -0.04], [0.1, 0.13, -0.06]].map(([a, c, d]) => new THREE.Vector3(a * x, my + c, mz + d))); push(b, taper(t, 0.026, IVORY), B.head); }
     if (id === 'buffalo') { const t = new THREE.CatmullRomCurve3([[0.05, 0.17, -0.05], [0.24, 0.17, -0.07], [0.41, 0.17, -0.06], [0.47, 0.32, -0.02], [0.4, 0.45, 0.02]].map(([a, c, d]) => new THREE.Vector3(a * x, hy + c, hz + d))); push(b, taper(t, 0.078, [0.62, 0.52, 0.4]), B.head); }
     if (id === 'cat' || id === 'wolf') push(b, paint(new THREE.ConeGeometry(s.nose * 0.16, s.nose * 0.5, 5).rotateX(Math.PI).translate(x * s.nose * 0.5, my - s.nose * 0.8, mz - s.nose * 0.5), IVORY), B.head);
@@ -139,6 +140,16 @@ function bake(id: BeastId, pv: V3[]): { tex: THREE.DataTexture; anims: Record<st
   const tex = new THREE.DataTexture(d, BONES * 3, frames, THREE.RGBAFormat, THREE.HalfFloatType); tex.minFilter = tex.magFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true; return { tex, anims };
 }
 function finish(b: Buf): THREE.BufferGeometry { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(b.nor, 3)); g.setAttribute('acol', new THREE.BufferAttribute(Uint8Array.from(b.col), 4, true)); g.setAttribute('aJoint', new THREE.BufferAttribute(Uint8Array.from(b.j), 4)); g.setAttribute('aWeight', new THREE.BufferAttribute(Uint8Array.from(b.w), 4, true)); g.setAttribute('aTool', new THREE.BufferAttribute(Uint8Array.from(b.tool), 1)); g.setIndex(b.idx); g.computeBoundingSphere(); g.computeBoundingBox(); return g; }
+/** Лохматая шерсть: пряди торчат из шкуры и свисают вниз и назад. */
+function shaggy(b: Buf, s: Shape, n: number) {
+  for (let i = 0; i < s.shag!; i++) {
+    const v = Math.floor(hash2(i, 17) * n), P = new THREE.Vector3(b.pos[v * 3], b.pos[v * 3 + 1], b.pos[v * 3 + 2]), N = new THREE.Vector3(b.nor[v * 3], b.nor[v * 3 + 1], b.nor[v * 3 + 2]); if (P.y < s.front * 0.16) continue;
+    const face = P.z > s.len / 2 + s.fwd * 0.75, k = (face ? 0.5 : 1) * (0.7 + 0.6 * hash2(i, 5)), d = N.clone().multiplyScalar(face ? 0.4 : 0.5).add(new THREE.Vector3((hash2(i, 8) - 0.5) * 0.5, -0.75, -0.55)).normalize(), l = s.chest * 0.62 * k; if (face && (N.z > 0.55 || (P.z > s.len / 2 + s.fwd + s.head * 0.5 && N.y > -0.2))) continue;
+    const g = paint(new THREE.SphereGeometry(l * 0.5, 6, 5).scale(0.5, 1, 0.34).translate(0, l * 0.22, 0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d)).translate(P.x, P.y, P.z), mix(s.fur, hash2(i, 3) > 0.35 ? s.pale : s.dark, 0.6 * hash2(i, 4)));
+    // свет ложится на прядь как на саму шкуру, поэтому шерсть мягкая, а не колючая
+    const q = g.attributes.normal, w = new THREE.Vector3(); for (let j = 0; j < q.count; j++) { w.fromBufferAttribute(q, j).multiplyScalar(0.45).add(N).normalize(); q.setXYZ(j, w.x, w.y, w.z); } push(b, g, b.j[v * 4]);
+  }
+}
 /** Предмет с этим номером виден только у приручённых: ошейник и попона цвета хозяина. */
 export const TAMED = 1;
 function beast(id: BeastId): UnitModel {
@@ -147,7 +158,8 @@ function beast(id: BeastId): UnitModel {
   for (let i = 0; i < n; i++) { const p: V3 = [m.pos[i * 3], m.pos[i * 3 + 1], m.pos[i * 3 + 2]], q: V3 = [m.nor[i * 3], m.nor[i * 3 + 1], m.nor[i * 3 + 2]]; let sum = 0; const c: C3 = [0, 0, 0]; for (const r of R.prims) { const w = Math.exp(-dist(r, ...p) / (k * 0.6)); sum += w; for (let e = 0; e < 3; e++) c[e] += r.c[e] * w; } const o = coat(id, [c[0] / sum, c[1] / sum, c[2] / sum], p, q, R); b.col.push(...o.map((v) => Math.max(0, Math.min(255, v * 255))), 0); weigh(b, R.prims, k * 1.1, ...p); b.tool.push(0); }
   details(b, id, R);
   // попона повторяет спину: та же поверхность чуть дальше от тела, вырезанная прямоугольником
-  if (id !== 'cat' && id !== 'fox') { const T = R.prims.filter((p) => p.bone === B.body), g = skin(field(T, k, s.chest * 0.09), lo, hi, s.cell * 1.15), z0 = -s.len * 0.3, z1 = s.len * 0.2, y0 = s.back * (id === 'bear' || id === 'wolverine' ? 0.55 : 0.58), o = b.pos.length / 3; const inside = (a: number, d: number, e: number) => { const Z = [a, d, e].map((i) => g.pos[i * 3 + 2]), Y = [a, d, e].map((i) => g.pos[i * 3 + 1]); return Math.max(...Z) > z0 && Math.min(...Z) < z1 && Math.max(...Y) > y0; }; const map = new Map<number, number>();
+  if (s.shag) shaggy(b, s, m.pos.length / 3);
+  if (id !== 'cat' && id !== 'fox' && !s.bare) { const T = R.prims.filter((p) => p.bone === B.body), g = skin(field(T, k, s.chest * 0.09), lo, hi, s.cell * 1.15), z0 = -s.len * 0.3, z1 = s.len * 0.2, y0 = s.back * (id === 'bear' || id === 'wolverine' ? 0.55 : 0.58), o = b.pos.length / 3; const inside = (a: number, d: number, e: number) => { const Z = [a, d, e].map((i) => g.pos[i * 3 + 2]), Y = [a, d, e].map((i) => g.pos[i * 3 + 1]); return Math.max(...Z) > z0 && Math.min(...Z) < z1 && Math.max(...Y) > y0; }; const map = new Map<number, number>();
     const take = (i: number) => { let v = map.get(i); if (v === undefined) { map.set(i, (v = o + map.size)); const y = Math.max(y0, g.pos[i * 3 + 1]), z = Math.max(z0, Math.min(z1, g.pos[i * 3 + 2])), rim = Math.min(z - z0, z1 - z, (y - y0) * 1.1) < s.cell * 1.5; b.pos.push(g.pos[i * 3], y, z); b.nor.push(g.nor[i * 3], g.nor[i * 3 + 1], g.nor[i * 3 + 2]); b.col.push(...(rim ? [242, 190, 70, 0] : [245, 245, 245, 255])); b.j.push(B.body, 0, 0, 0); b.w.push(255, 0, 0, 0); b.tool.push(TAMED); } return v; }; for (let i = 0; i < g.idx.length; i += 3) if (inside(g.idx[i], g.idx[i + 1], g.idx[i + 2])) b.idx.push(take(g.idx[i]), take(g.idx[i + 1]), take(g.idx[i + 2])); }
   const a = R.pivot[B.neck], h = R.pivot[B.head], c = new THREE.Vector3(0, a[1] + (h[1] - a[1]) * 0.62, a[2] + (h[2] - a[2]) * 0.62), dir = new THREE.Vector3(0, h[1] - a[1], h[2] - a[2]).normalize(); let r = s.neck; while (f(0, c.y + dir.z * r, c.z - dir.y * r) < 0 && r < 1) r += 0.008; let rx = s.neck * 0.8; while (f(rx, c.y, c.z) < 0 && rx < 1) rx += 0.008;
   const ring = new THREE.TorusGeometry(1, 0.075, 6, 22).scale(rx + 0.008, r + 0.008, s.neck * 2.4).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir)).translate(c.x, c.y, c.z); push(b, paint(ring, [0.96, 0.96, 0.96], 1), B.neck, TAMED); push(b, paint(new THREE.IcosahedronGeometry(s.neck * 0.24, 1).translate(0, c.y - dir.z * (r + 0.03), c.z + dir.y * (r + 0.03)), [0.98, 0.76, 0.24]), B.neck, TAMED);
@@ -167,9 +179,18 @@ function tamer(a: Assets): UnitModel {
 /** Кость корпуса на этой высоте: та, что ведёт больше всего вершин у оси. */
 function joint(b: Buf, y: number) { const n = new Map<number, number>(); for (let i = 0; i < b.tool.length; i++) if (!b.tool[i] && Math.abs(b.pos[i * 3 + 1] - y) < 0.08 && Math.abs(b.pos[i * 3]) < 0.12) n.set(b.j[i * 4], (n.get(b.j[i * 4]) ?? 0) + 1); return [...n].sort((p, q) => q[1] - p[1])[0]?.[0] ?? 0; }
 
+/** Спутники героев: два чёрных кота Антона и белый лохматый Торт Андрея. Лепятся по меркам кота и волка. */
+export type PetId = 'blackcat' | 'tort';
+export const isPet = (t: string): t is PetId => t === 'blackcat' || t === 'tort';
+const PETS: Record<PetId, [BeastId, Partial<Shape>]> = {
+  blackcat: ['cat', { fur: [0.1, 0.095, 0.115], dark: [0.055, 0.05, 0.065], pale: [0.17, 0.16, 0.19], plain: true, iris: [0.95, 0.8, 0.2], tail: 0.5, tailUp: 0.75 }],
+  tort: ['wolf', { len: 0.62, front: 0.6, back: 0.58, chest: 0.21, belly: 0.19, rump: 0.19, head: 0.17, snout: 0.11, nose: 0.07, up: 0.15, fwd: 0.2, tail: 0.44, tailR: 0.1, tailUp: 0.85, fur: [0.95, 0.93, 0.88], dark: [0.8, 0.76, 0.69], pale: [1, 0.99, 0.96], plain: true, bare: true, ear: 2.35, shag: 620, iris: [0.12, 0.08, 0.06] }],
+};
+function pet(id: PetId): UnitModel { const [base, look] = PETS[id], was = S[base]; S[base] = { ...was, ...look }; try { return beast(base); } finally { S[base] = was; } }
+
 const made = new WeakMap<Assets, Map<string, UnitModel>>();
 /** Модели зверей и укротителя. Лепятся один раз за загрузку страницы. */
-export function beastModels(a: Assets): Map<string, UnitModel> { let m = made.get(a); if (!m) { m = new Map<string, UnitModel>((Object.keys(S) as BeastId[]).map((id) => [id, beast(id)])); m.set('tamer', tamer(a)); made.set(a, m); } return m; }
+export function beastModels(a: Assets): Map<string, UnitModel> { let m = made.get(a); if (!m) { m = new Map<string, UnitModel>((Object.keys(S) as BeastId[]).map((id) => [id, beast(id)])); m.set('tamer', tamer(a)); for (const id of Object.keys(PETS) as PetId[]) m.set(id, pet(id)); made.set(a, m); } return m; }
 /** Рост зверя: где рисовать полоску здоровья и куда целиться мышью. */
 export const beastTop = (id: BeastId) => S[id].front + Math.max(0, S[id].up) + S[id].head;
 
