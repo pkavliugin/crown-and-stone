@@ -60,7 +60,7 @@ export class Terrain {
           float a=smoothstep(.25,.75,rk+(r1-.5)*.4)*step(.05,vWP.y+.6); col=mix(col,rock,a); h=mix(h,(r1*.18+r2*.012)*(1.-top*.7),a); }
         diffuseColor.rgb=col; gH=h;`)
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=bumpNormal(-vViewPosition,normal,gH);')
-        .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.rgb=applyFow(gl_FragColor.rgb,vWP);');
+        .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.rgb+=diffuseColor.rgb*lampAt(vWP); gl_FragColor.rgb=applyFow(gl_FragColor.rgb,vWP);');
     };
     // на огромных картах видна лишь малая часть земли: режем её на куски с общими вершинами, лишние видеокарта не рисует
     const cut = 32, Q = H - 1; for (let cz = 0; cz < Q; cz += cut) for (let cx = 0; cx < Q; cx += cut) {
@@ -86,7 +86,7 @@ export class Terrain {
     const add = (cx: number, cz: number, r: number, ch: number, v: number) => { for (let j = Math.floor(cz - r); j <= cz + r; j++) for (let i = Math.floor(cx - r); i <= cx + r; i++) { if (i < 0 || j < 0 || i >= n || j >= n) continue; const d = Math.hypot(i + 0.5 - cx, j + 0.5 - cz); if (d > r) continue; const o = (j * n + i) * 4 + ch; g[o] = Math.min(255, Math.max(g[o], v * Math.min(1, ((r - d) / r) * 2.2))); } };
     this.streets.sync(); for (const [c, v] of this.streets.paving) { g[c * 4 + 3] = v; g[c * 4] = 235; } for (const b of w.buildings) if (b.type !== 'wall' && b.type !== 'gate' ? true : false) add(b.x, b.z, b.size * 0.5 + (b.type === 'farm' ? 0.9 : 1.7), 0, b.type === 'farm' ? 255 : 235); else add(b.x, b.z, 1.7, 0, 170);
     // тропинки от замка и ратуши к зданиям того же игрока
-    const hubs = w.buildings.filter((b) => b.done && (b.type === 'castle' || b.type === 'townhall')); for (const b of w.buildings) { if (!b.done || b.type === 'wall' || b.type === 'gate' || b.type === 'farm' || b.type === 'castle' || this.streets.of(b)?.left) continue; /* к улице ведёт одна тропинка, к крайнему дому */ let hub = null, bd = 24; for (const c of hubs) { const d = Math.hypot(c.x - b.x, c.z - b.z); if (c !== b && c.owner === b.owner && d < bd) { bd = d; hub = c; } } if (!hub) continue;
+    const hubs = w.buildings.filter((b) => b.done && (b.type === 'castle' || b.type === 'townhall')); for (const b of w.buildings) { if (!b.done || b.type === 'wall' || b.type === 'gate' || b.type === 'farm' || b.type === 'castle' || b.type === 'bonfire' || this.streets.of(b)?.left) continue; /* к улице ведёт одна тропинка, к крайнему дому */ let hub = null, bd = 24; for (const c of hubs) { const d = Math.hypot(c.x - b.x, c.z - b.z); if (c !== b && c.owner === b.owner && d < bd) { bd = d; hub = c; } } if (!hub) continue;
       const bend = (b.v - 0.5) * 0.35 * bd, nx = -(b.z - hub.z) / bd, nz = (b.x - hub.x) / bd; for (let s = 0; s <= bd; s += 0.7) { const k = s / bd, o = Math.sin(k * Math.PI) * bend, x = hub.x + (b.x - hub.x) * k + nx * o, z = hub.z + (b.z - hub.z) * k + nz * o; if (!w.map.terrain[(z | 0) * n + (x | 0)]) add(x, z, 1.25, 0, 165); } }
     for (const q of w.nodes) if (q.type === 'tree') add(q.x, q.z, 1.9, 1, 190); else if (q.type === 'gold' || q.type === 'stone') add(q.x, q.z, 1.9, 0, 150); this.groundTex.needsUpdate = true;
   }
@@ -98,10 +98,10 @@ export class Terrain {
       float wv(vec2 p){ return vn(p*.9+uTime*vec2(.25,.17))*.5+vn(p*2.1-uTime*vec2(.21,.33))*.3+vn(p*4.7+uTime*vec2(.5,-.4))*.2; }
       void main(){ vec2 q=vWP.xz; float d=-texture2D(uHeight,q/uN).r; if(d<-.12) discard; float e=.08; float w0=wv(q); vec3 n=normalize(vec3((w0-wv(q+vec2(e,0.)))/e*.13,1.,(w0-wv(q+vec2(0.,e)))/e*.13));
         vec3 v=normalize(cameraPosition-vWP); float fr=.1+.9*pow(1.-max(dot(n,v),0.),5.); vec3 col=mix(cA,cB,smoothstep(.1,1.25,d)); col*=.86+.28*fbm(q*.16+uTime*.02); float caus=pow(1.-abs(vn(q*2.6+uTime*.35)-vn(q*2.6-uTime*.3+9.)),9.)*(1.-smoothstep(.2,.9,d)); col+=caus*.14;
-        col*=1.7; vec3 h=normalize(v+uSun); float sp=pow(max(dot(n,h),0.),260.)*5.+pow(max(dot(n,h),0.),24.)*.3; col+=cSky*smoothstep(.5,.85,w0)*.05; col=mix(col,cSky*1.25,fr*.85); col+=cSun*sp;
+        col*=1.7; vec3 h=normalize(v+uSun); float sp=pow(max(dot(n,h),0.),260.)*5.+pow(max(dot(n,h),0.),24.)*.3; col+=cSky*smoothstep(.5,.85,w0)*.05; col=mix(col,cSky*1.25,fr*.85); col+=cSun*sp*(1.-.8*uNight.x);
         float band=sin(d*17.-uTime*1.5+vn(q*1.4)*5.)*.5+.5; float lace=vn(q*5.+uTime*.3); float foam=smoothstep(.34,.0,d+vn(q*3.+uTime*.2)*.2-.05)*smoothstep(.35,.8,band*.6+lace*.5); foam=max(foam,smoothstep(.06,.0,d)*(.35+.6*lace)); col=mix(col,vec3(1.35),clamp(foam,0.,1.)*.75);
         float icy=uIce*smoothstep(.42,.62,fbm(q*.35)+.12); col=mix(col,vec3(.82,.92,1.02)*(.85+.3*vn(q*3.)),icy*.8); float a=mix(.62,.94,smoothstep(.05,.9,d)); a=max(a,max(foam*.85,icy*.9))*smoothstep(-.12,.03,d);
-        gl_FragColor=vec4(applyFow(col,vWP),a); }` });
+        gl_FragColor=vec4(applyFow(col*uAmb+(cA*.5+vec3(.25)*pow(max(dot(n,v),0.),6.))*lampAt(vWP)*.8,vWP),a); }` });
     const g = new THREE.PlaneGeometry(n + 52, n + 52).rotateX(-Math.PI / 2).translate(n / 2, 0, n / 2); const mesh = new THREE.Mesh(g, m); mesh.renderOrder = 1; this.group.add(mesh);
   }
   private makeGrass(k: number) {
@@ -113,7 +113,7 @@ export class Terrain {
       vertexShader: /* glsl */ `attribute vec4 p4; attribute vec4 inst; varying vec3 vWP; varying float vT; varying vec3 vR; uniform sampler2D uHeight,uGround,uDet; uniform float uTime,uN; ${GLSL_NOISE}
       void main(){ vec2 g=inst.xy; vec4 gd=texture2D(uGround,g/uN); float s=inst.z*(1.-smoothstep(.22,.45,max(gd.r,gd.b)))*(1.-gd.g*.35); float c=cos(inst.w*6.28),n=sin(inst.w*6.28); vec3 p=p4.xyz*s; p.xz=mat2(c,n,-n,c)*p.xz; float t=p4.w; float w=vn(g*.16+uTime*vec2(.75,.5))-.4+.25*sin(uTime*2.6+g.x*2.+g.y); p.xz+=vec2(.8,.5)*w*t*t*.2*s; vec2 q=g+p.xz; vWP=vec3(q.x,texture2D(uHeight,q/uN).r+p.y-.01,q.y); vT=t; vR=vec3(inst.w,texture2D(uDet,g*.019).a,1.-.5*gd.g); gl_Position=projectionMatrix*viewMatrix*vec4(vWP,1.); if(s<.05) gl_Position=vec4(2.,2.,2.,1.); }`,
       fragmentShader: /* glsl */ `precision highp float; varying vec3 vWP; varying float vT; varying vec3 vR; uniform vec3 cA,cB,cGA,cGB,cSun,cSky; uniform vec3 cF[3]; uniform float uFl,uTime; ${GLSL_NOISE} ${GLSL_FOW}
-      void main(){ vec3 gc=mix(cGA,cGB,smoothstep(.25,.75,vR.y)); vec3 c=mix(gc*.62,mix(gc*1.25,cB,.3+.35*fract(vR.x*13.)),vT)*vR.z; if(uFl>.5&&vT>.75&&fract(vR.x*37.)>.9){ float k=fract(vR.x*91.)*3.; c=k<1.?cF[0]:k<2.?cF[1]:cF[2]; c*=1.2; } gl_FragColor=vec4(applyFow(c*(cSun+cSky),vWP),1.); }` });
+      void main(){ vec3 gc=mix(cGA,cGB,smoothstep(.25,.75,vR.y)); vec3 c=mix(gc*.62,mix(gc*1.25,cB,.3+.35*fract(vR.x*13.)),vT)*vR.z; if(uFl>.5&&vT>.75&&fract(vR.x*37.)>.9){ float k=fract(vR.x*91.)*3.; c=k<1.?cF[0]:k<2.?cF[1]:cF[2]; c*=1.2; } gl_FragColor=vec4(applyFow(c*((cSun+cSky)*uAmb+lampAt(vWP)*.55),vWP),1.); }` });
     const base = new THREE.Float32BufferAttribute(pos, 4);
     for (let cz = 0; cz < n; cz += CH) for (let cx = 0; cx < n; cx += CH) {
       const inst: number[] = []; const cnt = Math.round(CH * CH * 5.2 * k); for (let i = 0; i < cnt; i++) { const x = cx + hash2(i, cx + cz * 7, 1) * CH, z = cz + hash2(i, cx * 3 + cz, 2) * CH; const h = this.h(x, z); if (h < 0.32 || x > n - 1 || z > n - 1) continue; const c = (z | 0) * n + (x | 0); if (this.w.map.terrain[c]) continue; const d = vnoise(x * 0.28, z * 0.28, 5); if (hash2(i, cz, 8) > d * 2.1 - 0.4) continue; inst.push(x, z, 0.75 + d * 0.9 * (0.6 + hash2(i, 4) * 0.7), hash2(i, cx, 9)); }
@@ -121,4 +121,4 @@ export class Terrain {
     }
   }
 }
-function pick() { return { uTime: G.uTime, uFow: G.uFow, uN: G.uN, uFowOn: G.uFowOn, uCloud: G.uCloud, uHeight: G.uHeight, uGround: G.uGround, uSnow: G.uSnow }; }
+function pick() { return { uTime: G.uTime, uFow: G.uFow, uN: G.uN, uFowOn: G.uFowOn, uCloud: G.uCloud, uLit: G.uLit, uNight: G.uNight, uAmb: G.uAmb, uHeight: G.uHeight, uGround: G.uGround, uSnow: G.uSnow }; }

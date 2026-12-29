@@ -62,6 +62,8 @@ export class Ai {
       [has('windmill') > 0 && farms < farmWant && !pending.some((b) => b.type === 'farm'), 'farm'], [!has('granary') && farms >= 4, 'granary'], [!has('archery') && nw >= 15 && has('barracks') > 0, 'archery'], [has('tower') < 1 && t > 240, 'tower'],
       [me.age >= 2 && !has('blacksmith') && t > 300, 'blacksmith'], [me.age >= 2 && !has('stables'), 'stables'], [me.age >= 2 && !has('market') && me.res.wood > 250, 'market'], [this.goal !== null, this.goal ?? 'house'], [me.age >= 2 && !has('tavern') && me.res.wood > 250, 'tavern'], [me.age >= 2 && has('tower') < 3 && me.res.stone > 260, 'tower'],
       [me.age >= 3 && !has('workshop'), 'workshop'], [me.age >= 2 && has('barracks') < 2 && me.res.wood > 450, 'barracks'], [me.age >= 2 && !has('church') && me.res.stone > 300, 'church'], [has('lumbermill') < 2 && nw > 22, 'lumbermill'], [has('mine') < 2 && nw > 24, 'mine'], [me.age >= 3 && has('stables') < 2 && me.res.wood > 500, 'stables'],
+      // костры у замка: ночью свет, а раненым отдых
+      [!w.mission && t > 150 && has('bonfire') < 2 && me.res.wood > (has('bonfire') ? 150 : 50), 'bonfire'],
       // памятники: только в свободной игре, на лишний камень
       [!w.mission && me.age >= 2 && !has('fountain') && me.res.stone > 260, 'fountain'], [!w.mission && me.age >= 2 && !has('masters') && me.res.stone > 380 && me.res.gold > 260, 'masters'], [!w.mission && me.age >= 3 && !has('column') && me.res.stone > 520 && me.res.gold > 450, 'column'],
     ]; void mt;
@@ -91,7 +93,7 @@ export class Ai {
     const w = this.w, me = w.players[this.p], castle = w.castle(this.p)!; const nw = me.pop;
     if (me.age === 1 && nw >= 16 && castle.queue.length < 2) w.research(castle, 'age2'); if (me.age === 2 && nw >= 32 && castle.queue.length < 2) w.research(castle, 'age3');
     const go = (b: BuildingId, ids: TechId[], spare: number) => { const q = this.mine(b, true)[0]; if (!q || q.queue.length) return; for (const id of ids) if (!w.whyNotTech(this.p, id) && me.res.food + me.res.wood > spare) { w.research(q, id); return; } };
-    if (w.time > 200) { go('lumbermill', ['saws'], 500); go('windmill', ['plough'], 500); go('mine', ['picks'], 600); } go('blacksmith', ['blades1', 'armor1', 'arrows1', 'blades2', 'armor2', 'arrows2', 'masonry'], 700); go('academy', ['barrows', 'march', 'drill', 'rotation', 'medics', 'architect', 'treasury', 'colleges', 'elite', 'bastions', 'siegecraft', 'cranes', 'housing'], 700); go('shipyard', ['hulls', 'sails', 'ballistas'], 700);
+    if (w.time > 200) { go('lumbermill', ['saws'], 500); go('windmill', ['plough'], 500); go('mine', ['picks'], 600); } go('blacksmith', ['blades1', 'armor1', 'arrows1', 'blades2', 'armor2', 'arrows2', 'masonry'], 700); go('academy', ['barrows', 'march', 'drill', 'rotation', 'medics', 'architect', 'treasury', 'lanterns', 'colleges', 'elite', 'bastions', 'siegecraft', 'cranes', 'housing'], 700); go('shipyard', ['hulls', 'sails', 'ballistas'], 700);
   }
   /** Улучшать здания, когда есть лишнее: сначала то, что ускоряет войско и добычу. Не больше одного за раз. */
   private improve() {

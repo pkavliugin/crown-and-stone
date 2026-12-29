@@ -17,6 +17,7 @@ export const BLOOK: Partial<Record<BuildingId, Look>> = {
   nomads: { model: 'tent', s: 1.6, extra: [['tent', 1.25, -1.15, 0.8, 1.05], ['horse', -1.35, 1.35, 2.1, 1.9], ['horse', 1.35, 1.25, -0.5, 1.8], ['trough', 0.1, 1.65, 0, 1.7], ['haybale', -1.6, 0.35, 0.4, 1.3]] },
   kennel: { model: '', s: 1, geo: kennelGeo, extra: [['trough', -1.25, 0.95, 1.57, 1.5], ['barrel', 1.45, 0.45, 0, 1.5]] },
   fountain: { model: '', s: 1, geo: fountainGeo }, masters: { model: '', s: 1, geo: mastersGeo }, column: { model: '', s: 1, geo: columnGeo },
+  bonfire: { model: '', s: 1, geo: bonfireGeo },
   workshop: { model: 'workshop', s: 2.2 }, tower: { model: 'towerA', s: 1.7 }, camp: { model: 'tent', s: 1.75, extra: [['crate', 1.3, 1.1, 0.4, 1.6], ['barrel', 1.45, 0.4, 0, 1.6], ['banner', -1.2, 1.1, 0, 3.4]] },
 };
 export const box = (w: number, h: number, d: number, x: number, y: number, z: number, c: [number, number, number]) => paint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), c);
@@ -27,6 +28,13 @@ const TIMBER: C3 = [0.56, 0.31, 0.22], PLASTER: C3 = [0.93, 0.88, 0.78], DARK: C
 export function prism(pts: [number, number][], d: number, z: number, c: C3, team = 0) { const s = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y))); return paint(new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }).translate(0, 0, z - d / 2), c, team); }
 /** Скат крыши: доска от точки a к точке b вдоль всей длины d, по умолчанию цвета игрока. */
 export function slab(a: [number, number], b: [number, number], d: number, t = 0.1, c: C3 = WHITE, team = 1) { const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy), nx = (-dy / L) * t, ny = (dx / L) * t; const f = ny < 0 ? -1 : 1; const q: [number, number][] = [a, b, [b[0] + nx * f, b[1] + ny * f], [a[0] + nx * f, a[1] + ny * f]]; return prism(f > 0 ? q : q.reverse(), d, 0, c, team); }
+/** Костёр: камни по кругу, поленья шалашом и угли. */
+function bonfireGeo(): THREE.BufferGeometry {
+  const L: THREE.BufferGeometry[] = [paint(new THREE.CylinderGeometry(0.3, 0.34, 0.06, 10).translate(0, 0.03, 0), [0.17, 0.14, 0.13]), paint(new THREE.IcosahedronGeometry(0.15, 0).scale(1, 0.5, 1).translate(0, 0.08, 0), [1, 0.42, 0.12])];
+  for (let i = 0; i < 9; i++) { const a = (i / 9) * 6.283, k = 0.085 + 0.03 * hash2(i, 3); L.push(paint(new THREE.IcosahedronGeometry(k, 0).scale(1.2, 0.85, 1).rotateY(i * 1.7).translate(Math.cos(a) * 0.4, 0.06, Math.sin(a) * 0.4), [0.5 + 0.12 * hash2(i, 5), 0.52, 0.54])); }
+  for (let i = 0; i < 5; i++) L.push(paint(new THREE.CylinderGeometry(0.035, 0.05, 0.56, 6).translate(0, 0.2, 0).rotateZ(0.62).rotateY(i * 1.257 + 0.3).translate(Math.cos(i * 1.257 + 0.3) * 0.13, 0.04, -Math.sin(i * 1.257 + 0.3) * 0.13), i % 2 ? TIMBER : DARK));
+  return mergeGeos(L);
+}
 /** Амбар: каменный низ, дощатые стены, ломаная крыша. */
 function barnGeo(): THREE.BufferGeometry {
   const L = [box(2.3, 0.3, 2.1, 0, 0.13, -0.2, STONE), prism([[-0.98, 0.25], [0.98, 0.25], [0.98, 1.15], [0.66, 1.72], [0, 2.02], [-0.66, 1.72], [-0.98, 1.15]], 1.8, -0.2, PLASTER)];

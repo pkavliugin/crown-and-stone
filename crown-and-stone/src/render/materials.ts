@@ -8,19 +8,22 @@ export const liteDefine = () => (LITE.on ? '#define LITE\n' : '');
 export const G = {
   uTime: { value: 0 }, uFow: { value: null as THREE.Texture | null }, uN: { value: 128 }, uSnow: { value: 0 }, uFowOn: { value: 1 }, uHeight: { value: null as THREE.Texture | null }, uGround: { value: null as THREE.Texture | null },
   uSun: { value: new THREE.Vector3(0.5, 0.8, 0.3) }, uCloud: { value: 0.22 }, uMoss: { value: 1 },
+  /** Пятна света от огней; сила ламп, мерцание костров и темнота; во сколько раз темнее днём и ночью то, что считает свет само. */
+  uLit: { value: null as THREE.Texture | null }, uNight: { value: new THREE.Vector3(0, 1, 0) }, uAmb: { value: new THREE.Vector3(1, 1, 1) },
 };
 export const GLSL_NOISE = /* glsl */ `
 float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }
 float fbm(vec2 p){ float s=0.,a=.5; for(int i=0;i<4;i++){ s+=a*vn(p); p=mat2(1.6,1.2,-1.2,1.6)*p; a*=.5; } return s; }`;
 export const GLSL_FOW = /* glsl */ `
-uniform sampler2D uFow; uniform float uN; uniform float uFowOn; uniform float uCloud;
+uniform sampler2D uFow; uniform float uN; uniform float uFowOn; uniform float uCloud; uniform sampler2D uLit; uniform vec3 uNight,uAmb;
+vec3 lampAt(vec3 wp){ if(uNight.x<=0.) return vec3(0.); vec2 l=texture2D(uLit,wp.xz/uN).rg; return (vec3(1.,.66,.34)*l.r+vec3(1.,.5,.19)*l.g*uNight.y*1.5)*uNight.x/(1.+max(0.,wp.y-1.8)*.35); }
 vec3 applyFow(vec3 c, vec3 wp){
   if(uFowOn<.5) return c;
   vec2 uv=wp.xz/uN; float t=1./uN; vec2 f=(texture2D(uFow,uv).rg*2.+texture2D(uFow,uv+vec2(t,0)).rg+texture2D(uFow,uv-vec2(t,0)).rg+texture2D(uFow,uv+vec2(0,t)).rg+texture2D(uFow,uv-vec2(0,t)).rg)/6.;
   float cl=smoothstep(.35,.7,vn(wp.xz*.045+vec2(uTime*.018,uTime*.011))*.65+vn(wp.xz*.11+uTime*.02)*.35); c*=1.-uCloud*cl;
-  vec2 off=max(vec2(0.),max(-wp.xz,wp.xz-uN)); float ex=smoothstep(.15,.85,f.r)*(1.-smoothstep(3.,17.,length(off)+(vn(wp.xz*.2)-.5)*5.)), vi=smoothstep(.1,.9,f.g); float l=dot(c,vec3(.3,.55,.15)); vec3 dim=mix(c,vec3(l)*vec3(.8,.92,1.1),.55)*.42; c=mix(dim,c,vi);
-  float m=fbm(wp.xz*.09+vec2(uTime*.02,-uTime*.013)); vec3 mist=mix(vec3(.018,.024,.038),vec3(.07,.085,.115),m*m*1.5); return mix(mist,c,ex);
+  vec2 off=max(vec2(0.),max(-wp.xz,wp.xz-uN)); float ex=smoothstep(.15,.85,f.r)*(1.-smoothstep(3.,17.,length(off)+(vn(wp.xz*.2)-.5)*5.)), vi=smoothstep(.1,.9,f.g); float l=dot(c,vec3(.3,.55,.15)); vec3 dim=mix(c,vec3(l)*vec3(.8,.92,1.1),.55)*mix(.42,.62,uNight.z); c=mix(dim,c,vi);
+  float m=fbm(wp.xz*.09+vec2(uTime*.02,-uTime*.013)); vec3 mist=mix(vec3(.018,.024,.038),vec3(.07,.085,.115),m*m*1.5); return mix(mist*mix(1.,.45,uNight.z),c,ex);
 }`;
 const VERT_PARS = /* glsl */ `attribute vec4 acol; varying vec4 vCol; varying vec3 vWP; varying vec3 vWN; uniform float uTime;`;
 const FRAG_PARS = /* glsl */ `varying vec4 vCol; varying vec3 vWP; varying vec3 vWN; uniform float uTime; uniform float uSnow; uniform vec3 uTeam; ${GLSL_NOISE} ${GLSL_FOW}
@@ -70,7 +73,7 @@ mat4 unitM(){ mat4 m=skinAt(int(iB.x+.5)); if(iB.z>.001){ mat4 q=skinAt(int(iB.y
 function patch(m: THREE.Material, o: MatOpt, depth: boolean) {
   const built = !depth && !o.unit && !o.leaf && !o.tint && !o.ghost && !o.wind, rocky = !depth && !!o.tint && !o.leaf; const team = { value: o.team ?? new THREE.Color(1, 1, 1) };
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uTime: G.uTime, uFow: G.uFow, uN: G.uN, uFowOn: G.uFowOn, uCloud: G.uCloud, uTeam: team, uMoss: G.uMoss, uDet: { value: detailTexture() }, uSnow: o.snow === 0 ? { value: 0 } : G.uSnow }); if (o.unit) { s.uniforms.uBones = { value: o.unit.tex }; s.uniforms.uScale = { value: o.unit.scale ?? 1 }; }
+    Object.assign(s.uniforms, { uTime: G.uTime, uFow: G.uFow, uN: G.uN, uFowOn: G.uFowOn, uCloud: G.uCloud, uLit: G.uLit, uNight: G.uNight, uAmb: G.uAmb, uTeam: team, uMoss: G.uMoss, uDet: { value: detailTexture() }, uSnow: o.snow === 0 ? { value: 0 } : G.uSnow }); if (o.unit) { s.uniforms.uBones = { value: o.unit.tex }; s.uniforms.uScale = { value: o.unit.scale ?? 1 }; }
     const wind = o.wind ? `{ vec3 wp0=(modelMatrix${o.unit ? '' : '\n#ifdef USE_INSTANCING\n*instanceMatrix\n#endif\n'}*vec4(0.,0.,0.,1.)).xyz; float k=max(0.,transformed.y); float w=sin(uTime*1.7+wp0.x*.35+wp0.z*.27)*.6+sin(uTime*3.1+wp0.x*1.3+position.x*2.)*.25; transformed.xz+=vec2(.8,.5)*w*k*k*${o.wind.toFixed(4)}; }` : '';
     if (o.leaf) s.uniforms.uLeaf = { value: leafTexture() };
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${o.leaf ? 'attribute vec2 aUv; varying vec2 vLeaf;' : ''}${depth ? 'uniform float uTime;' : VERT_PARS}\n${o.unit ? UNIT_PARS : ''}${o.tint && !depth ? 'attribute vec4 aTint; varying vec4 vTint;' : ''}`);
@@ -94,6 +97,8 @@ function patch(m: THREE.Material, o: MatOpt, depth: boolean) {
     s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `#include <opaque_fragment>
       { float rim=pow(1.-max(0.,dot(normal,normalize(vViewPosition))),3.)*max(0.,normalize(vWN).y*.6+.4); gl_FragColor.rgb+=diffuseColor.rgb*rim*${o.unit ? '.9' : '.35'}; }
       ${o.unit ? `{ float hi=max(vCol.r,max(vCol.g,vCol.b)),st=(hi-min(vCol.r,min(vCol.g,vCol.b)))/max(hi,.01); float metal=(1.-smoothstep(.1,.2,st))*smoothstep(.25,.4,hi)*step(vCol.a,.5); vec3 rd=reflect(-normalize(vViewPosition),normal); float up=normalize((vec4(rd,0.)*viewMatrix).xyz).y; gl_FragColor.rgb+=metal*(vec3(.5,.62,.8)*smoothstep(.1,.9,up)*.32+vec3(1.,.9,.7)*pow(max(up,0.),14.)*.35); }` : ''}
+      ${o.ghost ? '' : 'gl_FragColor.rgb+=diffuseColor.rgb*lampAt(vWP)*(.62+.38*normalize(vWN).y);'}
+      ${built ? '{ vec3 b=vCol.rgb; float gl=step(b.r*1.45,b.b)*step(b.b,.62)*step(.3,b.b)*step(vCol.a,.5)*step(abs(vWN.y),.5); if(gl*uNight.x>0.) gl_FragColor.rgb+=vec3(1.9,.98,.34)*gl*uNight.x*step(.22,h21(floor(vWP.xz*.9)+floor(vWP.y*1.2))); }' : ''}
       ${o.ghost ? '' : 'gl_FragColor.rgb=applyFow(gl_FragColor.rgb,vWP);'}`);
   };
   m.customProgramCacheKey = () => JSON.stringify([LITE.on, depth, o.wind, o.tint, o.snow, !!o.unit, o.ghost, o.leaf]);
