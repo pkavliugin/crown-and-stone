@@ -52,13 +52,13 @@ export class Terrain {
     // край ровный между целыми точками, чтобы местность за картой (makeApron) примыкала без щелей
     for (let i = 1; i < H; i += 2) for (const [o, d] of [[i, 1], [(H - 1) * H + i, 1], [i * H, H], [i * H + H - 1, H]]) this.hi[o] = (this.hi[o - d] + this.hi[o + d]) / 2;
     const geo = new THREE.PlaneGeometry(n, n, H - 1, H - 1).rotateX(-Math.PI / 2).translate(n / 2, 0, n / 2); const p = geo.attributes.position as THREE.BufferAttribute; for (let i = 0; i < p.count; i++) p.setY(i, this.hi[i]); geo.computeVertexNormals(); geo.deleteAttribute('uv');
-    const half = new Uint16Array(H * H); for (let i = 0; i < half.length; i++) half[i] = THREE.DataUtils.toHalfFloat(this.hi[i]); const ht = new THREE.DataTexture(half, H, H, THREE.RedFormat, THREE.HalfFloatType); ht.minFilter = ht.magFilter = THREE.LinearFilter; ht.needsUpdate = true; G.uHeight.value = ht; G.uN.value = n; G.uSnow.value = look.snow; G.uCloud.value = look.cloud; G.uMoss.value = id === 'dunes' ? 0 : id === 'sea' ? 0.35 : 1;
+    const half = new Uint16Array(H * H); for (let i = 0; i < half.length; i++) half[i] = THREE.DataUtils.toHalfFloat(this.hi[i]); const ht = new THREE.DataTexture(half, H, H, THREE.RedFormat, THREE.HalfFloatType); ht.minFilter = ht.magFilter = THREE.LinearFilter; ht.needsUpdate = true; G.uHeight.value = ht; G.uN.value = n; G.uSnow.value = look.snow; G.uFall.value = 0; G.uCloud.value = look.cloud; G.uMoss.value = id === 'dunes' ? 0 : id === 'sea' ? 0.35 : 1;
     this.ground = new Uint8Array(n * n * 4); this.groundTex = new THREE.DataTexture(this.ground, n, n); this.groundTex.minFilter = this.groundTex.magFilter = THREE.LinearFilter; G.uGround.value = this.groundTex;
     const mat = new THREE.MeshStandardMaterial({ roughness: 0.95 }); const c = (k: C3) => ({ value: new THREE.Color().setRGB(...k, THREE.SRGBColorSpace) });
     mat.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, { ...pick(), uDet: { value: detailTexture() }, cGA: c(look.grassA), cGB: c(look.grassB), cDry: c(look.dry), cDirt: c(look.dirt), cSand: c(look.sand), cRock: c(look.rock), cFor: c(look.forest) });
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying vec3 vWN;').replace('#include <project_vertex>', '#include <project_vertex>\nvWP=transformed; vWN=normal;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${liteDefine()}varying vec3 vWP; varying vec3 vWN; uniform float uTime,uSnow; uniform sampler2D uGround; uniform vec3 cGA,cGB,cDry,cDirt,cSand,cRock,cFor; ${GLSL_NOISE} ${GLSL_FOW} ${GLSL_BUMP}\nuniform sampler2D uDet; float gH;`)
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${liteDefine()}varying vec3 vWP; varying vec3 vWN; uniform float uTime,uSnow,uFall; uniform sampler2D uGround; uniform vec3 cGA,cGB,cDry,cDirt,cSand,cRock,cFor; ${GLSL_NOISE} ${GLSL_FOW} ${GLSL_BUMP}\nuniform sampler2D uDet; float gH;`)
         .replace('#include <color_fragment>', /* glsl */ `
         vec2 q=vWP.xz; vec4 gd=texture2D(uGround,q/uN); vec3 wn=normalize(vWN); float ny=wn.y; vec2 qr=vec2(q.x*.8-q.y*.6,q.x*.6+q.y*.8);
         vec4 d1=texture2D(uDet,q*.25),d2=texture2D(uDet,qr*.071); float n1=texture2D(uDet,q*.019).a,n2=texture2D(uDet,qr*.13).a,n0=texture2D(uDet,qr*.0083+.37).a;
@@ -79,9 +79,9 @@ export class Terrain {
 #else
           float r2=texture2D(uDet,ux*3.1).b*w.x+texture2D(uDet,uz*3.1).b*w.z+texture2D(uDet,q*.5).b*w.y;
 #endif
-          float strata=texture2D(uDet,vec2(q.x*.006+q.y*.004,vWP.y*.09)).a; vec3 rock=cRock*(.2+.95*r1+.45*r2)*(.78+.44*strata); float top=smoothstep(.8,.94,ny+(r1-.5)*.12)*mix(smoothstep(.35,.7,n1*.5+n2*.5)*.75,.95,step(.1,uSnow)); rock=mix(rock,mix(mix(cGA,cFor,.35)*(.5+1.*d1.r),vec3(.88,.92,.98),step(.1,uSnow)),top);
+          float strata=texture2D(uDet,vec2(q.x*.006+q.y*.004,vWP.y*.09)).a; vec3 rock=cRock*(.2+.95*r1+.45*r2)*(.78+.44*strata); float top=smoothstep(.8,.94,ny+(r1-.5)*.12)*mix(smoothstep(.35,.7,n1*.5+n2*.5)*.75,.95,smoothstep(.05,.7,uSnow)); rock=mix(rock,mix(mix(cGA,cFor,.35)*(.5+1.*d1.r),vec3(.88,.92,.98),smoothstep(.05,.7,uSnow)),top);
           float a=smoothstep(.25,.75,rk+(r1-.5)*.4)*step(.05,vWP.y+.6); col=mix(col,rock,a); h=mix(h,(r1*.18+r2*.012)*(1.-top*.7),a); }
-        diffuseColor.rgb=col; gH=h;`)
+        float fl=smoothstep(1.-uFall,1.35-uFall,n2*.6+n1*.25+d1.r*.15)*smoothstep(.55,.8,ny)*smoothstep(.05,.3,vWP.y); col=mix(col,vec3(.86,.9,.97)*(.86+.2*d1.g),fl*.9); diffuseColor.rgb=col; gH=h;`)
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=bumpNormal(-vViewPosition,normal,gH);')
         .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.rgb+=diffuseColor.rgb*lampAt(vWP); gl_FragColor.rgb=applyFow(gl_FragColor.rgb,vWP);');
     };
@@ -151,4 +151,4 @@ export class Terrain {
     }
   }
 }
-function pick() { return { uTime: G.uTime, uFow: G.uFow, uN: G.uN, uFowOn: G.uFowOn, uCloud: G.uCloud, uLit: G.uLit, uNight: G.uNight, uAmb: G.uAmb, uHeight: G.uHeight, uGround: G.uGround, uSnow: G.uSnow }; }
+function pick() { return { uTime: G.uTime, uFow: G.uFow, uN: G.uN, uFowOn: G.uFowOn, uCloud: G.uCloud, uLit: G.uLit, uNight: G.uNight, uAmb: G.uAmb, uHeight: G.uHeight, uGround: G.uGround, uSnow: G.uSnow, uFall: G.uFall }; }

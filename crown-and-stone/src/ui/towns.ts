@@ -4,9 +4,11 @@ import { BOND, GOODS, GOOD_OF, Good, Town, askOf } from '../sim/peace';
 import { WARES } from '../sim/wares';
 import { WARE_SVG, waresHtml } from './craft';
 import type { Cmd } from './hud';
+import { TRIALS, TrialId, Trials } from '../sim/trials';
 import { I } from './icons';
 import { el } from './menu';
 
+const SNOW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 1h2v5l2.500-2.500 1.400 1.400L13 8.800v1.500l1.300-.8 1.400-5.300 2 .5-1 3.500 4.300-2.500 1 1.700-4.300 2.500 3.400 1-.5 1.900-5.300-1.400-1.300.8 1.300.7 5.300-1.400.5 1.900-3.400 1 4.300 2.500-1 1.700-4.300-2.500 1 3.500-2 .5-1.400-5.300-1.300-.8v1.500l3.900 3.900-1.400 1.400L13 18v5h-2v-5l-2.500 2.500-1.400-1.400 3.900-3.900v-1.500l-1.300.8-1.400 5.300-2-.5 1-3.500L3 18.300l-1-1.700 4.300-2.500-3.400-1 .5-1.900 5.300 1.400 1.300-.7-1.300-.8-5.300 1.400-.5-1.900 3.400-1L2 7.100l1-1.700 4.300 2.500-1-3.500 2-.5 1.400 5.300 1.300.8V8.800L7.100 4.900l1.400-1.400L11 6z"/></svg>';
 /** Как город к вам относится, словом. */
 const tie = (t: Town) => (t.union ? 'Союзники' : t.rel >= BOND.union ? 'Близкие друзья' : t.rel >= 55 ? 'Друзья' : t.rel >= BOND.pact ? 'Добрые соседи' : t.rel >= 20 ? 'Знакомые' : 'Присматриваются');
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.max(0, Math.ceil(s % 60)) % 60).padStart(2, '0')}`;
@@ -34,6 +36,15 @@ export function townInfo(g: Game, t: Town, por: string): string {
   return `${por}<div class="bd"><h3>${f.name}</h3><div class="hp tie" title="Отношения"><i style="width:${t.rel}%"></i><u style="left:${BOND.pact}%"></u><u style="left:${BOND.union}%"></u></div><div class="stats"><span>${I.heart}${tie(t)} <b>${Math.floor(t.rel)}/100</b></span><span>${I.coins}Выручка <b>${t.earned}</b></span></div><p class="beast">${f.who}. ${note}</p></div>`;
 }
 
+/** Что сейчас происходит: набег, непогода или предупреждение о ней. */
+function trialsHtml(q: Trials): string {
+  const t = q.time, out: string[] = [], line = (cls: string, svg: string, name: string, sub: string) => out.push(`<div class="trial ${cls}">${svg}<div><b>${name}</b>${sub ? `<span>${sub}</span>` : ''}</div></div>`); const r = q.raid, n = q.now, d = n && TRIALS[n.id], o = q.omen;
+  if (r) line(r.phase === 'leave' ? 'soon' : 'bad', I.attack, r.phase === 'warn' ? `Разбойники: через ${clock(Math.max(0, r.until - t))}` : r.phase === 'fight' ? `Набег: осталось ${r.us.size}` : `Уходят с добычей: ${r.us.size}`, r.phase === 'warn' ? `Их ${r.n}. Стража, башни или откуп в замке` : r.phase === 'fight' ? 'Отбейте их, и получите трофеи' : 'Догоните, и золото вернётся');
+  if (n && d) line(d.good ? 'good' : 'bad', ICON[n.id] ?? I.star, `${n.id === 'fire' && q.burning ? `Горит: ${q.burning.def.name.toLowerCase()}` : d.name}${n.id === 'fire' || n.until < t ? '' : ` ${clock(n.until - t)}`}`, d.effect);
+  if (o && TRIALS[o.id].omen) line('soon', ICON[o.id] ?? I.eye, `Скоро: ${TRIALS[o.id].name.toLowerCase()}`, ''); return out.join('');
+}
+const ICON: Partial<Record<TrialId, string>> = { snow: SNOW, sand: I.sun, gale: I.smoke, hunger: I.leaf, bounty: I.leaf, sick: I.heart, fire: I.flame, wolves: I.paw, circus: I.star };
+
 /** Список вольных городов слева под заданием: отношения, просьбы, союзы. Нажатие показывает город. */
 export class TownsPanel {
   readonly box = el('div', 'folk paper'); private sig = '';
@@ -43,7 +54,7 @@ export class TownsPanel {
   update() {
     const p = this.g.w.peace!, met = p.towns.filter((t) => t.met), on = this.g.selected()[0], cur = on?.kind === 'building' ? p.town(on) : undefined;
     const top = this.above.style.display === 'none' ? '' : `${this.above.offsetTop + this.above.offsetHeight + 8}px`; if (this.box.style.top !== top) this.box.style.top = top;
-    const h = `<h3><span>Вольные города</span><small>союзы: ${p.allies} из ${p.towns.length}</small></h3>${met.map((t) => `<button data-t="${t.id}" class="${t === cur ? 'on' : ''}" title="${t.folk.name}: ${tie(t).toLowerCase()}"><b>${t.folk.name}</b>${t.ask && !t.ask.sent ? `<em>просит ${t.ask.ware ? WARES[t.ask.ware].what : { wood: 'дерево', food: 'еду', stone: 'камень', gold: 'золото' }[t.ask.res]}</em>` : t.union ? `<em class="ok">союз</em>` : !p.whyNotStep(t) ? `<em>${t.pact ? 'ждёт союза' : 'ждёт договора'}</em>` : `<span>${Math.floor(t.rel)}</span>`}<i><u style="width:${t.rel}%"></u></i></button>`).join('')}${met.length < p.towns.length ? `<p>${met.length ? 'Ещё не найдены' : 'Где-то в тумане есть города'}: ${p.towns.length - met.length}</p>` : ''}${waresHtml(this.g)}`;
+    const h = `<h3><span>Вольные города</span><small>союзы: ${p.allies} из ${p.towns.length}</small></h3>${this.g.w.trials ? trialsHtml(this.g.w.trials) : ''}${met.map((t) => `<button data-t="${t.id}" class="${t === cur ? 'on' : ''}" title="${t.folk.name}: ${tie(t).toLowerCase()}"><b>${t.folk.name}</b>${t.ask && !t.ask.sent ? `<em>просит ${t.ask.ware ? WARES[t.ask.ware].what : { wood: 'дерево', food: 'еду', stone: 'камень', gold: 'золото' }[t.ask.res]}</em>` : t.union ? `<em class="ok">союз</em>` : !p.whyNotStep(t) ? `<em>${t.pact ? 'ждёт союза' : 'ждёт договора'}</em>` : `<span>${Math.floor(t.rel)}</span>`}<i><u style="width:${t.rel}%"></u></i></button>`).join('')}${met.length < p.towns.length ? `<p>${met.length ? 'Ещё не найдены' : 'Где-то в тумане есть города'}: ${p.towns.length - met.length}</p>` : ''}${waresHtml(this.g)}`;
     if (h !== this.sig) { this.sig = h; this.box.innerHTML = h; }
   }
 }

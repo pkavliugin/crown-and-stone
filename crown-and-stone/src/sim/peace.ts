@@ -47,6 +47,8 @@ export interface Van { town: number; leg: 'home' | 'out' | 'back'; sell: Good; n
 export const askOf = (a: Ask) => (a.ware ? WARES[a.ware].of : OF[a.res]);
 export const CARAVAN: UnitDef = { ...UNITS.cart, name: 'Караван', desc: 'Возит товары в вольные города и обратно. Нажмите на город правой кнопкой, и караван будет ходить туда сам.', speed: 2.7, sight: 9, cost: { wood: 80, gold: 30 }, time: 16, key: 'C' };
 const CLOSED = new Set<string>(['barracks', 'archery', 'stables', 'nomads', 'blacksmith', 'workshop', 'shipyard', 'column', 'bastions', 'provisions', ...Object.values(TECHS).filter((t) => t.branch === 'army').map((t) => t.id)]);
+/** С испытаниями армия нужна, а боевые корабли нет: на воде врагов не бывает. */
+const NAVAL = new Set<string>(['shipyard', ...(BUILDINGS.shipyard.techs ?? []), ...(BUILDINGS.shipyard.trains ?? [])]);
 
 export class Peace {
   private cart: UnitDef = CARAVAN; readonly towns: Town[] = []; readonly vans = new Map<number, Van>(); /** Золотой век наступил, но город можно растить дальше. */ golden = false; /** Сколько просьб выполнено. */ helped = 0;
@@ -60,7 +62,7 @@ export class Peace {
     for (const at of this.spots(Math.max(MIN_TOWNS, Math.min(MAX_TOWNS, n)))) this.found(folk[this.towns.length], at.x, at.z);
   }
   /** Чего в мирной игре нет: войска, осады и военных наук. */
-  closed(id: string) { return CLOSED.has(id); }
+  closed(id: string) { return this.w.trials ? NAVAL.has(id) : CLOSED.has(id); }
   /** Рынок и порт доступны с первой эпохи: торговля начинается сразу. */
   early(id: BuildingId) { return id === 'market' || id === 'port'; }
   town(b: { x: number; z: number; owner: number } | null | undefined): Town | undefined { return b && b.owner === NEUTRAL ? this.towns.find((t) => Math.hypot(b.x - t.x, b.z - t.z) < 14) : undefined; }
@@ -114,10 +116,10 @@ export class Peace {
   /** Доплата за дальнюю дорогу на 100 единиц товара. */
   toll(t: Town) { const m = this.home(t); return m ? Math.round(Math.hypot(m.x - t.x, m.z - t.z) * DEAL.road) : 0; }
   /** Во сколько раз быстрее работают крестьяне благодаря союзникам. */
-  help(owner: number, r: Res) { return (owner === 0 && this.towns.some((t) => t.union && (t.folk.makes === r || (r === 'gold' && t.folk.makes === 'stone'))) ? BOON.work : 1) * (owner === 0 && r === 'food' ? 1 + this.power('ploughman') + this.boon('field') : 1); }
+  help(owner: number, r: Res) { return (owner === 0 && this.towns.some((t) => t.union && (t.folk.makes === r || (r === 'gold' && t.folk.makes === 'stone'))) ? BOON.work : 1) * (owner === 0 && r === 'food' ? 1 + this.power('ploughman') + this.boon('field') : 1) * (owner === 0 ? this.w.trials?.yield(r) ?? 1 : 1); }
   /** Что в мирной игре поднимает настроение. */
   cheer(owner: number): { name: string; n: number }[] {
-    if (owner !== 0) return []; const out: { name: string; n: number }[] = []; if (this.allied('Звонница')) out.push({ name: 'Колокола Звонницы', n: BOON.mood }); if (this.joy) out.push({ name: 'Изделия мастерских', n: this.joy * LOCALS.joy }); if (this.feasting) out.push({ name: 'Ярмарка', n: FEAST.mood }); const c = this.boon('mood'); if (c) out.push({ name: 'Диковины', n: c }); return out;
+    if (owner !== 0) return []; const out: { name: string; n: number }[] = []; if (this.allied('Звонница')) out.push({ name: 'Колокола Звонницы', n: BOON.mood }); if (this.joy) out.push({ name: 'Изделия мастерских', n: this.joy * LOCALS.joy }); if (this.feasting) out.push({ name: 'Ярмарка', n: FEAST.mood }); const c = this.boon('mood'); if (c) out.push({ name: 'Диковины', n: c }); if (this.w.trials) out.push(...this.w.trials.cheer()); return out;
   }
 
   // ---------- мастерские ----------
@@ -282,7 +284,7 @@ export class Peace {
 
   /** Раз в секунду. */
   update() {
-    const w = this.w, now = w.time, p = w.players[0]; this.craft(); this.abroad(); const go = 1 + this.power('wayfarer') + this.boon('pace'), post = this.power('embassy') / 60; if (Math.abs(this.cart.speed - CARAVAN.speed * go) > 1e-6) this.cart = { ...CARAVAN, speed: CARAVAN.speed * go }; if (post) for (const t of this.towns) if (t.met) this.bond(t, post, BOND.trust);
+    const w = this.w, now = w.time, p = w.players[0]; this.craft(); this.abroad(); const go = (1 + this.power('wayfarer') + this.boon('pace')) * (w.trials?.cart ?? 1), post = this.power('embassy') / 60; if (Math.abs(this.cart.speed - CARAVAN.speed * go) > 1e-6) this.cart = { ...CARAVAN, speed: CARAVAN.speed * go }; if (post) for (const t of this.towns) if (t.met) this.bond(t, post, BOND.trust);
     for (const u of w.units) { if (u.owner === 0 && u.type === 'cart' && u.def !== this.cart) u.def = this.cart; const v = this.vans.get(u.id); if (v?.errand && u.owner === 0 && !u.order) w.give(u, { t: 'haul' }); }
     // рынок снаряжает караваны; если его точка сбора на городе, новый караван сразу идёт туда
     for (const b of w.buildings) if (b.owner === 0 && b.type === 'market' && b.done) { if (!b.def.trains) b.def = { ...b.def, trains: ['cart'], desc: 'Обмен ресурсов и караваны в вольные города.' }; const t = this.town(b.rally?.id ? w.building(b.rally.id) : null); if (t?.met) for (const u of w.units) if (u.owner === 0 && u.type === 'cart' && !this.vans.has(u.id) && u.order?.t !== 'haul') this.send(t, u); }
