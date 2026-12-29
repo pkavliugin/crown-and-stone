@@ -18,6 +18,7 @@ import { Batch, G, LITE, makeDepth, makeMaterial } from './materials';
 import { BLOOK, farmGeo, fishGeo, leafy, nodeGeos, portGeo, rockGeo, wallPost, levelProps } from './models';
 import { isFort, joints, linksAt } from './forts';
 import { Growth, growth, streetProps, wallTrim } from './growth';
+import { finial } from './splendor';
 import { ICON_HOUSE, houseGeo, houseKey } from './houses';
 import { regionBush, regionCrag } from './crags';
 import { LAND, landOf } from './land';
@@ -188,13 +189,13 @@ export class View {
     if (type === 'gate' || type === 'camp') { for (const p of this.assets.models.get(look.model)!) { const m = this.mesh(p.geo, mat); m.position.copy(p.pivot); inner.add(m); if (/door/.test(p.name)) doors.push(m); } const top = type === 'gate' && regionGate(); if (top) inner.add(this.mesh(top, mat)); for (const [m, x, z, r, s] of type === 'camp' ? BLOOK.camp!.extra! : []) { const o = this.mesh(this.assets.merged(m), mat); o.position.set(x, 0, z); o.rotation.y = r; o.scale.setScalar(s); g.add(o); } return { g, spin, doors, lift: 0 }; }
     // неподвижные части, мелочи и пристройки сливаются в один меш: одна отрисовка на здание
     const key = [LAND.id, look.model || type, lvl, paths, plan ? lotKey(plan) : '', +cannon].join(':'), L = look as (typeof BLOOK)['castle'], parts = L?.geo ? [] : this.assets.models.get(look.model)!, live = /fan|saw/; let up = this.grown.get(key); if (!up) this.grown.set(key, (up = growth(this.assets, type, lvl, paths, plan, L?.extra ?? [], BUILDINGS[type].size / 2, cannon))); inner.position.y = up.lift;
-    let q = this.made.get(key); if (!q) { const list = L?.geo ? [up.lift ? L.geo().clone().translate(0, up.lift, 0) : L.geo()] : parts.filter((p) => !live.test(p.name)).map((p) => p.geo.clone().translate(p.pivot.x, p.pivot.y, p.pivot.z).scale(look.s, look.s, look.s).translate(0, up.lift, 0)); for (const [m, x, z, r, s] of up.extra) list.push(this.assets.merged(m).clone().rotateY(r).scale(s, s, s).translate(x, 0, z)); if (up.geo) list.push(up.geo); q = mergeGeos(list); up.geo = null; this.made.set(key, q); }
+    let q = this.made.get(key); if (!q) { const list = L?.geo ? [up.lift ? L.geo().clone().translate(0, up.lift, 0) : L.geo()] : parts.filter((p) => !live.test(p.name)).map((p) => p.geo.clone().translate(p.pivot.x, p.pivot.y, p.pivot.z).scale(look.s, look.s, look.s).translate(0, up.lift, 0)); for (const [m, x, z, r, s] of up.extra) list.push(this.assets.merged(m).clone().rotateY(r).scale(s, s, s).translate(x, 0, z)); if (up.geo) list.push(up.geo); if (type === 'tower' && lvl > 4) { const top = Math.max(...list.slice(0, -1).map((o) => { o.computeBoundingBox(); return o.boundingBox!.max.y; })); list.push(finial(top)); } q = mergeGeos(list); up.geo = null; this.made.set(key, q); }
     g.add(this.mesh(q, mat)); for (const p of parts) if (live.test(p.name)) { const m = this.mesh(p.geo, mat); m.position.copy(p.pivot); inner.add(m); spin.push(/fan/.test(p.name) ? { o: m, axis: 'z', v: 0.9 } : { o: m, axis: 'x', v: 5 }); } return { g, spin, doors, lift: up.lift };
   }
   private made = new Map<string, THREE.BufferGeometry>(); private grown = new Map<string, Growth>();
   /** Приметы уровня у стен, ворот и полей; остальные здания растут в growth.ts. Идёт улучшение: вокруг леса. */
   private dress(b: Building, m: THREE.Group, to: THREE.Group) {
-    const l = b.lvl, mat = this.mats[b.owner], h = b.size / 2, flat = b.type === 'farm'; if (l > 1) { if (b.type === 'wall' || b.type === 'gate') m.scale.set(1, 1 + 0.12 * (l - 1), 1); }
+    const l = b.lvl, mat = this.mats[b.owner], h = b.size / 2, flat = b.type === 'farm'; if (l > 1) { if (b.type === 'wall' || b.type === 'gate') m.scale.set(1, [1, 1, 1.12, 1.24, 1.32, 1.4][l], 1); }
     if (l > 1 && (b.type === 'gate' || flat)) { const t = levelProps(b.type, b.size, l); const o = this.mesh(t, mat); if (b.type === 'gate') o.rotation.y = m.children[0].rotation.y; to.add(o); }
     if (b.up && !flat && b.type !== 'wall' && b.type !== 'gate') for (const s of [-1, 1]) { const q = this.mesh(this.assets.merged('scaffolding'), mat); q.scale.setScalar(b.size * 0.3); q.position.set(s * h * 0.55, 0, h * 0.62); q.rotation.y = s * 0.12; to.add(q); }
   }

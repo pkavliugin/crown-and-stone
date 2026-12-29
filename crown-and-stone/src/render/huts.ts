@@ -6,6 +6,7 @@ import type { House } from './houses';
 import { AU, BLOOM, C, DARK, GLASS, Kit, LEAF, LOG, PALE, PLASTER, THATCH, TERRA, TIMBER, WHITE } from './kit';
 import { LAND, LandId } from './land';
 import { STONE } from './models';
+import { homeTop } from './splendor';
 import type { HousePlan } from './streets';
 
 const SHUT: C[] = [[0.28, 0.46, 0.34], [0.26, 0.38, 0.55], [0.62, 0.24, 0.2], [0.2, 0.5, 0.55]], Q = Math.PI / 2;
@@ -60,5 +61,7 @@ const HUT: Record<Exclude<LandId, 'valley'>, Build> = {
 /** Дом в обычае нынешнего края. */
 export function hutGeo(p: HousePlan, lvl: number): House {
   const r = (k: number) => hash2(p.seed, k, 6), E = 0.995, id = LAND.id as Exclude<LandId, 'valley'>, hw = 0.74 + r(20) * 0.12, x0 = p.left ? -E : -hw, x1 = p.right ? E : hw, z0 = p.back ? -E : -0.72, z1 = p.front ? E : 0.66 + r(21) * 0.06, k = new Kit(null as unknown as Assets, lvl);
-  const smoke = HUT[id](k, { x0, x1, z0, z1, cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, sole: p.row ? 0.6 : 0.05, lvl, form: p.form, r, p }); if (lvl > 1 && !p.front) k.pennant(x0 + 0.14, id === 'passes' ? 0.72 : 1.0, z1 + 0.06, 0.55); return { geo: mergeGeos(k.L), smoke };
+  const smoke = HUT[id](k, { x0, x1, z0, z1, cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, sole: p.row ? 0.6 : 0.05, lvl, form: p.form, r, p }); if (lvl > 1 && !p.front) k.pennant(x0 + 0.14, id === 'passes' ? 0.72 : 1.0, z1 + 0.06, 0.55);
+  if (lvl > 3) { const ridge = Math.max(...k.L.map((g) => { g.computeBoundingBox(); const b = g.boundingBox!; return b.max.x - b.min.x > 0.5 ? b.max.y : 0; })); const flat = id === 'dunes'; /* у дома с плоской крышей башенка стоит на террасе перед верхним ярусом */ homeTop(k, lvl, x0, x1, z1, z0, (x0 + x1) / 2, flat ? z1 - 0.2 : (z0 + z1) / 2, flat ? 0.98 + r(1) * 0.32 + (lvl - 1) * 0.1 : ridge, !p.front); }
+  return { geo: mergeGeos(k.L), smoke };
 }
