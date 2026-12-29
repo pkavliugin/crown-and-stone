@@ -12,6 +12,7 @@ export type BuildingId =
   | 'workshop' | 'blacksmith' | 'market' | 'church' | 'tavern' | 'tower' | 'wall' | 'gate' | 'camp'
   | 'granary' | 'port' | 'shipyard' | 'townhall' | 'academy' | 'outpost' | 'nomads' | 'kennel'
   | 'fountain' | 'masters' | 'column' | 'school' | 'bonfire'
+  | 'patch' | 'orchard' | 'pigsty' | 'sheepfold'
   | 'manor' | 'shop' | 'park' | 'well';
 export type TechId =
   | 'age2' | 'age3' | 'age4' | 'age5' | 'blades3' | 'armor3' | 'arrows3' | 'fairs' | 'guilds' | 'veterans' | 'plenty' | 'eternal' | 'legend' | 'saws' | 'picks' | 'plough' | 'blades1' | 'blades2' | 'armor1' | 'armor2' | 'arrows1' | 'arrows2' | 'masonry'
@@ -85,6 +86,9 @@ export interface BuildingDef {
   work?: number; yield?: number; tax?: number; heal?: number; aura?: number; mood?: number; /** Памятники: прибавка к скорости стройки и к скорости обучения воинов. */ craft?: number; drill?: number; /** Звериный двор: сколько зверей живёт и прибавка к урону всех приручённых. */ beds?: number; fang?: number;
   /** Золото и еда раз в 10 секунд, золото за каждую ношу, урон шипов нападающему, скидка на обучение, насколько дальше помогает амбар. */ coin?: number; meal?: number; load?: number; spikes?: number; cut?: number; reach?: number;
   /** Что нужно построить раньше. */ needs?: BuildingId[];
+  /** Хозяйство с одним работником: что он собирает и сколько в секунду. */ plot?: { res: Res; rate: number };
+  /** Соседи, от которых хозяйство даёт больше: прибавка за каждого и сколько их идёт в счёт. */ aid?: { from: BuildingId[]; range: number; per: number; max: number; word: string };
+  /** Сад растёт столько секунд, прежде чем начнёт кормить. */ ripen?: number;
 }
 const B = (d: BuildingDef) => d;
 export const BUILDINGS: Record<BuildingId, BuildingDef> = {
@@ -93,9 +97,13 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
   lumbermill: B({ id: 'lumbermill', name: 'Лесопилка', desc: 'Сюда сдают дерево. Ставьте у леса.', size: 3, hp: 600, cost: { wood: 80 }, time: 18, age: 1, key: 'W', sight: 7, drop: ['wood'], techs: ['saws', 'saws2', 'planting', 'carpentry'], group: 'eco' }),
   mine: B({ id: 'mine', name: 'Рудник', desc: 'Сюда сдают камень и золото. Ставьте у залежей.', size: 3, hp: 650, cost: { wood: 80 }, time: 18, age: 1, key: 'E', sight: 7, drop: ['stone', 'gold'], techs: ['picks', 'picks2', 'prospect', 'goldwash', 'quarry'], group: 'eco' }),
   windmill: B({ id: 'windmill', name: 'Мельница', desc: 'Сюда сдают еду. Ставьте у ягод и полей.', size: 3, hp: 600, cost: { wood: 80 }, time: 18, age: 1, key: 'A', sight: 7, drop: ['food'], techs: ['plough', 'plough2', 'millstones', 'provisions'], group: 'eco' }),
-  farm: B({ id: 'farm', name: 'Поле', desc: 'Бесконечный источник еды. На поле работает один крестьянин.', size: 3, hp: 200, cost: { wood: 60 }, time: 10, age: 1, key: 'S', sight: 4, group: 'eco' }),
-  market: B({ id: 'market', name: 'Рынок', desc: 'Обмен ресурсов. Раз в 10 секунд приносит 12 золота пошлин.', size: 4, hp: 800, cost: { wood: 150, gold: 50 }, time: 40, age: 2, key: 'D', sight: 8, needs: ['windmill'], techs: ['scales', 'stores'], group: 'eco' }),
-  granary: B({ id: 'granary', name: 'Амбар', desc: 'Поля рядом дают на 20% больше еды. Стройте поля вокруг него.', size: 3, hp: 650, cost: { wood: 100 }, time: 24, age: 1, key: 'Z', sight: 6, needs: ['windmill'], techs: ['cellars', 'manure'], group: 'eco' }),
+  farm: B({ id: 'farm', name: 'Поле', desc: 'Бесконечный источник еды. На поле работает один крестьянин.', size: 3, hp: 200, cost: { wood: 60 }, time: 10, age: 1, key: 'S', sight: 4, group: 'eco', plot: { res: 'food', rate: 0.72 } }),
+  patch: B({ id: 'patch', name: 'Огород', desc: 'Маленький и дешёвый, помещается между домами. Работает один крестьянин. Если в 5 клетках есть жилой дом, грядки дают на 35% больше еды.', size: 2, hp: 150, cost: { wood: 35 }, time: 7, age: 1, key: 'R', sight: 4, needs: ['windmill'], group: 'eco', plot: { res: 'food', rate: 0.55 }, aid: { from: ['house', 'manor'], range: 5, per: 0.35, max: 1, word: 'Жилой дом рядом' } }),
+  orchard: B({ id: 'orchard', name: 'Сад', desc: 'Кормит без работников: 4 еды каждые 10 секунд. Сначала деревья растут две минуты. Амбар рядом помогает и саду, а соседним домам сад даёт зелень для уюта.', size: 3, hp: 250, cost: { wood: 110 }, time: 14, age: 1, key: 'C', sight: 4, needs: ['granary'], group: 'eco', meal: 4, ripen: 120 }),
+  pigsty: B({ id: 'pigsty', name: 'Свиноферма', desc: 'Самая сытная ферма, работает один крестьянин. Свиней кормят урожаем: каждое поле, огород или сад в 7 клетках прибавляет 20% еды, в счёт идут три.', size: 3, hp: 400, cost: { wood: 120, food: 60 }, time: 22, age: 2, key: 'V', sight: 5, needs: ['granary'], group: 'eco', plot: { res: 'food', rate: 0.8 }, aid: { from: ['farm', 'patch', 'orchard'], range: 7, per: 0.2, max: 3, word: 'Корм с соседних полей' } }),
+  sheepfold: B({ id: 'sheepfold', name: 'Овчарня', desc: 'Бесконечный источник золота: крестьянин стрижёт овец и несёт шерсть на рынок, в замок или на рудник. Медленнее золотой жилы, зато не кончается.', size: 3, hp: 400, cost: { wood: 130, food: 80 }, time: 22, age: 2, key: 'G', sight: 5, needs: ['market'], group: 'eco', plot: { res: 'gold', rate: 0.42 } }),
+  market: B({ id: 'market', name: 'Рынок', desc: 'Обмен ресурсов. Раз в 10 секунд приносит 12 золота пошлин.', size: 4, hp: 800, cost: { wood: 150, gold: 50 }, time: 40, age: 2, key: 'D', sight: 8, needs: ['windmill'], drop: ['gold'], techs: ['scales', 'stores'], group: 'eco' }),
+  granary: B({ id: 'granary', name: 'Амбар', desc: 'Поля, огороды и сады рядом дают на 20% больше еды. Стройте их вокруг него.', size: 3, hp: 650, cost: { wood: 100 }, time: 24, age: 1, key: 'Z', sight: 6, needs: ['windmill'], techs: ['cellars', 'manure'], group: 'eco' }),
   port: B({ id: 'port', name: 'Порт', desc: 'Ставьте на берегу. Рыбацкие лодки ловят рыбу, торговые корабли привозят золото, транспорты возят войско за море. Чинит корабли рядом.', size: 4, hp: 1000, cost: { wood: 180, stone: 40 }, time: 46, age: 2, key: 'X', sight: 10, drop: ['food'], trains: ['fishboat', 'tradeship', 'transport'], needs: ['market'], techs: ['lures', 'holds'], group: 'eco' }),
   townhall: B({ id: 'townhall', name: 'Ратуша', desc: 'Второй город у дальних залежей: принимает все ресурсы, обучает крестьян, +5 к населению. Замок не заменяет.', size: 4, hp: 1800, cost: { wood: 300, stone: 200 }, time: 80, age: 2, key: 'Q', sight: 10, pop: 5, drop: ['wood', 'food', 'stone', 'gold'], trains: ['worker'], needs: ['academy'], group: 'city' }),
   academy: B({ id: 'academy', name: 'Академия', desc: 'Науки для всего королевства: хозяйство, строительство, военное дело. Здесь же обучают ополчение.', size: 4, hp: 1000, cost: { wood: 150, stone: 120, gold: 80 }, time: 55, age: 2, key: 'W', sight: 8, techs: ['barrows', 'treasury', 'rotation', 'colleges', 'architect', 'cranes', 'menders', 'lanterns', 'housing', 'bastions', 'march', 'maps', 'drill', 'militia1', 'militia2', 'slings', 'medics', 'siegecraft', 'elite', 'veterans', 'legend', 'fairs', 'plenty', 'guilds', 'eternal'], needs: ['market'], group: 'city' }),
@@ -248,7 +256,6 @@ export const NODES: Record<NodeId, { name: string; res: Res; amount: number; siz
 export const isOre = (t: NodeId) => t !== 'chest' && t !== 'altar' && t !== 'library' && t !== 'prison';
 /** Скорость добычи, единиц в секунду. */
 export const GATHER: Record<Res, number> = { wood: 0.85, food: 0.8, stone: 0.7, gold: 0.7 };
-export const FARM_RATE = 0.72;
 export const CARRY = 10;
 export const CARRY_BARROW = 15;
 /** Лодки: улов за рейс, скорость лова и восполнение косяка, единиц в секунду. */
@@ -257,6 +264,10 @@ export const FISH = { hold: 20, rate: 1.15, regrow: 0.35 };
 export const TRADE = { base: 6, perCell: 0.4, load: 4, ships: 4 };
 /** Амбар помогает полям на этом расстоянии. */
 export const GRANARY = { range: 7.5, bonus: 1.2 };
+/** Хозяйства на земле: плоские, по ним можно ходить, враги не тратят на них силы. */
+export const isPlot = (t: BuildingId) => t === 'farm' || t === 'patch' || t === 'orchard' || t === 'pigsty' || t === 'sheepfold';
+/** Растёт на грядках и ветках: этому помогает амбар. */
+export const isCrop = (t: BuildingId) => t === 'farm' || t === 'patch' || t === 'orchard';
 /** Порт и лодки нужны только водоёмам не меньше этого числа клеток. */
 export const SEA_MIN = 60;
 /** С такого размера водоём считается морем: здесь есть смысл держать военный флот. */

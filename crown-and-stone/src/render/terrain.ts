@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Biome, MapInfo } from '../sim/maps';
 import { hash2, vnoise } from '../sim/rng';
 import type { World } from '../sim/world';
+import { isPlot } from '../sim/defs';
 import { G, GLSL_BUMP, GLSL_FOW, GLSL_NOISE, liteDefine } from './materials';
 import { LandId, landOf } from './land';
 import type { Streets } from './streets';
@@ -113,9 +114,9 @@ export class Terrain {
   syncGround(force = false) {
     if (!force && this.gv === this.w.groundVersion) return; this.gv = this.w.groundVersion; const w = this.w, n = w.n, g = this.ground; for (let i = 0; i < n * n; i++) { g[i * 4] = g[i * 4 + 1] = g[i * 4 + 3] = 0; g[i * 4 + 2] = this.stony(i) ? 255 : 0; }
     const add = (cx: number, cz: number, r: number, ch: number, v: number) => { for (let j = Math.floor(cz - r); j <= cz + r; j++) for (let i = Math.floor(cx - r); i <= cx + r; i++) { if (i < 0 || j < 0 || i >= n || j >= n) continue; const d = Math.hypot(i + 0.5 - cx, j + 0.5 - cz); if (d > r) continue; const o = (j * n + i) * 4 + ch; g[o] = Math.min(255, Math.max(g[o], v * Math.min(1, ((r - d) / r) * 2.2))); } };
-    this.streets.sync(); for (const [c, v] of this.streets.paving) { g[c * 4 + 3] = v; g[c * 4] = 235; } for (const b of w.buildings) if (b.type !== 'wall' && b.type !== 'gate' ? true : false) add(b.x, b.z, b.size * 0.5 + (b.type === 'farm' ? 0.9 : 1.7), 0, b.type === 'farm' ? 255 : 235); else add(b.x, b.z, 1.7, 0, 170);
+    this.streets.sync(); for (const [c, v] of this.streets.paving) { g[c * 4 + 3] = v; g[c * 4] = 235; } for (const b of w.buildings) if (b.type !== 'wall' && b.type !== 'gate' ? true : false) add(b.x, b.z, b.size * 0.5 + (isPlot(b.type) ? 0.9 : 1.7), 0, b.type === 'farm' || b.type === 'patch' ? 255 : b.type === 'orchard' || b.type === 'sheepfold' ? 90 : 235); else add(b.x, b.z, 1.7, 0, 170);
     // тропинки от замка и ратуши к зданиям того же игрока
-    const hubs = w.buildings.filter((b) => b.done && (b.type === 'castle' || b.type === 'townhall')); for (const b of w.buildings) { if (!b.done || b.type === 'wall' || b.type === 'gate' || b.type === 'farm' || b.type === 'castle' || b.type === 'bonfire' || this.streets.of(b)?.left) continue; /* к улице ведёт одна тропинка, к крайнему дому */ let hub = null, bd = 24; for (const c of hubs) { const d = Math.hypot(c.x - b.x, c.z - b.z); if (c !== b && c.owner === b.owner && d < bd) { bd = d; hub = c; } } if (!hub) continue;
+    const hubs = w.buildings.filter((b) => b.done && (b.type === 'castle' || b.type === 'townhall')); for (const b of w.buildings) { if (!b.done || b.type === 'wall' || b.type === 'gate' || isPlot(b.type) || b.type === 'castle' || b.type === 'bonfire' || this.streets.of(b)?.left) continue; /* к улице ведёт одна тропинка, к крайнему дому */ let hub = null, bd = 24; for (const c of hubs) { const d = Math.hypot(c.x - b.x, c.z - b.z); if (c !== b && c.owner === b.owner && d < bd) { bd = d; hub = c; } } if (!hub) continue;
       const bend = (b.v - 0.5) * 0.35 * bd, nx = -(b.z - hub.z) / bd, nz = (b.x - hub.x) / bd; for (let s = 0; s <= bd; s += 0.7) { const k = s / bd, o = Math.sin(k * Math.PI) * bend, x = hub.x + (b.x - hub.x) * k + nx * o, z = hub.z + (b.z - hub.z) * k + nz * o; if (!w.map.terrain[(z | 0) * n + (x | 0)]) add(x, z, 1.25, 0, 165); } }
     for (const q of w.nodes) if (q.type === 'tree') add(q.x, q.z, 1.9, 1, 190); else if (q.type === 'gold' || q.type === 'stone') add(q.x, q.z, 1.9, 0, 150); this.groundTex.needsUpdate = true;
   }

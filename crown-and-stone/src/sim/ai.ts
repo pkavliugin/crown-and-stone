@@ -1,4 +1,4 @@
-import { BUILDINGS, BuildingId, DIFF, SEA_MIN, TRADE, VAST, isCivil, isShore, isOre, NODES, Res, TechId, UnitId } from './defs';
+import { BUILDINGS, BuildingId, DIFF, SEA_MIN, TRADE, VAST, isCivil, isPlot, isShore, isOre, NODES, Res, TechId, UnitId } from './defs';
 import { CALM, TAXES } from './mood';
 import { Navy } from './ai-navy';
 import type { Building, Unit, World } from './world';
@@ -44,7 +44,8 @@ export class Ai {
     const o = order(), low = o[0], high = o[3]; if (need(low) > 2 && need(high) < -1.5) { const u = workers.find((q) => q.order?.t === 'gather' && q.lastRes === high && q.carry < 2); if (u) this.send(u, low, castle); }
   }
   private send(u: Unit, r: Res, castle: Building): boolean {
-    const w = this.w; if (r === 'food') { const farm = this.mine('farm', true).find((f) => w.usersOf(f.id) === 0); const b = w.findNode(this.p, castle.x, castle.z, 'food', 20, u); const t = b ?? farm; if (t) { w.give(u, { t: 'gather', id: t.id }); return true; } return false; }
+    const w = this.w; if (r === 'food') { const farm = w.buildings.find((f) => f.owner === this.p && f.done && f.type === 'pigsty' && !w.usersOf(f.id)) ?? this.mine('farm', true).find((f) => w.usersOf(f.id) === 0); const b = w.findNode(this.p, castle.x, castle.z, 'food', 20, u); const t = b ?? farm; if (t) { w.give(u, { t: 'gather', id: t.id }); return true; } return false; }
+    if (r === 'gold') { const f = this.mine('sheepfold', true).find((q) => !w.usersOf(q.id)); if (f) { w.give(u, { t: 'gather', id: f.id }); return true; } }
     const drops = w.buildings.filter((b) => b.owner === this.p && b.done && b.def.drop?.includes(r)); let best, bs = 1e9; for (const d of drops) { const q = w.findNode(this.p, d.x, d.z, r, 15, u); if (q) { const s = Math.hypot(q.x - d.x, q.z - d.z) + Math.hypot(d.x - castle.x, d.z - castle.z) * 0.15; if (s < bs) { bs = s; best = q; } } }
     best ??= w.findNode(this.p, castle.x, castle.z, r, 40, u); if (!best) return false; w.give(u, { t: 'gather', id: best.id }); return true;
   }
@@ -62,6 +63,8 @@ export class Ai {
       [has('windmill') > 0 && farms < farmWant && !pending.some((b) => b.type === 'farm'), 'farm'], [!has('granary') && farms >= 4, 'granary'], [!has('archery') && nw >= 15 && has('barracks') > 0, 'archery'], [has('tower') < 1 && t > 240, 'tower'],
       [me.age >= 2 && !has('blacksmith') && t > 300, 'blacksmith'], [me.age >= 2 && !has('stables'), 'stables'], [me.age >= 2 && !has('market') && me.res.wood > 250, 'market'], [this.goal !== null, this.goal ?? 'house'], [me.age >= 2 && !has('tavern') && me.res.wood > 250, 'tavern'], [me.age >= 2 && has('tower') < 3 && me.res.stone > 260, 'tower'],
       [me.age >= 3 && !has('workshop'), 'workshop'], [me.age >= 2 && has('barracks') < 2 && me.res.wood > 450, 'barracks'], [me.age >= 2 && !has('church') && me.res.stone > 300, 'church'], [has('lumbermill') < 2 && nw > 22, 'lumbermill'], [has('mine') < 2 && nw > 24, 'mine'], [me.age >= 3 && has('stables') < 2 && me.res.wood > 500, 'stables'],
+      // разные хозяйства: только в свободной игре и на лишнее дерево
+      [!w.mission && me.age >= 2 && has('pigsty') < 2 && farms >= 5 && me.res.wood > 320, 'pigsty'], [!w.mission && me.age >= 2 && !has('orchard') && farms >= 5 && me.res.wood > 380, 'orchard'], [!w.mission && me.age >= 2 && has('sheepfold') < 2 && t > 600 && me.res.wood > 380, 'sheepfold'],
       // костры у замка: ночью свет, а раненым отдых
       [!w.mission && t > 150 && has('bonfire') < 2 && me.res.wood > (has('bonfire') ? 150 : 50), 'bonfire'],
       // памятники: только в свободной игре, на лишний камень
@@ -85,9 +88,9 @@ export class Ai {
     if (id === 'lumbermill' || id === 'mine') {
       const res: Res[] = id === 'lumbermill' ? ['wood'] : ['gold', 'stone']; let best, bs = 1e9; for (const q of w.nodes) { if (!res.includes(NODES[q.type].res) || !isOre(q.type)) continue; const d = Math.hypot(q.x - castle.x, q.z - castle.z); if (d > 38 || w.landAt(q.x, q.z) !== home) continue; let near = 0; for (const b of w.buildings) if (b.owner === this.p && b.type === id && Math.hypot(b.x - q.x, b.z - q.z) < 9) near = 1; if (near) continue; if (d < 7 && id === 'lumbermill') continue; const sc = d + (q.type === 'stone' ? 3 : 0); if (sc < bs) { bs = sc; best = q; } }
       if (!best) return null; const dx = castle.x - best.x, dz = castle.z - best.z, L = Math.hypot(dx, dz) || 1; cx = best.x + (dx / L) * 2.5; cz = best.z + (dz / L) * 2.5; r0 = 0; r1 = 7;
-    } else if (id === 'windmill') { const b = w.findNode(this.p, castle.x, castle.z, 'food', 18); if (b) { cx = b.x; cz = b.z; r0 = 1; } r1 = 14; } else if (id === 'farm') { const m = this.mine('windmill')[0]; if (m) { cx = m.x; cz = m.z; r0 = 2; r1 = 11; } }
+    } else if (id === 'windmill') { const b = w.findNode(this.p, castle.x, castle.z, 'food', 18); if (b) { cx = b.x; cz = b.z; r0 = 1; } r1 = 14; } else if (isPlot(id)) { const m = this.mine('windmill')[0]; if (m) { cx = m.x; cz = m.z; r0 = 2; r1 = id === 'farm' ? 11 : 14; } }
     else if (id === 'tower' || id === 'barracks' || id === 'archery' || id === 'stables' || id === 'nomads') { const c = w.n / 2, dx = c - castle.x, dz = c - castle.z, L = Math.hypot(dx, dz); const k = id === 'tower' ? 11 : 9; cx += (dx / L) * k + (this.mine(id).length % 2 ? 4 : -2); cz += (dz / L) * k - (this.mine(id).length % 2 ? 4 : -2); r0 = 0; r1 = 13; }
-    for (let r = r0; r <= r1; r++) { const k = Math.max(1, Math.round(r * 5)), off = w.rng.next() * 6.28; for (let i = 0; i < k; i++) { const a = off + (i / k) * 6.283, x = Math.round(cx + Math.cos(a) * r - s / 2), z = Math.round(cz + Math.sin(a) * r - s / 2); if (w.canPlace(id, x, z, this.p, id === 'farm' ? 0 : 1) && own(x, z)) return { x, z }; } } return null;
+    for (let r = r0; r <= r1; r++) { const k = Math.max(1, Math.round(r * 5)), off = w.rng.next() * 6.28; for (let i = 0; i < k; i++) { const a = off + (i / k) * 6.283, x = Math.round(cx + Math.cos(a) * r - s / 2), z = Math.round(cz + Math.sin(a) * r - s / 2); if (w.canPlace(id, x, z, this.p, isPlot(id) ? 0 : 1) && own(x, z)) return { x, z }; } } return null;
   }
   private techs() {
     const w = this.w, me = w.players[this.p], castle = w.castle(this.p)!; const nw = me.pop;
@@ -104,7 +107,7 @@ export class Ai {
   /** Улучшать здания, когда есть лишнее: сначала то, что ускоряет войско и добычу. Не больше одного за раз. */
   private improve() {
     const w = this.w, me = w.players[this.p]; for (const b of w.buildings) if (b.owner === this.p) { const l = w.pathsOf(b); if (l.length) w.choose(b, w.rng.pick(l).id); } if (me.age < 2 || w.time < 420 || this.saving() || (this.threat && w.time - this.threat.at < 15)) return; if (w.buildings.some((b) => b.owner === this.p && b.up)) return;
-    const spare = this.goal ? 300 : 120; for (const t of ['barracks', 'stables', 'archery', 'tower', 'mine', 'lumbermill', 'windmill', 'market', 'castle', 'nomads', 'port', 'shipyard', 'granary', 'workshop', 'blacksmith', 'academy', 'farm', 'tavern', 'fountain', 'masters', 'column', 'house'] as BuildingId[]) for (const b of this.mine(t, true)) { const u = w.upgradeOf(b); if (!u || w.whyNotUpgrade(b)) continue; if (Object.entries(u.cost).every(([r, k]) => me.res[r as Res] >= k + spare)) { w.upgrade(b); return; } }
+    const spare = this.goal ? 300 : 120; for (const t of ['barracks', 'stables', 'archery', 'tower', 'mine', 'lumbermill', 'windmill', 'market', 'castle', 'nomads', 'port', 'shipyard', 'granary', 'workshop', 'blacksmith', 'academy', 'farm', 'pigsty', 'orchard', 'sheepfold', 'tavern', 'fountain', 'masters', 'column', 'house'] as BuildingId[]) for (const b of this.mine(t, true)) { const u = w.upgradeOf(b); if (!u || w.whyNotUpgrade(b)) continue; if (Object.entries(u.cost).every(([r, k]) => me.res[r as Res] >= k + spare)) { w.upgrade(b); return; } }
   }
   private saving() { const me = this.w.players[this.p]; const next = me.age === 1 ? 'age2' : 'age3'; return !this.w.locked(this.p, next) && ((me.age === 1 && me.pop >= 16) || (me.age === 2 && me.pop >= 34)); }
   private train(nw: number, castle: Building) {
