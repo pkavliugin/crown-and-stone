@@ -119,6 +119,7 @@ npm run dev        # игра откроется на http://localhost:5173
 ```sh
 node tools/film/still.cjs realm 1425 797 2 realm.jpg '{"p":[88,80,198],"l":[88,-10,95],"fov":37}'   # печатает места миссий для ROUTE в campaign.ts
 node tools/film/still.cjs ozera 1425 797 1.5 land-autumn.jpg '{"p":[52,15,100],"l":[72,10.5,57],"fov":46}'   # brod, peski, zima так же
+node tools/film/still.cjs sea 1425 797 1.5 land-sea.jpg   # и isles
 ```
 
 Ролик на главной странице снят в самой игре. Чтобы снять его заново:
