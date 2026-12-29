@@ -1,0 +1,17 @@
+import { expect, it } from 'vitest';
+import { D, begin, build, guard, hero, home, improve, play, squad, tour } from './saga-bot';
+import { army } from './campaign-bot';
+
+const L = ['novice', 'easy', 'normal'] as const;
+it.each(L)('«Девочка из тумана» (%s)', (d) => {
+  const w = begin('y-found', d), m = w.mission!; let i = 0, n = 0;
+  play(w, 35, () => { const h = m.lead(); if (!h) return; const foe = w.units.some((e) => w.hostile(e.owner, 0) && D(e, h) < 14), t = m.marks[i]; if (i > 5 || foe) { squad(w, h); return; } const p = w.units.filter((u) => u.def.name === 'Туманный всадник'), near = p.filter((u) => D(u, h) < 15).sort((a, b) => D(a, h) - D(b, h))[0];
+    if (near) { const l = D(near, h) || 1; for (const u of army(w)) w.orderMove([u], h.x + ((h.x - near.x) / l) * 9, h.z + ((h.z - near.z) / l) * 9); return; } if (p.some((u) => D(u, t) < 13)) { for (const u of army(w)) w.give(u, null); return; } squad(w, t, { near: 2 }); hero(w, 'yaroslava', t, 2); if (m.heroNear(t, 4) && ++n > 12) { n = 0; i++; } }); expect(w.over).toBe('win');
+}, 300000);
+const VILL: [RegExp, number][] = [[/хвост|сети|течёт/, 0], [/жёлудь|лысеет|Кабан/, 1], [/мороза|жёрнов|сердце/, 2]];
+it.each(L)('«Гадалка на ярмарке» (%s)', (d) => { const w = begin('y-omens', d), m = w.mission!; play(w, 35, () => { const v = m.marks.slice(0, 3).find((q) => m.danger(q, 22)); guard(w, v ?? home(w), 9); }, () => d === 'novice' ? 0 : VILL.find(([r]) => r.test(m.choice!.text))![1]); expect(w.over).toBe('win'); }, 300000);
+const NOT: [RegExp, string][] = [[/тринадцать/, 'Казначей'], [/лошадей/, 'Конюший'], [/уксуса/, 'Виночерпий'], [/полнолуние/, 'Звездочёт'], [/топором/, 'Ключница']];
+it.each(L)('«Предатель при дворе» (%s)', (d) => { const w = begin('y-court', d), m = w.mission!, go = tour('yaroslava', 17); let first = d === 'novice'; play(w, 45, () => { const den = w.buildings.find((b) => /заговорщик/.test(b.def.name)), boss = w.units.find((u) => u.maxHp > 300 && w.hostile(u.owner, 0) && u.hold); if (den || boss) { if (army(w).length > 20 || w.time > 1500) squad(w, den ?? boss); else guard(w, home(w), 10); return; } if (!go.step(w, m.marks.slice(0, 4))) guard(w, home(w), 10); }, () => { const c = m.choice!, k = c.options.findIndex((o) => !NOT.some(([r, n]) => n === o.label && r.test(c.text))); if (first) { first = false; return (k + 1) % 5; } return k; }); expect(w.over).toBe('win'); }, 400000);
+it.each(L)('«Караван через пески» (%s)', (d) => { const w = begin('y-sands', d), m = w.mission!, way = [0, 2, 4, 5, 6]; let i = 0; play(w, 25, () => { const t = m.marks[way[i]]; if (i < 4 && m.heroNear(t, 7) && !m.danger(t, 9) && (m.get('water')!.have ?? 0) > 93 && m.get('storm')?.state !== 'open') i++; squad(w, m.marks[way[i]], { near: 2 }); }); expect(w.over).toBe('win'); }, 300000);
+it.each(L)('«Башня звёзд» (%s)', (d) => { const w = begin('y-stars', d), m = w.mission!; play(w, 35, () => { const us = army(w), ready = us.length > 22 || w.time > 300; if (!ready || m.get('shade')) { guard(w, home(w), 10); return; } us.forEach((u, i) => { const t = m.marks[i % 3]; if (!u.target && D(u, t) > 5 && !u.order) w.orderMove([u], t.x + (u.id % 5) - 2, t.z + 2, true); }); if (w.tickNo % 200 === 0) for (const q of m.marks.slice(0, 3)) if (!w.buildings.some((b) => b.owner === 0 && b.type === 'tower' && D(b, q) < 12)) { build(w, 'tower', 99, q); break; } }, d === 'easy' ? 0 : 1); expect(w.over).toBe('win'); }, 400000);
+void improve;
