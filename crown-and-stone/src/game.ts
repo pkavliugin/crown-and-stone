@@ -14,8 +14,9 @@ import { LORE, SITE_INFO, isHero, isSite } from './sim/finds';
 import { Hud } from './ui/hud';
 import { AUTHOR, Choice, el } from './ui/menu';
 import { Talk, forkHtml, starRow } from './ui/campaign';
+import { ahead, saveWin } from './progress';
 import { MISSIONS } from './sim/campaign';
-import { saveWin } from './progress';
+import { sagaOf } from './sim/sagas';
 
 /** Куда уйти из партии: повторить, в меню, на карту кампании или в следующую миссию. */
 export type Exit = 'again' | 'menu' | 'campaign' | 'next';
@@ -225,8 +226,8 @@ export class Game {
     (d.querySelector('#v') as HTMLInputElement).oninput = (e) => s.setVol(+(e.target as HTMLInputElement).value); (d.querySelector('#m') as HTMLInputElement).onchange = (e) => s.setMusic((e.target as HTMLInputElement).checked); (d.querySelector('#c') as HTMLElement).onclick = () => this.closeMenu(); (d.querySelector('#q') as HTMLElement).onclick = () => this.exit(this.w.mission ? 'campaign' : 'menu');
   }
   private endMission(win: boolean) {
-    const m = this.w.mission!, i = MISSIONS.indexOf(m.def), more = win && i + 1 < MISSIONS.length; this.w.reveal = true; if (win) saveWin(m.def.id, m.stars, m.flags); const li = (ok: boolean, t: string) => `<li class="${ok ? '' : 'no'}"><span class="stars"><i class="${ok ? 'on' : ''}">★</i></span> ${t}</li>`;
-    const d = this.window(`<h2>${win ? 'Победа!' : 'Поражение'}</h2>${win ? `<div class="big">${starRow(m.stars)}</div>` : ''}<p style="font-size:18px;line-height:1.4">${win ? m.def.win + (m.def.epilogue ? ' ' + m.def.epilogue(m.flags) : '') : m.reason || 'Замок пал. Попробуйте ещё раз: теперь вы знаете, откуда ждать удара.'}</p>${win ? `<ul class="tally">${li(true, 'Победа')}${li(m.bonusOk, m.def.bonus)}${li(m.thirdOk, m.def.third)}</ul>${i + 1 === MISSIONS.length ? '<p style="color:var(--dim);margin-top:10px">Кампания пройдена. Спасибо, что дошли до конца!</p>' : ''}` : ''}<div class="btns">${more ? '<button class="btn go" data-to="next">Следующая миссия</button>' : ''}<button class="btn${win ? '' : ' go'}" data-to="again">${win ? 'Пройти ещё раз' : 'Попробовать снова'}</button><button class="btn" data-to="campaign">К карте кампании</button></div>`); d.querySelectorAll<HTMLElement>('[data-to]').forEach((b) => (b.onclick = () => this.exit(b.dataset.to as Exit)));
+    const m = this.w.mission!, saga = sagaOf(m.def.id), gift = win ? saveWin(m) : 0, list = saga?.missions ?? MISSIONS, on = win ? ahead(list) : [], last = list[list.length - 1] === m.def; this.w.reveal = true; const li = (ok: boolean, t: string) => `<li class="${ok ? '' : 'no'}"><span class="stars"><i class="${ok ? 'on' : ''}">★</i></span> ${t}</li>`, more = !last && on.length > 0;
+    const d = this.window(`<h2>${win ? 'Победа!' : 'Поражение'}</h2>${win ? `<div class="big">${starRow(m.stars)}</div>` : ''}<p style="font-size:18px;line-height:1.4">${win ? m.def.win + (m.def.epilogue ? ' ' + m.def.epilogue(m.flags) : '') : m.reason || 'Замок пал. Попробуйте ещё раз: теперь вы знаете, откуда ждать удара.'}</p>${win ? `<ul class="tally">${li(true, 'Победа')}${li(m.bonusOk, m.def.bonus)}${li(m.thirdOk, m.def.third)}</ul>${gift ? `<p style="color:var(--gold);margin-top:10px">Очков навыков для героя: ${gift}. Потратьте их на карте кампании.</p>` : ''}${last ? '<p style="color:var(--dim);margin-top:10px">Кампания пройдена. Спасибо, что дошли до конца!</p>' : ''}` : ''}<div class="btns">${more ? `<button class="btn go" data-to="next">${on.length > 1 ? 'К развилке' : 'Следующая миссия'}</button>` : ''}<button class="btn${win ? '' : ' go'}" data-to="again">${win ? 'Пройти ещё раз' : 'Попробовать снова'}</button><button class="btn" data-to="campaign">К карте кампании</button></div>`); d.querySelectorAll<HTMLElement>('[data-to]').forEach((b) => (b.onclick = () => this.exit(b.dataset.to as Exit)));
   }
   private end(win: boolean) {
     if (this.w.mission) return this.endMission(win);

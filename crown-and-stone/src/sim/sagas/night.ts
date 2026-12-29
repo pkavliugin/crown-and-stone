@@ -1,6 +1,8 @@
 // Общий финал кампаний героев: «Долгая ночь».
 import type { HeroKey, Mission, MissionDef, Script, Who } from '../campaign';
 import type { Unit } from '../world';
+import type { BuildingId } from '../defs';
+import { BUILDINGS } from '../defs';
 import { REALM, many } from '../saga-kit';
 
 const KEEPERS: { id: HeroKey; fire: string; say: string }[] = [
@@ -9,6 +11,7 @@ const KEEPERS: { id: HeroKey; fire: string; say: string }[] = [
   { id: 'andrey', fire: 'Огонь труда', say: 'Сложил колодцем, с тягой. До утра не погаснет, проверено.' },
   { id: 'yaroslava', fire: 'Огонь надежды', say: 'Карта «Солнце» легла в пламя и не сгорела.' },
 ];
+const FIRE = ('bonfire' in BUILDINGS ? 'bonfire' : 'outpost') as BuildingId;
 function longNight(m: Mission): Script {
   const w = m.w, c = w.castle(0)!, k = m.force, f = m.flags, me = w.players[0]; m.settle(20, 6, ['lumbermill', 'windmill', 'mine', 'barracks', 'archery', 'blacksmith', 'workshop']); Object.assign(me.res, { wood: 1000, food: 1000, stone: 900, gold: 800 }); me.age = 3; me.techs.add('age2').add('age3');
   KEEPERS.forEach((h, i) => m.hero(c.x - 6 + i * 2, c.z - 6, { id: h.id })); m.squad(0, [...many('spearman', 6), ...many('swordsman', 6), ...many('archer', 8), ...many('catapult', 2)], c.x - 7, c.z - 9); w.setClock({ weekday: 4, hour: 23, nights: true, hold: true });
@@ -20,7 +23,7 @@ function longNight(m: Mission): Script {
   return {
     update() {
       const t = w.time; for (const h of KEEPERS) if (!m.lead(h.id)) m.fail('alive'); if (KEEPERS.every((h) => !m.lead(h.id)) && !w.castle(0)) return;
-      for (const q of fires) { if (q.lit) continue; const g = m.get('fires')!; if (!m.heroNear(q, 6, q.id)) { if (!q.called && !m.danger(q, 9) && KEEPERS.some((h) => m.heroNear(q, 6, h.id))) { q.called = true; m.say(q.id, `Это кострище моё. Подождите меня, я иду зажигать ${q.fire.toLowerCase()}.`, q); } continue; } if (m.danger(q, 9)) continue; q.heat += 0.5; g.left = Math.max(0, 6 - q.heat); if (q.heat < 6) continue; q.lit = true; g.left = undefined; n++; if (q.b) w.removeBuilding(q.b); w.addBuilding('bonfire', 0, Math.round(q.x), Math.round(q.z), true); m.say(q.id, q.say, q); if (m.count('fires', n)) { m.say('morok', 'Четыре искры против ночи. Хорошо. Я выйду к вам сам.', den); const at = { x: gate.x + 2, z: gate.z + 5 }; morok = m.boss('swordsman', 'Магистр Морок', 'Хозяин Сумрака. Когда-то был смотрителем первого маяка и однажды уснул.', at.x, at.z, 1700, 34); m.raid([morok, ...m.greys([...many('swordsman', 5 * k), ...many('archer', 6 * k), ...many('cavalry', 3 * k)], at.x, at.z)]); } else next = Math.min(next, t + 40); }
+      for (const q of fires) { if (q.lit) continue; const g = m.get('fires')!; if (!m.heroNear(q, 6, q.id)) { if (!q.called && !m.danger(q, 9) && KEEPERS.some((h) => m.heroNear(q, 6, h.id))) { q.called = true; m.say(q.id, `Это кострище моё. Подождите меня, я иду зажигать ${q.fire.toLowerCase()}.`, q); } continue; } if (m.danger(q, 9)) continue; q.heat += 0.5; g.left = Math.max(0, 6 - q.heat); if (q.heat < 6) continue; q.lit = true; g.left = undefined; n++; if (q.b) w.removeBuilding(q.b); w.addBuilding(FIRE, 0, Math.round(q.x), Math.round(q.z), true); m.say(q.id, q.say, q); if (m.count('fires', n)) { m.say('morok', 'Четыре искры против ночи. Хорошо. Я выйду к вам сам.', den); const at = { x: gate.x + 2, z: gate.z + 5 }; morok = m.boss('swordsman', 'Магистр Морок', 'Хозяин Сумрака. Когда-то был смотрителем первого маяка и однажды уснул.', at.x, at.z, 1700, 34); m.raid([morok, ...m.greys([...many('swordsman', 5 * k), ...many('archer', 6 * k), ...many('cavalry', 3 * k)], at.x, at.z)]); } else next = Math.min(next, t + 40); }
       if (morok?.dead) { m.done('morok'); w.setClock({ weekday: 5, hour: 7, hold: false }); m.win(); return; }
       if (t >= next) { next = t + 135; const q = Math.min(12, 4 + i++); m.strike([...many('spearman', q * 0.4 * k), ...many('swordsman', q * 0.25 * k), ...many('archer', q * 0.35 * k), ...many('wolf', i % 2 ? 2 * k : 0)], undefined, i === 1 ? 'Тени отделились от деревьев и идут к замку!' : undefined, 'yaroslava'); }
       if (help === 0 && t >= 90) { help = 1; if (f.gorazd) aid(many('archer', 5), 'gorazd', 'Я привёл пятерых лучников и сумку склянок. На этот раз все склянки правильные.'); else aid(many('swordsman', 3), 'stefania', 'Влада, я помню про долг. Трое лучших мечников юга. Расписки не надо.'); }

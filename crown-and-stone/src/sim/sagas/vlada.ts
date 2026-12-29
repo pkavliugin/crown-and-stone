@@ -5,11 +5,11 @@ import { isCivil } from '../defs';
 import { HUNT, REALM, SANDS, WAR, many } from '../saga-kit';
 
 // ---------- 1. Чёрный ручей ----------
-const CURE = 14;
+const CURE = 22;
 function blackBrook(m: Mission): Script {
   const w = m.w, c = w.castle(0)!, k = m.force; m.settle(9, 2, ['lumbermill', 'barracks']); m.hero(c.x + 6, c.z + 5); m.squad(0, many('spearman', 5), c.x + 7, c.z + 6);
-  const names = ['Ивовая', 'Заречная', 'Каменка'], list = [m.rel(0.45, -0.75), m.rel(0.7, 0.3), m.rel(0.62, 0.95)].map((p, i) => ({ ...p, i, name: names[i], homes: m.hamlet(p, 3), left: CURE, met: false, ok: false, us: m.greys(many('bandit', Math.max(2, (2 + i) * k)), p.x + 2, p.z + 3) }));
-  for (const v of list) m.scout(v.x, v.z, 5); let next = 240, i = 0;
+  const names = ['Ивовая', 'Заречная', 'Каменка'], list = [m.rel(0.45, -0.75), m.rel(0.7, 0.3), m.rel(0.62, 0.95)].map((p, i) => ({ ...p, i, name: names[i], homes: m.hamlet(p, 3), left: CURE, met: false, ok: false, us: m.greys(many('bandit', Math.max(2, (3 + i) * k)), p.x + 2, p.z + 3) }));
+  for (const v of list) m.scout(v.x, v.z, 5); let next = 240, i = 0, spring: ReturnType<Mission['lair']> | null = null; const source = m.rel(1.45, -0.25);
   m.goal('cure', 'Приведите Владу в три деревни и вылечите людей', { need: 3, have: 0 }); m.goal('homes', 'Не дайте сжечь ни одного дома в деревнях', { optional: true, keep: true });
   m.say('elder', 'Вода в ручье почернела за одну ночь. В трёх деревнях люди спят и не просыпаются. Вся надежда на вас, Влада.', list[0]);
   m.say('vlada', 'Успеем. Мне нужно постоять рядом с ними совсем немного, но только пока вокруг спокойно.');
@@ -21,9 +21,10 @@ function blackBrook(m: Mission): Script {
         if (!v.met && near) { v.met = true; m.say('elder', v.us.some((u) => !u.dead) ? `${v.name}. У колодца люди в серых плащах. Никого не подпускают!` : `${v.name}. Все живы, но спят. Скорее!`, v); }
         const g = m.get('cure')!; if (!near) continue; if (m.danger(v, 8)) { g.left = undefined; continue; } v.left -= 0.5; g.left = v.left; if (v.left > 0) continue;
         v.ok = true; g.left = undefined; const n = list.filter((q) => q.ok).length; m.squad(0, many(v.i === 1 ? 'archer' : 'spearman', 3), v.x, v.z); m.give({ food: 120, wood: 80 }); w.recount();
-        m.say('vlada', ['Просыпаются. Вода здесь снова чистая, а трое парней просятся с нами.', 'И эти встали. Посмотрите, что было на дне колодца: склянка с серой печатью.', 'Последние. Теперь я знаю, что это не болезнь. Это яд.'][n - 1], v); if (m.count('cure', n)) { m.win(); return; }
+        m.say('vlada', ['Просыпаются. Вода здесь снова чистая, а трое парней просятся с нами.', 'И эти встали. Посмотрите, что было на дне колодца: склянка с серой печатью.', 'Последние. Теперь я знаю: это не болезнь, это яд. Его льют в ручей там, за рекой, у самого истока.'][n - 1], v); if (m.count('cure', n)) { spring = m.lair(source, [...many('bandit', 5 * k), ...many('archer', 3 * k)], 'Лагерь у истока'); m.scout(spring.x, spring.z, 6); m.goal('spring', 'Разрушьте лагерь у истока ручья'); m.say('elder', 'Исток на том берегу. Перейти можно бродом, и лучше идти всем вместе.', spring); }
       }
-      if (t >= next) { next = t + 200; const v = list.filter((q) => !q.ok)[i % Math.max(1, list.filter((q) => !q.ok).length)], home = i++ % 2 === 1; m.strike([...many('bandit', 2 * k + i * 0.6)], home || !v ? undefined : v, i === 1 ? 'Серые плащи вернулись в деревню. Они хотят скрыть следы!' : undefined); }
+      if (spring?.b.dead) { m.done('spring'); m.win(); return; }
+      if (t >= next && !spring) { next = t + 200; const v = list.filter((q) => !q.ok)[i % Math.max(1, list.filter((q) => !q.ok).length)], home = i++ % 2 === 1; m.strike([...many('bandit', 2 * k + i * 0.6)], home || !v ? undefined : v, i === 1 ? 'Серые плащи вернулись в деревню. Они хотят скрыть следы!' : undefined); }
     },
     third: () => w.time <= 14 * 60,
   };
@@ -56,7 +57,8 @@ function strangers(m: Mission): Script {
   m.hero(s.x + 2, s.z + 2); const guard = m.squad(0, [...many('spearman', 5), ...many('archer', 5), ...many('swordsman', 2)], s.x, s.z);
   const abbey = m.rel(1.9), home = m.put('church', 0, abbey.x - 1, abbey.z - 1)!; home.def = { ...home.def, name: 'Обитель на том берегу' }; m.put('tower', 0, abbey.x + 5, abbey.z + 2); m.scout(abbey.x, abbey.z, 9);
   const camps = [m.rel(0.55, -0.6), m.rel(0.85, 0.55), m.rel(1.4, -0.45)].map((p, i) => ({ ...p, i, done: false, fire: m.landmark('house', { x: p.x + 3, z: p.z }, 'Сгоревший дозор', 'Здесь стояли красные дозорные барона Рогволда.'), us: m.greys([...many('bandit', (2 + i) * k), ...many('archer', (1 + i) * k)], p.x - 2, p.z + 2) })); for (const p of camps) m.scout(p.x, p.z, 6);
-  const folk = new Set<Unit>(); let saved = 0, lost = 0, hunt = 150; m.goal('find', 'Найдите три дозора с ранеными', { need: 3, have: 0 }); const main = m.goal('bring', 'Доведите раненых до обители', { need: 8, have: 0 }); m.goal('all', 'Доведите всех двенадцать', { optional: true, need: 12, have: 0 });
+  m.greys([...many('spearman', 4 * k), ...many('archer', 3 * k)], abbey.x + (w.n / 2 - abbey.x) * 0.45, abbey.z + (w.n / 2 - abbey.z) * 0.45);
+  const folk = new Set<Unit>(); let saved = 0, lost = 0, hunt = 100; m.goal('find', 'Найдите три дозора с ранеными', { need: 3, have: 0 }); const main = m.goal('bring', 'Доведите раненых до обители', { need: 8, have: 0 }); m.goal('all', 'Доведите всех двенадцать', { optional: true, need: 12, have: 0 });
   m.say('vlada', 'Это люди барона Рогволда. Вчера они жгли наши сёла, сегодня истекают кровью в лесу. Я иду за ними.', camps[0]); m.say('elder', 'Ребята ворчат, но пойдут. Лечите их по дороге, Влада: с вами они и дышат ровнее, и шагают быстрее.');
   return {
     update() {
@@ -68,7 +70,7 @@ function strangers(m: Mission): Script {
       for (const u of [...folk]) if (u.dead) { folk.delete(u); lost++; m.fail('all'); } else if (Math.hypot(u.x - home.x, u.z - home.z) < 7) { folk.delete(u); saved++; w.leave(u); }
       m.count('all', saved); main.have = Math.min(8, saved); if (lost > 4) { m.lose('Слишком многие раненые погибли в дороге. Ведите их позади отряда и давайте Владе время их вылечить.'); return; }
       if (camps.every((p) => p.done) && !folk.size && saved >= 8) { m.done('bring'); m.win(); return; }
-      const t = w.time, target = [...folk][0] ?? m.lead(); if (t >= hunt && target) { hunt = t + 130; m.strike([...many('bandit', 2.5 * k), ...many('cavalry', folk.size ? k : 0)], { x: target.x, z: target.z }, hunt < 300 ? 'За нами погоня. Раненых в середину!' : undefined); }
+      const t = w.time, target = [...folk][0] ?? m.lead(); if (t >= hunt && target) { hunt = t + 90; m.strike([...many('bandit', 3 * k), ...many('cavalry', folk.size ? k : 0)], { x: target.x, z: target.z }, hunt < 200 ? 'За нами погоня. Раненых в середину!' : undefined); }
     },
     third: () => guard.filter((u) => !u.dead).length >= 8,
   };
@@ -109,7 +111,7 @@ function mercy(m: Mission): Script {
         if (i === 8) { const at = m.ambush(h.b); boss = m.boss('swordsman', 'Тень Морока', 'Правая рука магистра. Раненые рядом с ней не встают.', at.x, at.z, 900, 26); m.raid([boss], undefined, h.b); last.push(boss); m.say('morok', 'Довольно. Эту дверь я закрою сам.', h.b); }
       }
       if (!help && i >= 3) { help = 1; if (m.flags['won:v-siege']) { m.squad(0, [...many('swordsman', 4), ...many('archer', 4)], c.x - 7, c.z - 7); m.say('elder', 'Помните раненых из лазарета? Они дошли сами. Говорят, теперь их очередь.', c); } if (m.flags['won:v-enemy']) { m.squad(0, many('cavalry', 5), c.x - 7, c.z - 7); m.say('rogvold', 'Я обещал запомнить. Пятеро всадников ваши. И не благодарите, мне за это неловко.', c); } w.recount(); }
-      const left = last.filter((u) => !u.dead).length; g.have = Math.max(g.have ?? 0, left ? i - 1 : i); if (i === 8 && !left) { m.done('waves'); m.win(); }
+      const left = m.standing(last); g.have = Math.max(g.have ?? 0, left ? i - 1 : i); if (i === 8 && !left) { m.done('waves'); m.win(); }
     },
     third: () => w.units.filter((u) => u.owner === 0 && !isCivil(u.def)).length >= 20,
   };
@@ -119,7 +121,7 @@ const V = 'Влада Великодушная';
 export const VLADA: MissionDef[] = [
   { id: 'v-brook', n: 1, act: V, title: 'Чёрный ручей', place: 'Лесные деревни, ранняя осень', map: 'valley', seed: 6, opponents: 0, minutes: 12, from: 'elder', hero: 'vlada', at: [20.4, 26.5], allow: HUNT, script: blackBrook,
     letter: ['Влада, ручей почернел, и люди засыпают прямо за работой. Будим, а они не слышат.', 'Говорят, от ваших рук отступает любая хворь. Приезжайте, пока не уснули последние.'],
-    goals: ['Вылечите людей в трёх деревнях', 'Прогоните от колодцев серых плащей'], bonus: 'Сберечь все дома в деревнях', third: 'Победить за 14 минут',
+    goals: ['Вылечите людей в трёх деревнях', 'Разрушьте лагерь у истока ручья'], bonus: 'Сберечь все дома в деревнях', third: 'Победить за 14 минут',
     win: 'Три деревни проснулись. На дне колодцев нашли склянки с серой печатью, а на дорогах раненых: своих, у брода, и чужих, в озёрном лесу. Влада успеет только к одним.' },
   { id: 'v-siege', n: 2, act: V, title: 'Лазарет у брода', place: 'Каменный Брод, осень', map: 'valley', seed: 3, opponents: 0, minutes: 10, from: 'elder', hero: 'vlada', at: [30.6, 48], after: ['v-brook'], twin: 'v-enemy', road: 'Остаться со своими и держать оборону', allow: WAR, script: infirmary,
     letter: ['Раненых свозят к броду, и лазарет уже полон. Все они видели, кто травил ручьи.', 'Значит, серые плащи придут, чтобы свидетелей не осталось. Останьтесь с нами, Влада.'],

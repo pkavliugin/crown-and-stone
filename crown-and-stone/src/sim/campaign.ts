@@ -1,6 +1,7 @@
 // Кампания: сценарии миссий и их ход. Здесь только правила, графика и окна лежат в ui/campaign.ts.
 import type { BuildingId, Difficulty, Res, UnitId } from './defs';
 import type { ChampState } from './heroes';
+import { isChamp, newChamp } from './heroes';
 import { Ai } from './ai';
 import { DIFF, UNITS, isCivil } from './defs';
 import { BASE, HUNT, REALM, SANDS, TOWN, TRADE, WAR, many } from './saga-kit';
@@ -58,7 +59,7 @@ export class Mission {
     this.def = missionDef(start.id); this.flags = { ...start.flags }; this.allow = new Set(this.def.allow);
     this.script = this.def.script(this); const r = w.players[0].res, k = start.stars; r.wood += k * 60; r.food += k * 60; r.stone += k * 30; r.gold += k * 30;
   }
-  allowed(id: string) { return this.allow.has(id); }
+  allowed(id: string) { return this.allow.has(id) || isChamp(id) || (id === 'school' && !!this.def.hero && this.def.n > 1); }
   get force() { return FORCE[this.w.opt.difficulty]; }
   update() { if (this.w.over || this.choice) return; this.drive(); this.script.update(); }
 
@@ -118,14 +119,16 @@ export class Mission {
 
   // ---------- помощь кампаниям героев ----------
   /** Вывести героя кампании. */
-  hero(x: number, z: number, o: { id?: HeroKey; pets?: boolean } = {}): Unit { const id = o.id ?? this.def.hero!; const s = this.w.nearestFree(x, z, 0)!; this.w.addHero(0, this.start.champs?.[id] ?? { id, xp: 0, bonus: 0, skills: [] }, s.x, s.z, { pets: o.pets ?? true }); this.w.recount(); return this.lead(id)!; }
+  hero(x: number, z: number, o: { id?: HeroKey; pets?: boolean } = {}): Unit { const id = o.id ?? this.def.hero!, s = this.w.nearestFree(x, z, 0)!, c = this.start.champs?.[id]; this.w.addHero(0, c ? { ...c, skills: [...c.skills] } : newChamp(id), s.x, s.z, { pets: o.pets ?? true }); this.w.recount(); return this.lead(id)!; }
   /** Герой, если он сейчас жив. */
   lead(id = this.def.hero!): Unit | undefined { return this.w.units.find((u) => u.owner === 0 && u.type === id); }
   heroNear(p: Spot, r: number, id = this.def.hero!) { const h = this.lead(id); return !!h && Math.hypot(h.x - p.x, h.z - p.z) <= r; }
   /** Враги рядом с точкой. */
   danger(p: Spot, r: number) { return this.w.units.filter((u) => this.w.hostile(u.owner, 0) && !isCivil(u.def) && Math.hypot(u.x - p.x, u.z - p.z) < r).length; }
+  /** Все точки, которые расставил сценарий, по порядку. */
+  readonly marks: Spot[] = [];
   /** Точка относительно старта: f доля пути к середине карты (2 это дальний угол), s сдвиг в сторону в долях половины карты. */
-  rel(f: number, s = 0): Spot { const { starts, n } = this.w.map, a = starts[0], c = n / 2, dx = c - a.x, dz = c - a.z, L = Math.hypot(dx, dz); return this.open(a.x + dx * f - (dz / L) * s * c, a.z + dz * f + (dx / L) * s * c); }
+  rel(f: number, s = 0): Spot { const { starts, n } = this.w.map, a = starts[0], c = n / 2, dx = c - a.x, dz = c - a.z, L = Math.hypot(dx, dz); const p = this.open(a.x + dx * f - (dz / L) * s * c, a.z + dz * f + (dx / L) * s * c); this.marks.push(p); return p; }
   private reach: Uint8Array | null = null;
   /** Ближайшая к точке поляна, до которой можно дойти от старта. */
   open(x: number, z: number, r = 2): Spot {
@@ -142,6 +145,9 @@ export class Mission {
   boss(type: UnitId, name: string, desc: string, x: number, z: number, hp: number, atk: number): Unit { const [u] = this.squad(BANDIT, [type], x, z); u.def = { ...u.def, name, desc, atk }; u.hp = u.maxHp = Math.round(hp * this.force); return u; }
   /** Деревушка: несколько домов вокруг точки. */
   hamlet(p: Spot, n = 3, owner = 0) { const out: Building[] = []; for (let i = 0; i < n; i++) { const a = (i / n) * 6.283 + 0.6, b = this.put('house', owner, p.x + Math.cos(a) * 5 - 1, p.z + Math.sin(a) * 5 - 1); if (b) out.push(b); } this.w.recount(); return out; }
+  private few = 0;
+  /** Сколько нападающих ещё в строю. Последние трое через сорок секунд разбегаются, чтобы игрок не искал их по кустам. */
+  standing(us: Unit[]) { const l = us.filter((u) => !u.dead); this.few = l.length && l.length < 4 && !l.some((u) => u.maxHp > 500) ? this.few + 0.5 : 0; if (this.few < 40) return l.length; for (const u of l) this.w.leave(u); return 0; }
   /** Памятное место: стоит ничьим, разрушить его нельзя. */
   landmark(type: BuildingId, p: Spot, name: string, desc: string): Building | null { const b = this.put(type, NEUTRAL, p.x - 1, p.z - 1); if (b) b.def = { ...b.def, name, desc }; return b; }
   /** Лагерь серых плащей с охраной. */

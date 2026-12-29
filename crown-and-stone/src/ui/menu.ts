@@ -3,7 +3,7 @@ import { store } from '../store';
 import { assetUrl } from '../render/assets';
 import { I } from './icons';
 import { progress } from '../progress';
-import { MISSIONS } from '../sim/campaign';
+import { MISSIONS, SAGAS } from '../sim/campaign';
 import { DIFF, Difficulty } from '../sim/defs';
 import { MAPS, MapSize, SIZES, generateMap } from '../sim/maps';
 import type { GameOptions } from '../sim/world';
@@ -40,8 +40,8 @@ export function showMenu(ui: HTMLElement, start: (c: Choice) => void, sound: () 
 
   // ---------- заставка ----------
   const m = el('div', 'menu'), inn = el('div', 'in', `<h1>Корона<br>и Камень</h1><p class="motto">Стройте город. Ведите войско. Берите замки.</p>`), pick = el('div', 'pick'), clip = film(ready), leave = () => { clip.end(); m.remove(); }; m.append(clip.box, el('div', 'veil'), inn, clip.hold); m.insertAdjacentHTML('beforeend', AUTHOR); ui.append(m);
-  const won = MISSIONS.filter((q) => progress().stars[q.id]).length;
-  const tale = el('button', 'btn go tale', `${I.crown}<span>Кампания<small>${won ? `Пройдено миссий: ${won} из ${MISSIONS.length}` : 'Лучшее начало для новых игроков'}</small></span>`); tale.onclick = () => { sound(); leave(); campaign(); };
+  const won = [...MISSIONS, ...SAGAS.flatMap((s) => s.missions)].filter((q) => progress().stars[q.id]).length;
+  const tale = el('button', 'btn go tale', `${I.crown}<span>Кампании<small>${won ? `Пройдено миссий: ${won}` : 'Путь к короне и четыре героя'}</small></span>`); tale.onclick = () => { sound(); leave(); campaign(); };
   const free = el('button', 'btn free', `${I.army}<span>Свободная игра<small>Своя карта, соперники и сложность</small></span>`); free.onclick = () => { sound(); setup.style.display = ''; clip.play(false); draw(); };
   const gfx = seg([['low', 'Простая'], ['medium', 'Средняя'], ['high', 'Высокая']], () => st.quality, (v) => (st.quality = v as Quality)), gl = el('div', 'gfx', '<span>Графика</span>'); gl.append(gfx.box);
   pick.append(tale, free); inn.append(pick, gl);
