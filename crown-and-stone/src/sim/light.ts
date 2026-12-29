@@ -5,7 +5,7 @@ import type { BuildingId, Difficulty } from './defs';
 export const NIGHT_BLUR: Record<Difficulty, number> = { novice: 0.15, easy: 0.25, normal: 0.35, hard: 0.4 };
 /** Радиус света от середины здания, в клетках. Поля, стены и памятники не светятся. */
 export const GLOW: Partial<Record<BuildingId, number>> = {
-  bonfire: 8, castle: 9, townhall: 7, tower: 7, outpost: 7, gate: 5, port: 6, shipyard: 6, church: 5.5, tavern: 5.5, academy: 5, market: 5, blacksmith: 5, barracks: 5, camp: 5, archery: 4.5, stables: 4.5, workshop: 4.5, nomads: 4.5, kennel: 4.5, windmill: 4, lumbermill: 4, mine: 4, granary: 3.5, house: 3.5,
+  bonfire: 8, castle: 9, townhall: 7, tower: 7, outpost: 7, gate: 5, port: 6, shipyard: 6, church: 5.5, shop: 4, manor: 4.5, tavern: 5.5, academy: 5, market: 5, blacksmith: 5, barracks: 5, camp: 5, archery: 4.5, stables: 4.5, workshop: 4.5, nomads: 4.5, kennel: 4.5, windmill: 4, lumbermill: 4, mine: 4, granary: 3.5, house: 3.5,
 };
 /** Прибавка за каждый уровень здания и за науку «Фонари». */
 export const GLOW_LEVEL = 0.5, /** Прибавка за уровень у костра. */ FIRE_LEVEL = 1.5, LANTERNS = 2.5;
