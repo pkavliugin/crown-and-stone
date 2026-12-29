@@ -418,7 +418,7 @@ export class World {
     let budget = 12; while (budget-- > 0 && this.pathQueue.length) {
       const q = this.pathQueue.shift()!, u = q.u; if (u.dead || !u.waiting) { budget++; continue; } u.waiting = false;
       const sea = u.def.naval, risk = u.order?.t === 'scout' ? this.threats(u) : null, free = (c: number) => this.canPass(c, u.owner, sea) && !risk?.[c]; const s = free(this.cell(u.x, u.z)) ? { x: u.x, z: u.z } : this.nearestFree(u.x, u.z, u.owner, undefined, sea); if (!s) continue;
-      const r = this.pf.find(s.x | 0, s.z | 0, q.rect, q.reach, free, !u.target && this.apart(u, q.rect) ? 5000 : Math.max(16000, this.n * this.n), this.roadCount && !u.def.naval ? (c) => this.roads[c] === u.owner + 1 : undefined); if (!r.ok && !sea && this.unpocket(u)) { u.path = null; u.pathKey = ''; continue; } u.path = r.pts; u.pi = 0; u.pathOk = r.ok; u.stuck = 0;
+      const r = this.pf.find(s.x | 0, s.z | 0, q.rect, q.reach, free, !u.target && this.apart(u, q.rect) ? 5000 : Math.max(16000, this.n * this.n), this.roadCount && !u.def.naval ? (c) => this.roads[c] === u.owner + 1 : undefined); if (!r.ok && !sea && !u.target && u.owner < this.players.length && this.unpocket(u)) { u.path = null; u.pathKey = ''; continue; } u.path = r.pts; u.pi = 0; u.pathOk = r.ok; u.stuck = 0;
     }
   }
   /** Запросить путь, если цель изменилась. */

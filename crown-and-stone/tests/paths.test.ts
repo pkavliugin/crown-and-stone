@@ -1,6 +1,6 @@
 import { newChamp } from '../src/sim/heroes';
 import { describe, expect, it } from 'vitest';
-import { BUILDINGS, BuildingId, TECHS, UNITS, isCivil } from '../src/sim/defs';
+import { BUILDINGS, BuildingId, TECHS, UNITS, isCivil, isPeaceful } from '../src/sim/defs';
 import { PATHS, PathId, pathDef } from '../src/sim/paths';
 import { Building, World } from '../src/sim/world';
 
@@ -48,9 +48,9 @@ describe('здания открываются постепенно', () => {
     const s = spot(w, 'kennel'); expect(w.place(0, 'kennel', s.x, s.z, [])).toBeNull(); expect(w.whyNotBuild(0, 'kennel')).toContain('Город'); expect(w.whyNotBuild(0, 'barracks')).toContain('Дом');
   });
   it('каждую постройку можно открыть, и требования не ждут поздней эпохи', () => {
-    const w = make(); w.addHero(0, newChamp('vlada'), 20, 20); /* школа есть только у того, с кем герой */ const left = new Set((Object.keys(BUILDINGS) as BuildingId[]).filter((t) => t !== 'camp')); for (let k = 0; k < 10; k++) for (const t of [...left]) if (!w.whyNotBuild(0, t)) { left.delete(t); w.players[0].built.add(t); } expect([...left], 'верфь нужна только там, где есть море').toEqual(['shipyard']);
+    const w = make(); w.addHero(0, newChamp('vlada'), 20, 20); /* школа есть только у того, с кем герой */ const left = new Set((Object.keys(BUILDINGS) as BuildingId[]).filter((t) => t !== 'camp' && !isPeaceful(t))); for (let k = 0; k < 10; k++) for (const t of [...left]) if (!w.whyNotBuild(0, t)) { left.delete(t); w.players[0].built.add(t); } expect([...left], 'верфь нужна только там, где есть море').toEqual(['shipyard']);
     const sea = new World({ map: 'isles', seed: 5, opponents: 1, difficulty: 'easy' }); sea.players[0].age = 3; for (const t of Object.keys(BUILDINGS) as BuildingId[]) if (t !== 'shipyard') sea.players[0].built.add(t); expect(sea.whyNotBuild(0, 'shipyard')).toBeNull();
-    for (const d of Object.values(BUILDINGS)) for (const q of d.needs ?? []) expect(BUILDINGS[q].age, d.id).toBeLessThanOrEqual(d.age);
+    for (const d of Object.values(BUILDINGS)) for (const q of d.needs ?? []) if (q !== 'market' || !isPeaceful(d.id)) /* в мирной игре рынок доступен сразу */ expect(BUILDINGS[q].age, d.id).toBeLessThanOrEqual(d.age);
   });
   it('стройка объявляет, что открылось, и потеря здания ничего не закрывает', () => {
     const w = make(1), s = spot(w, 'house'), b = w.place(0, 'house', s.x, s.z, w.units.filter((u) => u.owner === 0))!; const seen: string[] = []; for (let i = 0; i < 600; i++) { w.tick(); for (const e of w.events) if (e.t === 'opened' && e.owner === 0) seen.push(...e.ids); w.events.length = 0; } expect(b.done).toBe(true); expect(seen).toEqual(['fountain', 'park', 'well', 'barracks']); w.demolish(b); expect(w.whyNotBuild(0, 'barracks')).toBeNull();
