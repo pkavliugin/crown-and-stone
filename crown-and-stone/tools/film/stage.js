@@ -65,7 +65,7 @@ vec3 sky(vec3 d, vec3 s, float T){
   vec3 lit=mix(cl1*(.5+1.1*w),cl0,edge); c=mix(c,lit+vec3(2.,1.,.4)*pow(sd,14.)*(1.-edge),cl*.86); return c; }
 float ridge(float a,float f,float s){ float p=a*f; return fbm(vec2(p,s))*.75+abs(fbm(vec2(p*2.3,s+7.))-.5)*.55; }`;
 
-/** o.map: край (valley, lakes, dunes, passes); o.sky: из SKIES; o.owner: чей город; o.sun: откуда светит; o.build(w): своя местность вместо города у реки; o.view(v): правки до первого кадра. */
+/** o.pack и o.role: набор побочных персонажей и кого из них снимать (tools/film/cast.cjs). o.map: край (valley, lakes, dunes, passes); o.sky: из SKIES; o.owner: чей город; o.sun: откуда светит; o.build(w): своя местность вместо города у реки; o.view(v): правки до первого кадра. */
 /** Местность за краем карты и тёмное дно под ней: у моря они не нужны. Куски самой карты знают свои границы заранее. */
 export const isRim = (q) => !!q.isMesh && !q.material.isShaderMaterial && !q.geometry.boundingBox;
 export { sm, mix, fbm };
@@ -75,7 +75,7 @@ export async function stage(canvas, o = {}) {
   for (const q of [...w.nodes]) w.removeNode(q); w.sites.length = 0; for (const b of [...w.buildings]) w.removeBuilding(b); for (const u of [...w.units]) w.leave(u); w.map.camps.length = 0;
   town.hills = !!o.hills; (o.build?.terrain ?? terrain)(w, o.sea); w.occ.fill(0); for (let i = 0; i < w.pass.length; i++) { w.pass[i] = w.map.terrain[i] ? 0 : 1; w.sea[i] = w.map.terrain[i] === 1 ? 1 : 0; } w.groundVersion++; w.reveal = true; w.conclude = () => {};
   if (o.build) o.build.fill(w, (t, x, z, p = 0, lvl = 3) => { const b = w.addBuilding(t, p, x, z, true); while (b.lvl < lvl) { const l = b.lvl; w.raise(b, l + 1); if (b.lvl === l) break; } return b; }, rnd); else { town(w, o.owner ?? 0); woods(w, o.trees ?? 1); } w.recount?.(); w.events.length = 0;
-  const v = new View(w, await Assets.load('/assets/'), canvas, 'high'); o.view?.(v, w); G.uSun.value.copy(SUN); G.uFowOn.value = 0;
+  const v = new View(w, await Assets.load(o.pack ?? '/assets/').then((a) => { /* побочный персонаж выходит в роли героя: так камера и свет те же, что на портретах героев */ if (o.role) a.units.set('vlada', a.units.get('c-' + o.role)); return a; }), canvas, 'high'); o.view?.(v, w); G.uSun.value.copy(SUN); G.uFowOn.value = 0;
   // небо, дальние горы и воздушная дымка
   v.scene.background = null; const T = { value: 0 }, sun = { value: SUN }; const dome = new THREE.Mesh(new THREE.SphereGeometry(520, 48, 32), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { T, sun, ...cols }, vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: `varying vec3 d; uniform float T; uniform vec3 sun; ${GLSL_NOISE} ${SKY}
     void main(){ vec3 r=normalize(d); vec3 c=sky(r,sun,T); float a=atan(r.x,-r.z), w=pow(max(0.,dot(normalize(r.xz),normalize(sun.xz)))*.5+.5,3.); vec3 hz=mix(hz0,hz1,w);

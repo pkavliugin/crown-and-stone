@@ -1,6 +1,7 @@
 import './ui/style.css';
 import './ui/realm.css';
 import './ui/hero.css';
+import './ui/codex.css';
 import { Sound } from './audio';
 import { Game } from './game';
 import { Assets, assetUrl } from './render/assets';
