@@ -10,6 +10,7 @@ import type { GameOptions } from '../sim/world';
 import { paintPreview } from '../render/preview';
 import { ChampId, isChamp, newChamp } from '../sim/heroes';
 import { heroPicker } from './hero';
+import type { Assets } from '../render/assets';
 import type { Quality } from '../render/view';
 
 export interface Choice extends GameOptions { quality: Quality; /** Герой свободной игры; пустая строка, если без него. */ hero?: ChampId | '' }
@@ -29,7 +30,7 @@ function film(after: Promise<unknown>): { box: HTMLElement; hold: HTMLButtonElem
   return { box, hold, play: (on) => { if (!v.src || held) return; if (on) run(); else v.pause(); }, end: () => { gone = true; v.pause(); v.removeAttribute('src'); v.load(); } };
 }
 
-export function showMenu(ui: HTMLElement, start: (c: Choice) => void, sound: () => void, campaign: () => void, ready: Promise<unknown>) {
+export function showMenu(ui: HTMLElement, start: (c: Choice) => void, sound: () => void, campaign: () => void, ready: Promise<Assets>) {
   const saved = JSON.parse(store.get('cs-opt2') ?? '{}') as Partial<Choice>; const st: Choice = { map: MAPS.some((m) => m.id === saved.map) ? saved.map! : 'valley', opponents: saved.opponents ?? 1, difficulty: saved.difficulty && DIFF[saved.difficulty] ? saved.difficulty : 'easy', quality: saved.quality ?? suggestQuality(), seed: 1 + Math.floor(Math.random() * 99999), size: saved.size && SIZES[saved.size] ? saved.size : 'big', hero: saved.hero === '' || isChamp(saved.hero ?? '') ? saved.hero : 'vlada' };
   const save = () => store.set('cs-opt2', JSON.stringify(st));
   /** Ряд переключателей; возвращает сам ряд и функцию, которая отмечает выбранное. */
@@ -41,22 +42,22 @@ export function showMenu(ui: HTMLElement, start: (c: Choice) => void, sound: () 
   };
 
   // ---------- заставка ----------
-  const m = el('div', 'menu'), inn = el('div', 'in', `<h1>Корона<br>и Камень</h1><p class="motto">Стройте город. Ведите войско. Берите замки.</p>`), pick = el('div', 'pick'), clip = film(ready), leave = () => { clip.end(); m.remove(); }; m.append(clip.box, el('div', 'veil'), inn, clip.hold); m.insertAdjacentHTML('beforeend', AUTHOR); ui.append(m);
+  const m = el('div', 'menu'), inn = el('div', 'in', `<h1>Корона<br>и Камень</h1><p class="motto">Стройте город. Ведите войско. Берите замки.</p>`), pick = el('div', 'pick'), clip = film(ready), leave = () => { clip.end(); crew.end(); m.remove(); }; m.append(clip.box, el('div', 'veil'), inn, clip.hold); m.insertAdjacentHTML('beforeend', AUTHOR); ui.append(m);
   const won = [...MISSIONS, ...SAGAS.flatMap((s) => s.missions)].filter((q) => progress().stars[q.id]).length;
   const tale = el('button', 'btn go tale', `${I.crown}<span>Кампании<small>${won ? `Пройдено миссий: ${won}` : 'Путь к короне и четыре героя'}</small></span>`); tale.onclick = () => { sound(); leave(); campaign(); };
-  const free = el('button', 'btn free', `${I.army}<span>Свободная игра<small>Своя карта, соперники и сложность</small></span>`); free.onclick = () => { sound(); setup.style.display = ''; clip.play(false); draw(); };
+  const free = el('button', 'btn free', `${I.army}<span>Свободная игра<small>Своя карта, соперники и сложность</small></span>`); free.onclick = () => { sound(); setup.style.display = ''; clip.play(false); draw(); crew.run(true); };
   const gfx = seg([['low', 'Простая'], ['medium', 'Средняя'], ['high', 'Высокая']], () => st.quality, (v) => (st.quality = v as Quality)), gl = el('div', 'gfx', '<span>Графика</span>'); gl.append(gfx.box);
   pick.append(tale, free); inn.append(pick, gl);
 
   // ---------- настройка свободной игры ----------
   const setup = el('div', 'realm setup'), views = el('div'), head = el('header', '', '<h1>Свободная игра</h1>'), back = el('button', 'btn', 'Назад'), names = el('nav', 'maps'), plan = el('canvas', 'plan'), brief = el('section', 'brief'), word = el('div', 'word'), title = el('h2'), desc = el('p'), other = el('button', 'btn', 'Другая местность');
-  setup.style.display = 'none'; m.append(setup); back.onclick = () => { sound(); setup.style.display = 'none'; clip.play(true); }; head.append(back); plan.setAttribute('role', 'img'); plan.setAttribute('aria-label', 'План выбранной карты');
+  setup.style.display = 'none'; m.append(setup); back.onclick = () => { sound(); setup.style.display = 'none'; clip.play(true); crew.run(false); }; head.append(back); plan.setAttribute('role', 'img'); plan.setAttribute('aria-label', 'План выбранной карты');
   for (const q of MAPS) { const b = el('button', '', q.name); b.dataset.id = q.id; b.onclick = () => { sound(); st.map = q.id; save(); draw(); }; names.append(b); }
   other.onclick = () => { sound(); st.seed = 1 + Math.floor(Math.random() * 99999); draw(); }; word.append(title, desc, other);
   const foes = seg([['1', '1'], ['2', '2'], ['3', '3']], () => String(st.opponents), (v) => (st.opponents = +v)), diff = seg(Object.entries(DIFF).map(([k, d]) => [k, d.name]), () => st.difficulty, (v) => (st.difficulty = v as Difficulty));
   const size = seg(Object.entries(SIZES), () => st.size!, (v) => (st.size = v as MapSize));
   const aims = el('div', 'aims'), play = el('div', 'play'), named = (t: string, e: HTMLElement) => { const b = el('div', '', `<h3>${t}</h3>`); b.append(e); return b; }, start1 = el('div', 'start'), go = el('button', 'btn go', 'В бой'), hint = el('div', 'hint'); go.onclick = () => { save(); leave(); start({ ...st, champ: st.hero ? newChamp(st.hero) : undefined }); };
-  const crew = heroPicker(() => st.hero!, (id) => { sound(); st.hero = id; save(); draw(); });
+  const crew = heroPicker(() => st.hero!, (id) => { sound(); st.hero = id; save(); draw(); }, ready);
   start1.append(go); aims.append(named('Размер карты', size.box), named('Соперники', foes.box)); play.append(named('Сложность', diff.box), hint, start1); brief.append(word, aims, play); setup.append(views, el('div', 'shade'), head, names, crew.box, plan, brief);
 
   let last = '';

@@ -34,10 +34,10 @@ const TOOL: Record<string, number> = { chop: 1, mine: 2, build: 3, farm: 4 }; co
 
 /** Герои одеты как лучшие воины, но крупнее. */
 const HERO_LOOK: Record<HeroId, [UnitId, number]> = { ratibor: ['swordsman', 1.32], lada: ['archer', 1.24], arina: ['horsearcher', 1.16] };
-/** Герои королевства чуть крупнее бойцов. */ const CHAMP_SCALE = 1.25; const scaleOf = (id: string) => (isHero(id) ? HERO_LOOK[id][1] : isChamp(id) ? CHAMP_SCALE : 1);
+/** Герои королевства чуть крупнее бойцов. */ export const CHAMP_SCALE = 1.25; const scaleOf = (id: string) => (isHero(id) ? HERO_LOOK[id][1] : isChamp(id) ? CHAMP_SCALE : 1);
 interface UStat { anim: string; at: number; prevFrame: number; blend: number; lastFrame: number }
 /** Отряд одного типа: один вызов отрисовки на всех. */
-class UnitBatch {
+export class UnitBatch {
   readonly mesh: THREE.Mesh; private a: THREE.InstancedBufferAttribute[] = []; n = 0; readonly geo: THREE.InstancedBufferGeometry;
   constructor(readonly model: UnitModel, readonly cap = 260, scale = 1) {
     const g = (this.geo = new THREE.InstancedBufferGeometry()); g.index = model.geo.index; for (const k in model.geo.attributes) g.setAttribute(k, model.geo.attributes[k]); for (const k of ['iA', 'iB', 'iC']) { const at = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); at.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, at); this.a.push(at); }
