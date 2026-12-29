@@ -91,3 +91,5 @@
 /* телефон стоя: герой виден целиком между списком и текстом */
 @media (max-width: 820px) and (orientation: portrait) { .tales .scene { height: 62vh; background-position: 81% top; } .tales .scene.t-crown { background-position: 30% top; } .tales .scene::after { background: linear-gradient(#06121cc0, #06121c90 26%, #06121c00 38%); } .tales .brief { margin-top: calc(62vh - 330px); } .tales h2 { font-size: 34px; } }
 @media (min-width: 521px) and (max-height: 520px) { .tales .scene { background-position: 74% top; } .tales h2 { font-size: 28px; } .tales .scene::after { background: linear-gradient(90deg, #06121cc0, #06121c90 32%, #06121c00 55%); } .realm .stop:disabled > span { font-size: 12px; } }
+/* пустое место между столбцами текста не закрывает точки карты */
+@media (min-width: 821px) { .realm .brief { pointer-events: none; } .realm .brief > * > * { pointer-events: auto; } }

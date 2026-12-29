@@ -67,7 +67,7 @@ function whereIsTort(m: Mission): Script {
 // ---------- 3. Стена за одну ночь ----------
 const NIGHT = 360;
 function oneNight(m: Mission): Script {
-  const w = m.w, c = w.castle(0)!, k = m.force, me = w.players[0]; m.settle(20, 5, ['lumbermill', 'windmill', 'mine', 'barracks', 'archery']); m.hero(c.x - 6, c.z - 5); m.squad(0, [...many('spearman', 6), ...many('archer', 6)], c.x - 7, c.z - 8); Object.assign(me.res, { wood: 900, food: 600, stone: 1100, gold: 350 }); me.age = 2; me.techs.add('age2');
+  const w = m.w, c = w.castle(0)!, k = m.force, me = w.players[0]; w.setClock({ hour: 23, nights: true, hold: true }); m.settle(20, 5, ['lumbermill', 'windmill', 'mine', 'barracks', 'archery']); m.hero(c.x - 6, c.z - 5); m.squad(0, [...many('spearman', 6), ...many('archer', 6)], c.x - 7, c.z - 8); Object.assign(me.res, { wood: 900, food: 600, stone: 1100, gold: 350 }); me.age = 2; me.techs.add('age2');
   const L = Math.hypot(w.n / 2 - c.x, w.n / 2 - c.z), front = { x: c.x + ((w.n / 2 - c.x) / L) * 14, z: c.z + ((w.n / 2 - c.z) / L) * 14 }, all = new Set<Building>(); let asked = false, told = false, i = 0, next = NIGHT; const last: Unit[] = [];
   const g = m.goal('towers', 'Постройте пять башен до прихода врага', { need: 5, have: 0, left: NIGHT }); m.goal('waves', 'Отбейте шесть атак мастера Ржи', { need: 6, have: 0 }); m.goal('keep', 'Не потеряйте ни одной башни', { optional: true, keep: true });
   m.say('andrey', 'Ржа идёт через перевал. У нас шесть минут, тысяча камня и двадцать человек. Бывало и хуже: однажды мне дали три дня и свёкра.', front); m.say('elder', 'Башни лучше ставить здесь, со стороны перевала, а между ними стены. И оставьте ворота, а то сами не выйдем.', front);
@@ -78,7 +78,7 @@ function oneNight(m: Mission): Script {
       if (!asked && t >= 150) { asked = true; m.ask({ who: 'wedge', title: 'Перебежчик', text: `${m.flags['won:r-tort'] ? 'Клин, тот самый, что кормил Торта, пришёл через снег с узлом инструментов.' : 'Через снег пришёл парень с узлом инструментов. «Я Клин, подмастерье мастера Ржи».'} «Он велел мне сделать машину, которая ломает дома вместе с людьми. Я сделал. А ночью вынул из неё одну деталь. Возьмите меня. Я умею строить, меня просто никто не просил».`, options: [{ label: 'Дать ему молоток', note: 'Камнемётов у врага не будет, а в последней битве Клин поможет со стройкой.' }, { label: 'Отправить обратно', note: 'Вдруг это хитрость? Зато узел с инструментами продадут: 300 камня и 200 золота.' }] }); return; }
       if (!told && t >= NIGHT - 30) { told = true; m.say('andrey', 'Всё, инструменты в ящик. Кто не строил, тот копьё в руки.', front); }
       if (i < 6 && t >= next) { next = t + 100; i++; const n = 4 + i; last.push(...m.strike([...many('spearman', n * 0.45 * k), ...many('swordsman', (n - 5) * 0.35 * k), ...many('archer', n * 0.4 * k), ...(m.flags.wedge ? [] : many('catapult', i % 3 === 0 ? Math.max(1, k) : 0))], undefined, i === 1 ? 'Первые факелы на перевале!' : i === 6 ? 'Это последние. Упрутся в стену и уйдут.' : undefined)); }
-      const left = m.standing(last), v = m.get('waves')!; v.have = Math.max(v.have ?? 0, left ? Math.max(0, i - 1) : i); if (i === 6 && !left) { m.done('waves'); if (g.state !== 'open') m.win(); else g.text = 'Достройте пять башен'; }
+      const left = m.standing(last), v = m.get('waves')!; v.have = Math.max(v.have ?? 0, left ? Math.max(0, i - 1) : i); if (i === 6 && !left) { m.done('waves'); w.setClock({ hour: 8 }); if (g.state !== 'open') m.win(); else g.text = 'Достройте пять башен'; }
     },
     choose(n) { m.flags.wedge = n === 0; if (n) m.give({ stone: 300, gold: 200 }); else m.say('wedge', 'Спасибо. Где у вас кривее всего? Начну оттуда.', c); },
     third: () => { const b = w.castle(0); return !!b && b.hp >= b.maxHp * 0.95; },
@@ -120,7 +120,7 @@ export const ANDREY: MissionDef[] = [
     letter: ['Часы починю потом. Пропал Торт. Белый, лохматый, откликается на имя и на колбасу.', 'Кто со мной, берите копья. Следы ведут на север.'],
     goals: ['Пройдите по следам', 'Разгромите лагерь мастера Ржи'], bonus: 'Найти сундуки в тумане', third: 'Сберечь восемь воинов отряда',
     win: 'Торт дома, спит поперёк двери. В лагере нашли чертежи: мастер Ржа ведёт войско через перевал, и на пути у него только один город без стен.' },
-  { id: 'r-wall', n: 3, act: R, title: 'Стена за одну ночь', place: 'Северные перевалы, зима', map: 'passes', seed: 7, opponents: 0, minutes: 18, from: 'andrey', hero: 'andrey', at: [67.3, 27], after: ['r-clock', 'r-tort'], allow: TOWN, script: oneNight,
+  { id: 'r-wall', n: 3, act: R, title: 'Стена за одну ночь', place: 'Северные перевалы, зима', map: 'passes', seed: 7, opponents: 0, minutes: 18, from: 'andrey', hero: 'andrey', at: [67.3, 27], after: ['r-clock', 'r-tort'], allow: TOWN.concat('bonfire', 'outpost'), script: oneNight,
     letter: ['Город у перевала никогда не строил стен: некого было бояться. Теперь есть кого.', 'У нас одна ночь. Камень есть, руки есть, и у Торта хорошее настроение. Начинаем.'],
     goals: ['Постройте пять башен', 'Отбейте шесть атак'], bonus: 'Не потерять ни одной башни', third: 'Сохранить замок почти целым (95%)',
     win: 'Утром стену трогали руками и не верили. Ржа ушёл ни с чем. Но с башни видно далеко: на краю гор растёт другая постройка, чёрная, и с каждым ярусом солнце садится раньше.' },

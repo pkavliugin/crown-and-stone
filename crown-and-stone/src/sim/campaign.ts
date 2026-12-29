@@ -119,7 +119,7 @@ export class Mission {
 
   // ---------- помощь кампаниям героев ----------
   /** Вывести героя кампании. */
-  hero(x: number, z: number, o: { id?: HeroKey; pets?: boolean } = {}): Unit { const id = o.id ?? this.def.hero!, s = this.w.nearestFree(x, z, 0)!, c = this.start.champs?.[id]; this.w.addHero(0, c ? { ...c, skills: [...c.skills] } : newChamp(id), s.x, s.z, { pets: o.pets ?? true }); this.w.recount(); return this.lead(id)!; }
+  hero(x: number, z: number, o: { id?: HeroKey; pets?: boolean } = {}): Unit { const id = o.id ?? this.def.hero!, s = this.w.nearestFree(x, z, 0)!, c = this.start.champs?.[id]; this.w.addHero(0, c ? { ...c, skills: [...c.skills] } : newChamp(id), s.x, s.z, { pets: o.pets ?? true }); this.w.recount(); const u = this.lead(id)!; /* ночью герой несёт фонарь */ if (this.w.clock.nights) u.light = 5; return u; }
   /** Герой, если он сейчас жив. */
   lead(id = this.def.hero!): Unit | undefined { return this.w.units.find((u) => u.owner === 0 && u.type === id); }
   private back = 0;
