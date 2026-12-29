@@ -13,8 +13,9 @@ export const LOG: C3 = [0.62, 0.42, 0.25], DLOG: C3 = [0.5, 0.32, 0.18], TERRA: 
 /** Набор строительных деталей. Фасад смотрит на +z, начало координат в центре участка. */
 export class Kit {
   readonly L: THREE.BufferGeometry[] = [];
+  /** Без фасок: для кусков, которые стыкуются торцами, иначе на стыке видна щель. */ sharp = false;
   constructor(private a: Assets, readonly lvl: number) {}
-  box(w: number, h: number, d: number, x: number, y: number, z: number, c: C3, team = 0) { const g = box(w, h, d, x, y, z, c); this.L.push(team ? paint(g, c, team) : g); return this; }
+  box(w: number, h: number, d: number, x: number, y: number, z: number, c: C3, team = 0) { const g = this.sharp ? paint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), c) : box(w, h, d, x, y, z, c); this.L.push(team ? paint(g, c, team) : g); return this; }
   cyl(r0: number, r1: number, h: number, x: number, y: number, z: number, c: C3, n = 10, team = 0) { this.L.push(paint(new THREE.CylinderGeometry(r0, r1, h, n).translate(x, y, z), c, team)); return this; }
   ball(r: number, x: number, y: number, z: number, c: C3) { this.L.push(paint(new THREE.IcosahedronGeometry(r, 1).translate(x, y, z), c)); return this; }
   put(name: string, s: number, x: number, y: number, z: number, r = 0) { this.L.push(this.a.merged(name).clone().rotateY(r).scale(s, s, s).translate(x, y, z)); return this; }

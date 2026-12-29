@@ -22,7 +22,21 @@ export const BLOOK: Partial<Record<BuildingId, Look>> = {
   bonfire: { model: '', s: 1, geo: bonfireGeo }, park: { model: '', s: 1, geo: parkGeo }, well: { model: '', s: 1, geo: wellGeo },
   workshop: { model: 'workshop', s: 2.2 }, tower: { model: 'towerA', s: 1.7 }, camp: { model: 'tent', s: 1.75, extra: [['crate', 1.3, 1.1, 0.4, 1.6], ['barrel', 1.45, 0.4, 0, 1.6], ['banner', -1.2, 1.1, 0, 3.4]] },
 };
-export const box = (w: number, h: number, d: number, x: number, y: number, z: number, c: [number, number, number]) => paint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), c);
+/** Брусок со снятой фаской. Вершин столько же, сколько у обычного: скосы берут нормали соседних граней, поэтому ребро ловит свет и выглядит скруглённым. */
+export function softBox(w: number, h: number, d: number): THREE.BufferGeometry {
+  const m = Math.min(w, h, d), r = Math.min(0.03, m * 0.16), H = [w / 2, h / 2, d / 2]; if (m < 0.05) return new THREE.BoxGeometry(w, h, d);
+  const pos: number[] = [], nor: number[] = [], idx: number[] = [], at = (axis: number, s: number[]) => axis * 8 + (s[0] > 0 ? 1 : 0) + (s[1] > 0 ? 2 : 0) + (s[2] > 0 ? 4 : 0);
+  // вершина (ось, угол): угол грани, перпендикулярной оси, сдвинутый внутрь на фаску
+  for (let a = 0; a < 3; a++) for (let c = 0; c < 8; c++) for (let k = 0; k < 3; k++) { const s = (c >> k) & 1 ? 1 : -1; pos.push(s * (H[k] - (k === a ? 0 : r))); nor.push(k === a ? s : 0); }
+  const tri = (a: number, b: number, c: number) => { const v = (i: number) => new THREE.Vector3().fromArray(pos, i * 3), A = v(a), n = v(b).sub(A).cross(v(c).sub(A)); if (n.dot(A.add(v(b)).add(v(c))) < 0) idx.push(a, c, b); else idx.push(a, b, c); };
+  const quad = (a: number, b: number, c: number, e: number) => { tri(a, b, c); tri(b, e, c); };
+  for (let a = 0; a < 3; a++) { const u = (a + 1) % 3, v = (a + 2) % 3, S = (x: number, y: number, z: number) => { const s = [0, 0, 0]; s[a] = x; s[u] = y; s[v] = z; return s; };
+    for (const s of [-1, 1]) quad(at(a, S(s, -1, -1)), at(a, S(s, 1, -1)), at(a, S(s, -1, 1)), at(a, S(s, 1, 1)));
+    for (const s of [-1, 1]) for (const q of [-1, 1]) quad(at(u, S(-1, s, q)), at(v, S(-1, s, q)), at(u, S(1, s, q)), at(v, S(1, s, q))); }
+  for (let c = 0; c < 8; c++) tri(c, 8 + c, 16 + c);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx); return g;
+}
+export const box = (w: number, h: number, d: number, x: number, y: number, z: number, c: [number, number, number]) => paint(softBox(w, h, d).translate(x, y, z), c);
 export const STONE: [number, number, number] = [0.6, 0.63, 0.66];
 export type C3 = [number, number, number];
 const TIMBER: C3 = [0.56, 0.31, 0.22], PLASTER: C3 = [0.93, 0.88, 0.78], DARK: C3 = [0.3, 0.2, 0.16], WHITE: C3 = [0.95, 0.95, 0.95], GOLD: C3 = [0.95, 0.72, 0.25], GLASS: C3 = [0.3, 0.42, 0.55];

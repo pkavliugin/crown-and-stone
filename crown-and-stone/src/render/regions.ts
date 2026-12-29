@@ -118,7 +118,7 @@ export function regionGeo(type: BuildingId): THREE.BufferGeometry | null {
 }
 
 /** Кусок стены вдоль оси x, длина 2, как у готовой модели. */
-export const regionWall = (): THREE.BufferGeometry | null => LAND.id === 'valley' ? null : once('wall', (k) => {
+export const regionWall = (): THREE.BufferGeometry | null => LAND.id === 'valley' ? null : once('wall', (k) => { k.sharp = true;
   const id = LAND.id;
   if (id === 'lakes') { k.box(2, 0.35, 0.8, 0, 0.1, 0, STONE); for (let i = 0; i < 10; i++) { const x = -0.9 + i * 0.2; k.cyl(0.105, 0.11, 1.15, x, 0.72, 0.24, i % 2 ? LOG : DLOG, 7).cyl(0.01, 0.105, 0.16, x, 1.37, 0.24, DLOG, 7); } k.box(2, 0.95, 0.14, 0, 0.6, -0.22, LOG).box(2, 0.07, 0.6, 0, 0.98, -0.08, TIMBER); }
   else if (id === 'passes') { k.box(2, 0.75, 1.0, 0, 0.22, 0, STONE).box(2, 0.75, 0.74, 0, 0.92, 0, STONE).box(2, 0.09, 0.84, 0, 1.28, 0, PALE); for (const x of [-0.5, 0.5]) k.box(0.52, 0.36, 0.2, x, 1.48, 0.32, STONE).box(0.24, 0.9, 1.16, x * 1.0, 0.35, 0, STONE); }
