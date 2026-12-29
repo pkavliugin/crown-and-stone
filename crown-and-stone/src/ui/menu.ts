@@ -61,11 +61,11 @@ export function showMenu(ui: HTMLElement, start: (c: Choice) => void, sound: () 
 
   let last = '';
   /** Вид края сменяется плавно: новый снимок ложится поверх прежнего. */
-  const look = (biome: string) => { if (views.lastElementChild?.classList.contains(biome)) return; const v = el('div', `scene ${biome}`); views.append(v); while (views.children.length > 2) views.firstElementChild!.remove(); };
+  const look = (land: string) => { if (views.lastElementChild?.classList.contains(land)) return; const v = el('div', `scene ${land}`); views.append(v); while (views.children.length > 2) views.firstElementChild!.remove(); };
   const draw = () => {
     const mp = MAPS.find((q) => q.id === st.map)!; st.opponents = Math.min(st.opponents, mp.maxPlayers - 1); gfx.mark(); foes.mark(); diff.mark(); size.mark(); crew.mark(); title.textContent = mp.name; desc.textContent = mp.desc; hint.textContent = DIFF[st.difficulty].desc;
     names.querySelectorAll<HTMLElement>('button').forEach((c) => { const on = c.dataset.id === st.map; c.classList.toggle('on', on); c.setAttribute('aria-pressed', String(on)); }); foes.box.querySelectorAll('button').forEach((b) => (b.disabled = +b.dataset.v! > mp.maxPlayers - 1));
-    if (setup.style.display === 'none') return; look(mp.biome); const k = [st.map, st.seed, st.opponents, st.size].join(); if (k === last) return; last = k;
+    if (setup.style.display === 'none') return; look(mp.isles ? 'isles' : mp.sea ? 'sea' : mp.biome); const k = [st.map, st.seed, st.opponents, st.size].join(); if (k === last) return; last = k;
     setTimeout(() => { if (last !== k || !m.isConnected) return; paintPreview(plan, generateMap(mp.id, st.seed, st.size), Math.min(mp.maxPlayers, st.opponents + 1)); plan.classList.remove('laid'); void plan.offsetWidth; plan.classList.add('laid'); }, 30);
   };
   draw(); return m;
