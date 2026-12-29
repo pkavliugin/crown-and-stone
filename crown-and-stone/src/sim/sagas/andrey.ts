@@ -7,15 +7,16 @@ import { HUNT, REALM, SANDS, TOWN, many } from '../saga-kit';
 
 // ---------- 1. Мастерская на пепелище ----------
 function forge(m: Mission): Script {
-  const w = m.w, c = w.castle(0)!, k = m.force, me = w.players[0]; m.settle(10, 2, []); m.hero(c.x + 6, c.z + 4); m.squad(0, many('spearman', 5), c.x + 8, c.z + 5); Object.assign(me.res, { wood: 420, food: 420, stone: 220, gold: 180 }); me.age = 2; me.techs.add('age2');
-  let step = 0, next = 300, i = 0; const good = () => w.buildings.filter((b) => b.owner === 0 && b.lvl >= 2).length; const seen = new Set<Building>();
+  const w = m.w, c = w.castle(0)!, k = m.force, me = w.players[0]; m.settle(10, 2, []); m.hero(c.x + 6, c.z + 4); m.squad(0, many('spearman', 5), c.x + 8, c.z + 5); Object.assign(me.res, { wood: 240, food: 300, stone: 80, gold: 60 }); me.age = 2; me.techs.add('age2');
+  let step = 0, next = 300, i = 0, mob: Unit[] = []; const good = () => w.buildings.filter((b) => b.owner === 0 && b.lvl >= 2).length; const seen = new Set<Building>();
   m.goal('mill', 'Поставьте лесопилку у леса'); m.goal('mine', 'Поставьте рудник у залежей'); m.goal('wind', 'Поставьте мельницу у ягод или полей'); m.goal('keep', 'Не потеряйте ни одного здания', { optional: true, keep: true });
   m.say('andrey', 'Кто так ломает? Балки пилили, а не рубили. Гвозди вынули и сложили кучкой. Это работал мастер. Злой, но мастер.', c); m.say('andrey', 'Ладно. Торт, не копай здесь, здесь будет лесопилка.');
   return {
     update() {
       const t = w.time; for (const b of w.buildings) if (b.owner === 0 && b.done) seen.add(b); for (const b of seen) if (b.dead && b.hp <= 0) m.fail('keep'); m.count('mill', m.mine('lumbermill')); m.count('mine', m.mine('mine')); m.count('wind', m.mine('windmill')); m.count('best', good());
-      if (!step && m.isDone('mill') && m.isDone('mine') && m.isDone('wind')) { step = 1; m.give({ wood: 250, stone: 200, gold: 150 }); m.goal('best', 'Улучшите любые три здания до второго уровня', { need: 3, have: good() }); m.say('andrey', 'Стоит ровно. Теперь сделаем так, чтобы и работало как надо. Выберите здание и нажмите «Улучшить».', c); m.say('elder', 'После улучшения у здания можно выбрать путь. Андрей говорит: выбирайте тот, который нужен сегодня, а не когда-нибудь.'); }
-      if (step && m.isDone('best')) { m.say('andrey', 'Вот. За такое не стыдно.'); m.win(); return; }
+      if (!step && m.isDone('mill') && m.isDone('mine') && m.isDone('wind')) { step = 1; m.give({ wood: 200, stone: 120, gold: 80 }); m.goal('best', 'Улучшите любые четыре здания до второго уровня', { need: 4, have: good() }); m.say('andrey', 'Стоит ровно. Теперь сделаем так, чтобы и работало как надо. Выберите здание и нажмите «Улучшить».', c); m.say('elder', 'После улучшения у здания можно выбрать путь. Андрей говорит: выбирайте тот, который нужен сегодня, а не когда-нибудь.'); }
+      if (step === 1 && m.isDone('best')) { step = 2; m.squad(0, many('archer', 4), c.x + 7, c.z + 6); w.recount(); mob = m.strike([...many('bandit', 7 * k), ...many('archer', 3 * k)], undefined, 'Вот. За такое не стыдно. А вот и ломатели, всей толпой. Покажем им, что теперь тут крепко.'); m.goal('mob', 'Отбейте толпу с ломами'); }
+      if (step === 2) { if (!m.standing(mob)) { m.done('mob'); m.win(); } return; }
       if (t >= next) { next = t + 190; m.strike(many('bandit', Math.min(8, 3 + i++) * k), undefined, i === 1 ? 'Те же люди с пилами и ломами! Не подпускайте их к постройкам.' : undefined); }
     },
     third: () => w.time <= 13 * 60,
@@ -26,7 +27,7 @@ function forge(m: Mission): Script {
 function clocks(m: Mission): Script {
   const w = m.w, c = w.castle(0)!, k = m.force, me = w.players[0]; m.settle(15, 4, ['lumbermill', 'windmill', 'mine', 'barracks', 'archery']); const spot = m.rel(0.42), clock = m.put('column', 0, spot.x, spot.z)!; clock.def = { ...clock.def, name: 'Башенные часы', desc: 'Пока это только леса и чертёж. Сюда сносят всё, что нужно мастеру.' }; m.scout(clock.x, clock.z, 10); m.hero(clock.x + 3, clock.z + 3); m.squad(0, [...many('spearman', 6), ...many('archer', 5)], clock.x - 3, clock.z + 3); Object.assign(me.res, { wood: 300, food: 400, stone: 200, gold: 150 }); me.age = 2; me.techs.add('age2');
   const parts: { name: string; need: Partial<Record<Res, number>>; say: string }[] = [
-    { name: 'Основание: 500 дерева и 300 камня', need: { wood: 500, stone: 300 }, say: 'Основание готово. Стоит так, что внуки спасибо скажут.' }, { name: 'Шестерни: 450 золота и 200 дерева', need: { gold: 450, wood: 200 }, say: 'Шестерни сели с первого раза. Торт сел на чертёж. Чертёж больше не нужен, повезло.' }, { name: 'Колокол: 500 еды мастерам и 350 золота', need: { food: 500, gold: 350 }, say: 'Слышите? Идут. Ровно, секунда в секунду.' }];
+    { name: 'Основание: 500 дерева и 300 камня', need: { wood: 500, stone: 300 }, say: 'Основание готово. Стоит так, что внуки спасибо скажут.' }, { name: 'Шестерни: 350 золота и 200 дерева', need: { gold: 350, wood: 200 }, say: 'Шестерни сели с первого раза. Торт сел на чертёж. Чертёж больше не нужен, повезло.' }, { name: 'Колокол: 500 еды мастерам и 300 золота', need: { food: 500, gold: 300 }, say: 'Слышите? Идут. Ровно, секунда в секунду.' }];
   let n = 0, next = 200, i = 0; m.goal('parts', 'Соберите часы: накопите материалы для каждой части', { need: 3, have: 0 }); const g = m.goal('part', parts[0].name); m.goal('pure', 'Не дайте врагу повредить часы больше чем наполовину', { optional: true, keep: true });
   m.say('andrey', 'Рядом со сломанными часами люди теряют день, потом неделю, а потом и самих себя. Мастер Ржа это понял первым. Починим, и туман отступит.', clock); m.say('elder', 'Как только в замке наберётся всё нужное, мастера заберут это сами. Тратьте с умом!');
   return {
@@ -44,20 +45,20 @@ function whereIsTort(m: Mission): Script {
   const w = m.w, k = m.force, s = w.map.starts[0]; Object.assign(w.players[0].res, { wood: 0, food: 0, stone: 0, gold: 0 }); w.players[0].age = 2; m.hero(s.x + 1, s.z + 2, { pets: false }); const men = m.squad(0, [...many('spearman', 5), ...many('archer', 5), ...many('swordsman', 2)], s.x, s.z);
   const P = [m.rel(0.4, 0.35), m.rel(0.65, -0.5), m.rel(1.05, -0.35), m.rel(1.2, 0.5)], den = m.rel(1.75, 0.1);
   const trail = [
-    { place: 'Опрокинутая телега', say: 'Клок белой шерсти. Вот здесь он лежал и ждал. А потом кого-то увидел и пошёл следом.', us: many('wolf', 3 * k) },
+    { place: 'Опрокинутая телега', say: 'Клок белой шерсти. Вот здесь он лежал и ждал. А потом кого-то увидел и пошёл следом.', us: many('wolf', 2 * k) },
     { place: 'Разрытая поляна', say: 'Ямы. Восемь штук. Торт, ну кто же так копает! Но между ямами следы сапог, и сапоги с железным носком.', us: [...many('bandit', 3 * k), ...many('archer', 2 * k)] },
     { place: 'Брошенная кузня', say: 'Миска с водой. Его здесь поили. Значит, жив, а тот, кто его увёл, не совсем пропащий.', us: [...many('spearman', 3 * k), ...many('wolf', 2 * k)] },
-    { place: 'Каменный мост', say: 'Слышите лай? Это он! Басом, с хрипотцой, сразу за хребтом.', us: [...many('swordsman', 2 * k), ...many('archer', 3 * k)] },
+    { place: 'Каменный мост', say: 'Слышите лай? Это он! Басом, с хрипотцой, сразу за хребтом.', us: [...many('swordsman', 2 * k), ...many('archer', 2 * k)] },
   ].map((q, i) => ({ ...q, ...P[i], i, done: false, foes: m.greys(q.us, P[i].x + 2, P[i].z + 2) })); for (const q of trail) m.landmark(q.i === 2 ? 'blacksmith' : 'house', q, q.place, 'Андрей хочет осмотреть это место.');
-  const nest = m.lair(den, [...many('swordsman', 3 * k), ...many('archer', 4 * k), ...many('spearman', 3 * k)], 'Лагерь мастера Ржи', true); let n = 0, tort: Unit | null = null, hunt = 260; const chests = w.nodes.filter((q) => q.type === 'chest').length, want = Math.min(2, chests);
+  const nest = m.lair(den, [...many('swordsman', 2 * k), ...many('archer', 2.5 * k), ...many('spearman', 2 * k)], 'Лагерь мастера Ржи', true); let n = 0, tort: Unit | null = null, hunt = 260; const chests = w.nodes.filter((q) => q.type === 'chest').length, want = Math.min(2, chests);
   m.goal('trail', 'Пройдите по следам Торта', { need: 4, have: 0 }); m.goal('tort', 'Верните Торта: разгромите лагерь мастера Ржи'); if (want) m.goal('chests', 'Найдите сундуки', { optional: true, need: want, have: 0 });
   m.say('andrey', 'Торт! То-орт! Белый, лохматый, глаз не видно. Не мог он сам уйти: у нас сегодня каша с мясом.', s); m.scout(P[0].x, P[0].z, 5); m.say('elder', 'У поворота лежит чья-то телега, и вокруг следы. Начните оттуда.', P[0]);
   return {
     update() {
-      if (!m.lead()) { m.lose('Андрей пал, а Торт пойдёт только к нему. Берегите мастера.'); return; } if (want) m.count('chests', chests - w.nodes.filter((q) => q.type === 'chest').length);
+      if (m.downed('Андрей пал, а Торт пойдёт только к нему. Берегите мастера.')) return; if (want) m.count('chests', chests - w.nodes.filter((q) => q.type === 'chest').length);
       const q = trail[n]; if (q && m.heroNear(q, 7) && !m.danger(q, 8)) { n++; q.done = true; m.count('trail', n); m.say('andrey', q.say, q); if (n < 4) { m.scout(trail[n].x, trail[n].z, 5); m.say('elder', ['Следы ведут к поляне. Там кто-то есть.', 'Дальше старая кузня. Дым идёт, а кузнеца давно нет.', 'Они перешли мост. Стража серьёзная, идите все вместе.'][n - 1], trail[n]); if (n === 2) { m.squad(0, many('archer', 4), q.x, q.z + 3); w.recount(); m.say('elder', 'Четверо охотников искали своих собак. Теперь ищут вместе с вами.', q); } } else { m.scout(nest.x, nest.z, 7); m.say('andrey', 'Вон тот лагерь. Башню обходите, она с левого бока слепая. Я бы так не поставил.', nest); } }
       if (n === 4 && nest.b.dead && !m.danger(nest, 9) && !tort) { const [u] = m.squad(0, ['tort'], nest.x, nest.z); tort = u ?? null; if (u) w.recount(); m.say('andrey', 'Торт! Живой! Кто хороший пёс? Кто накопал восемь ям? Дай обниму.', nest); m.say('wedge', 'Не бейте. Это я его кормил. Меня зовут Клин, я подмастерье Ржи. Был.', nest); m.done('trail'); m.done('tort'); m.win(); return; }
-      if (w.time >= hunt) { hunt = w.time + 170; const h = m.lead()!; m.strike(many('wolf', 2.5 * k), { x: h.x, z: h.z }, hunt < 500 ? 'Волки! Держитесь вместе.' : undefined); }
+      if (w.time >= hunt) { hunt = w.time + 170; const h = m.lead()!; m.strike(many('wolf', 2 * k), { x: h.x, z: h.z }, hunt < 500 ? 'Волки! Держитесь вместе.' : undefined); }
     },
     third: () => men.filter((u) => !u.dead).length >= 8,
   };
@@ -87,10 +88,10 @@ function oneNight(m: Mission): Script {
 // ---------- 4. Спор мастеров ----------
 const BLACK = 1500;
 function contest(m: Mission): Script {
-  const w = m.w, c = w.castle(0)!, k = m.force, me = w.players[0]; m.settle(20, 6, ['lumbermill', 'windmill', 'mine', 'barracks', 'archery', 'blacksmith', 'market']); m.hero(c.x - 6, c.z - 5); m.squad(0, [...many('spearman', 5), ...many('swordsman', 5), ...many('archer', 6)], c.x - 7, c.z - 8); Object.assign(me.res, { wood: 900, food: 1000, stone: 700, gold: 700 }); if (m.flags['won:r-clock']) m.give({ gold: 400, stone: 300 }); me.age = 2; me.techs.add('age2');
+  const w = m.w, c = w.castle(0)!, k = m.force, me = w.players[0]; m.settle(20, 6, ['lumbermill', 'windmill', 'mine', 'barracks', 'archery', 'blacksmith', 'market']); m.hero(c.x - 6, c.z - 5); m.squad(0, [...many('spearman', 5), ...many('swordsman', 5), ...many('archer', 6)], c.x - 7, c.z - 8); Object.assign(me.res, { wood: 500, food: 600, stone: 350, gold: 300 }); if (m.flags['won:r-clock']) m.give({ gold: 400, stone: 300 }); me.age = 2; me.techs.add('age2');
   const site = m.rel(1.8), black = m.put('column', 7, site.x, site.z)!; black.def = { ...black.def, name: 'Чёрная башня', desc: 'Её строит мастер Ржа. Когда закончит, солнце над королевством погаснет.' }; m.greys([...many('swordsman', 4 * k), ...many('archer', 5 * k), ...many('spearman', 4 * k)], site.x + 3, site.z + 4); m.put('tower', 8, site.x + 5, site.z - 4);
   const pits = [m.rel(1.1, -0.6), m.rel(1.1, 0.6)].map((p, i) => ({ ...m.lair(p, [...many('spearman', 4 * k), ...many('archer', 3 * k)], 'Каменоломня Ржи', true), i, down: false })); for (const p of pits) m.scout(p.x, p.z, 5); m.scout(site.x, site.z, 6);
-  let built = 0, i = 0, next = 300, late = false, gift = false; m.goal('age', 'Изучите в замке эпоху «Королевство»'); m.goal('fine', 'Улучшите пять зданий до второго уровня', { need: 5, have: 0 }); m.goal('column', 'Поставьте маяк: колонну победы (вкладка «Город»)'); const r = m.goal('rival', 'Чёрная башня', { rival: true, need: 100, have: 0 }); m.goal('pits', 'Разрушьте две каменоломни Ржи, чтобы он строил медленнее', { optional: true, need: 2, have: 0 });
+  let built = 0, i = 0, next = 300, late = false, gift = false; m.goal('age', 'Изучите в замке эпоху «Королевство»'); m.goal('fine', 'Улучшите восемь зданий до второго уровня', { need: 8, have: 0 }); m.goal('column', 'Поставьте маяк: колонну победы (вкладка «Город»)'); const r = m.goal('rival', 'Чёрная башня', { rival: true, need: 100, have: 0 }); m.goal('pits', 'Разрушьте две каменоломни Ржи, чтобы он строил медленнее', { optional: true, need: 2, have: 0 });
   m.say('andrey', 'Он строит башню, чтобы погасить солнце. Я построю маяк, чтобы его вернуть. Спор мастеров, всё честно. Кроме него.', c); m.say('elder', 'Камень Ржа берёт из двух каменоломен. Разрушьте их, и работа у него встанет почти вдвое.', pits[0]);
   return {
     update() {
@@ -107,15 +108,15 @@ function contest(m: Mission): Script {
 
 const R = 'Андрей Пряморукий';
 export const ANDREY: MissionDef[] = [
-  { id: 'r-forge', n: 1, act: R, title: 'Мастерская на пепелище', place: 'Каменный Брод, осень', map: 'valley', seed: 8, opponents: 0, minutes: 12, from: 'elder', hero: 'andrey', at: [10.4, 38.5], allow: TOWN, script: forge,
+  { id: 'r-forge', n: 1, act: R, title: 'Мастерская на пепелище', place: 'Каменный Брод, осень', map: 'valley', seed: 8, opponents: 0, minutes: 10, from: 'elder', hero: 'andrey', at: [10.4, 38.5], allow: TOWN, script: forge,
     letter: ['Мастер, у нас беда странная. Ночью кто-то разобрал деревню. Не сжёг, а именно разобрал, по досочке.', 'Приходите с инструментами. И пса берите, дети его очень ждут.'],
-    goals: ['Восстановите лесопилку, рудник и мельницу', 'Улучшите три здания'], bonus: 'Не потерять ни одного здания', third: 'Победить за 13 минут',
+    goals: ['Восстановите лесопилку, рудник и мельницу', 'Улучшите четыре здания и отбейте набег'], bonus: 'Не потерять ни одного здания', third: 'Победить за 13 минут',
     win: 'Деревня стоит крепче прежнего. А под порогом нашли клеймо: шестерня, изъеденная ржавчиной. Мастер Ржа. Наутро у Андрея два письма: в городе встали башенные часы, а в мастерской пуста лежанка Торта.' },
   { id: 'r-clock', n: 2, act: R, title: 'Башенные часы', place: 'Озёрный край, осень', map: 'lakes', seed: 9, opponents: 0, minutes: 14, from: 'elder', hero: 'andrey', at: [57.8, 33.5], after: ['r-forge'], twin: 'r-tort', road: 'Чинить часы, а пса пусть ищут охотники', allow: SANDS, script: clocks,
     letter: ['Часы встали, и город встал вместе с ними. Люди сидят и смотрят в туман.', 'Нам нужен мастер. Материалы соберём сами, только скажите сколько.'],
     goals: ['Соберите материалы на три части часов', 'Не дайте разрушить часы'], bonus: 'Не дать часам потерять половину прочности', third: 'Победить за 15 минут',
     win: 'Часы пошли, и туман над городом разошёлся. А вечером в дверь поскреблись: Торт пришёл сам, весь в репьях, и привёл по следу известие. Ржа идёт к перевалу.' },
-  { id: 'r-tort', n: 2, act: R, title: 'Где Торт?', place: 'Северные перевалы, первый снег', map: 'passes', seed: 6, opponents: 0, minutes: 12, from: 'andrey', hero: 'andrey', at: [55.5, 14.5], after: ['r-forge'], twin: 'r-clock', road: 'Искать пса, а часы подождут', camp: true, allow: HUNT, script: whereIsTort,
+  { id: 'r-tort', n: 2, act: R, title: 'Где Торт?', place: 'Северные перевалы, первый снег', map: 'passes', seed: 6, opponents: 0, minutes: 8, from: 'andrey', hero: 'andrey', at: [55.5, 14.5], after: ['r-forge'], twin: 'r-clock', road: 'Искать пса, а часы подождут', camp: true, allow: HUNT, script: whereIsTort,
     letter: ['Часы починю потом. Пропал Торт. Белый, лохматый, откликается на имя и на колбасу.', 'Кто со мной, берите копья. Следы ведут на север.'],
     goals: ['Пройдите по следам', 'Разгромите лагерь мастера Ржи'], bonus: 'Найти сундуки в тумане', third: 'Сберечь восемь воинов отряда',
     win: 'Торт дома, спит поперёк двери. В лагере нашли чертежи: мастер Ржа ведёт войско через перевал, и на пути у него только один город без стен.' },
@@ -125,7 +126,7 @@ export const ANDREY: MissionDef[] = [
     win: 'Утром стену трогали руками и не верили. Ржа ушёл ни с чем. Но с башни видно далеко: на краю гор растёт другая постройка, чёрная, и с каждым ярусом солнце садится раньше.' },
   { id: 'r-contest', n: 4, act: R, title: 'Спор мастеров', place: 'Озёрный край, начало зимы', map: 'lakes', seed: 10, opponents: 0, minutes: 20, from: 'wedge', hero: 'andrey', at: [83, 50], after: ['r-wall'], allow: REALM, script: contest,
     letter: ['Мастер Андрей, башня Ржи почти закончена. Когда ляжет последний камень, солнце не взойдёт.', 'Он говорит, что ломать легче, чем строить. Докажите, что он неправ. Пожалуйста.'],
-    goals: ['Дойдите до эпохи «Королевство»', 'Улучшите пять зданий и поставьте маяк'], bonus: 'Разрушить обе каменоломни', third: 'Победить за 20 минут',
+    goals: ['Дойдите до эпохи «Королевство»', 'Улучшите восемь зданий и поставьте маяк'], bonus: 'Разрушить обе каменоломни', third: 'Победить за 20 минут',
     win: 'Маяк загорелся на минуту раньше. Чёрная башня постояла, подумала и осыпалась: в основании не хватало одной детали. Ржа долго смотрел на свет, потом молча снял перчатки. Третий из четырёх огней горит.',
     epilogue: (f) => `${f.wedge ? 'Клин открыл свою мастерскую. На вывеске два слова: «Чиню. Не ломаю».' : 'Клина нашли весной: он один чинил мост через ущелье. Андрей постоял рядом и подал ему молоток.'} ${f['won:r-tort'] ? 'Торт получил медаль, погрыз её и закопал. Девятая яма вышла лучшей.' : 'Башенные часы идут до сих пор, и ровно в полдень Торт на них лает.'}` },
 ];

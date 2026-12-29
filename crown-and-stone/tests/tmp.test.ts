@@ -1,3 +1,0 @@
-import { it } from 'vitest';
-import { begin, guard, play } from './saga-bot';
-it('b', () => { const w = begin('v-mercy', 'easy', { gorazd: true , 'won:v-siege': true}), mid = w.mission!.marks[1]; play(w, 20, () => { const hot = w.buildings.filter(b=>/святилище/.test(b.def.name)).find((b) => w.units.some((e) => w.hostile(e.owner, 0) && Math.hypot(e.x - b.x, e.z - b.z) < 16)); guard(w, hot ?? mid, 7); }); for (const u of w.units) if (w.hostile(u.owner,0)) { const t=w.get(u.target) as any; console.log(u.type,u.x,u.z,u.hp|0,u.cd,u.swing,u.act,u.hold,u.path?.length, u.waiting, u.stuck,'->',t?.kind,t?.type,t?.owner,t?.x,t?.z,t?.dead, t&&w.distTo(u,t), t && w.isVisible(t.x,t.z)); } }, 100000);

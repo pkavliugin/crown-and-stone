@@ -19,7 +19,7 @@ function threeCards(m: Mission): Script {
   m.say('yaroslava', 'Туман не ушёл с рассветом, и из колоды выпали три карты. Они лежат у гадальных камней. Камней пять, правду говорят три.', s); m.say('seer', 'Стороны света смотри на малой карте: верх это север. Старая Веда плохому не научит, деточка.'); riddle();
   return {
     update() {
-      if (!m.lead()) { m.lose('Ярослава пала, и карты замолчали. Пускайте её вперёд только когда дорога разведана.'); return; }
+      if (m.downed('Ярослава пала, и карты замолчали. Пускайте её вперёд только когда дорога разведана.')) return;
       let near = false; for (const q of stones) {
         if (q.done || !m.heroNear(q, 5) || m.danger(q, 8)) continue; near = true; if ((busy += 0.5) < 4) continue; busy = 0;
         if (q.i === n) { q.done = true; n++; m.squad(0, many(n === 1 ? 'spearman' : 'archer', 3), q.x + 1, q.z + 3); w.recount(); m.say('yaroslava', ['«Луна» у меня. И трое путников, которых она хранила в тумане.', '«Башня». Карта перемен. Кто-то очень боится, что мы её прочтём.', '«Звезда». Вот теперь видно, чего не хватает: из колоды пропало «Солнце».'][n - 1], q); if (m.count('cards', n)) { m.win(); return; } riddle(); }
@@ -41,7 +41,7 @@ function sunRoad(m: Mission): Script {
   m.say('yaroslava', 'Мы идём открыто, посреди дороги, с песнями. Пусть Сумрак видит, что его не боятся.', goal); m.say('seer', 'У дороги три приюта. Прогоните из них серых, и там вас накормят, перевяжут и дадут людей.', rests[0]);
   return {
     update() {
-      const t = w.time; if (!m.lead()) { m.lose('Ярослава пала, и паломники повернули назад.'); return; }
+      const t = w.time; if (m.downed('Ярослава пала, и паломники повернули назад.')) return;
       for (const p of rests) if (!p.lit && m.units((u) => !isCivil(u.def) && D(u, p) < 8).length && !m.danger(p, 10)) { p.lit = true; n++; m.count('rests', n); const c = m.put('church', 0, p.x - 4, p.z + 3); if (c) c.def = { ...c.def, name: 'Приют с очагом' }; m.squad(0, n === 2 ? many('archer', 4) : many('spearman', 4), p.x, p.z + 2); w.recount(); m.say('seer', ['Очаг горит! Отдохните здесь, раны затянутся сами.', 'Второй приют наш. Петух ваш, кстати, прекрасно поёт. Заберите его поскорее.', 'Третий очаг. Дальше только храм.'][n - 1], p); }
       for (const u of [...carts]) if (u.dead) { carts.delete(u); lost++; m.fail('all'); m.say('yaroslava', 'Повозка разбита. Сомкните ряды вокруг остальных!', u); } else if (D(u, goal) < 7) { carts.delete(u); saved++; w.leave(u); }
       main.have = saved; main.need = 4 - lost; if (lost > 2) { m.lose('Слишком много повозок разбито. Ведите их позади войска и ждите у приютов, пока впереди не станет чисто.'); return; } if (saved + lost === 4) { m.done('carts'); m.win(); return; }
@@ -53,17 +53,17 @@ function sunRoad(m: Mission): Script {
 
 // ---------- 2б. Дорога луны ----------
 function moonRoad(m: Mission): Script {
-  const w = m.w, k = m.force, s = w.map.starts[0]; Object.assign(w.players[0].res, { wood: 0, food: 0, stone: 0, gold: 0 }); w.players[0].age = 2; m.hero(s.x + 2, s.z - 1); const men = m.squad(0, [...many('archer', 7), ...many('swordsman', 4), ...many('cavalry', 3)], s.x, s.z), den = m.rel(1.95);
-  const posts = [m.rel(0.6, -0.5), m.rel(0.9, 0.5), m.rel(1.4, -0.35)].map((p, i) => { const b = m.put('tower', 8, p.x, p.z)!; b.def = { ...b.def, name: 'Сигнальная вышка', desc: 'С неё серые плащи передают вести. Тихо погасите её.' }; b.hp = b.maxHp = 500; m.scout(b.x, b.z, 5); return { b, x: b.x, z: b.z, i, us: m.greys([...many('spearman', (2 + i) * k), ...many('archer', (2 + i) * k)], b.x + 2, b.z + 3), run: null as Unit | null, sent: false, down: false }; });
-  const nest = m.lair(den, [...many('swordsman', 3 * k), ...many('archer', 4 * k), ...many('spearman', 4 * k)], 'Ставка гонцов'); m.scout(nest.x, nest.z, 6); let alarms = 0, n = 0;
+  const w = m.w, k = m.force, s = w.map.starts[0]; Object.assign(w.players[0].res, { wood: 0, food: 0, stone: 0, gold: 0 }); w.players[0].age = 2; m.hero(s.x + 2, s.z - 1); const men = m.squad(0, [...many('archer', 8), ...many('swordsman', 5), ...many('cavalry', 3)], s.x, s.z), den = m.rel(1.95);
+  const posts = [m.rel(0.6, -0.5), m.rel(0.9, 0.5), m.rel(1.4, -0.35)].map((p, i) => { const b = m.put('tower', 8, p.x, p.z)!; b.def = { ...b.def, name: 'Сигнальная вышка', desc: 'С неё серые плащи передают вести. Тихо погасите её.' }; b.hp = b.maxHp = 500; m.scout(b.x, b.z, 5); return { b, x: b.x, z: b.z, i, us: m.greys([...many('spearman', (1.5 + i * 0.7) * k), ...many('archer', (1.5 + i * 0.7) * k)], b.x + 2, b.z + 3), run: null as Unit | null, sent: false, down: false }; });
+  const nest = m.lair(den, [...many('swordsman', 2 * k), ...many('archer', 3 * k), ...many('spearman', 3 * k)], 'Ставка гонцов'); m.scout(nest.x, nest.z, 6); let alarms = 0, n = 0;
   m.goal('posts', 'Погасите три сигнальные вышки', { need: 3, have: 0 }); m.goal('nest', 'Разгромите ставку гонцов'); m.goal('quiet', 'Не дайте ни одному гонцу доскакать до ставки', { optional: true, keep: true });
   m.say('yaroslava', 'Пойдём краем тумана. На каждой вышке держат осёдланного коня: заметят нас, и гонец поскачет в ставку. Его нужно перехватить.', posts[0]); m.say('seer', 'Конь у гонца быстрый, да дорога длинная. Поставь своих всадников между вышкой и ставкой, прежде чем стучаться.', den);
   return {
     update() {
-      if (!men.some((u) => !u.dead) && !m.lead()) { m.lose('Отряд пропал в тумане. Начинайте с крайней вышки и не бейтесь с двумя сразу.'); return; }
+      if (m.downed('Отряд пропал в тумане. Начинайте с крайней вышки и не бейтесь с двумя сразу.')) return;
       for (const p of posts) {
         if (!p.sent && m.units((u) => D(u, p) < 13).length) { p.sent = true; const [u] = m.greys(['cavalry'], p.x - 2, p.z - 3); if (u) { u.def = { ...u.def, name: 'Гонец', desc: 'Скачет в ставку за подмогой. Остановите!', atk: 4, speed: 3.7 }; u.hp = u.maxHp = 110; p.run = u; w.orderMove([u], den.x, den.z); m.say('yaroslava', 'Нас заметили! Гонец уже в седле.', u); } }
-        const r = p.run; if (r) { if (r.dead) { p.run = null; m.give({ gold: 50 }); m.say('yaroslava', ['Гонец не доехал. Туман умеет хранить тайны.', 'И этот не доскакал.', 'Последний гонец. Теперь ставка слепа.'][Math.min(2, n)]); } else if (D(r, den) < 8) { p.run = null; w.leave(r); alarms++; m.fail('quiet'); m.strike([...many('cavalry', 2 * k), ...many('spearman', 4 * k), ...many('archer', 2 * k)], { x: p.x, z: p.z }, 'Гонец доскакал! Из ставки вышла погоня.', 'yaroslava', den); } else if (!r.order) w.orderMove([r], den.x, den.z); }
+        const r = p.run; if (r) { if (r.dead) { p.run = null; m.give({ gold: 50 }); m.say('yaroslava', ['Гонец не доехал. Туман умеет хранить тайны.', 'И этот не доскакал.', 'Последний гонец. Теперь ставка слепа.'][Math.min(2, n)]); } else if (D(r, den) < 8) { p.run = null; w.leave(r); alarms++; m.fail('quiet'); m.strike([...many('cavalry', k), ...many('spearman', 3 * k), ...many('archer', k)], { x: p.x, z: p.z }, 'Гонец доскакал! Из ставки вышла погоня.', 'yaroslava', den); } else if (!r.order) w.orderMove([r], den.x, den.z); }
         if (!p.down && p.b.dead) { p.down = true; n++; m.count('posts', n); m.squad(0, many(n === 2 ? 'swordsman' : 'archer', 3), p.x, p.z + 2); w.recount(); m.say('seer', n < 3 ? 'Вышка погасла. Трое местных вышли из леса и просятся с вами.' : 'Все три погасли. Луна довольна. Осталась ставка.', n < 3 ? p : den); }
       }
       if (nest.b.dead) m.done('nest'); if (n === 3 && nest.b.dead) m.win();
@@ -112,15 +112,15 @@ function dawn(m: Mission): Script {
 
 const Y = 'Ярослава Солнцеликая';
 export const YAROSLAVA: MissionDef[] = [
-  { id: 'y-cards', n: 1, act: Y, title: 'Три карты', place: 'Золотые пески, осень', map: 'dunes', seed: 2, opponents: 0, minutes: 10, from: 'seer', hero: 'yaroslava', at: [84.5, 42], camp: true, allow: HUNT, script: threeCards,
+  { id: 'y-cards', n: 1, act: Y, title: 'Три карты', place: 'Золотые пески, осень', map: 'dunes', seed: 2, opponents: 0, minutes: 8, from: 'seer', hero: 'yaroslava', at: [84.5, 42], camp: true, allow: HUNT, script: threeCards,
     letter: ['Деточка, сегодня туман не ушёл с рассветом. Такого не бывало на моей памяти, а я помню много.', 'Из твоей колоды выпали три карты. Найди их у гадальных камней, пока их не нашёл кто-то другой.'],
     goals: ['Разгадайте три загадки', 'Приведите Ярославу к верным камням'], bonus: 'Ни разу не ошибиться камнем', third: 'Победить за 12 минут',
     win: '«Луна», «Башня» и «Звезда» снова в колоде, а «Солнца» нет: его украл магистр Морок. К нему ведут две дороги. По одной идут днём, с песнями. По другой ночью, молча.' },
-  { id: 'y-sun', n: 2, act: Y, title: 'Дорога солнца', place: 'Северные перевалы, поздняя осень', map: 'passes', seed: 4, opponents: 0, minutes: 14, from: 'yaroslava', hero: 'yaroslava', at: [71, 33], after: ['y-cards'], twin: 'y-moon', road: 'Идти открыто и вести за собой людей', camp: true, allow: HUNT, script: sunRoad,
+  { id: 'y-sun', n: 2, act: Y, title: 'Дорога солнца', place: 'Северные перевалы, поздняя осень', map: 'passes', seed: 4, opponents: 0, minutes: 10, from: 'yaroslava', hero: 'yaroslava', at: [71, 33], after: ['y-cards'], twin: 'y-moon', road: 'Идти открыто и вести за собой людей', camp: true, allow: HUNT, script: sunRoad,
     letter: ['Четыре повозки паломников боятся идти к Солнечному храму одни. Я пойду впереди.', 'Нас увидят издалека. Тем лучше: пусть все знают, что по этой дороге снова ходят.'],
     goals: ['Очистите приюты у дороги', 'Доведите паломников до храма'], bonus: 'Сберечь все четыре повозки', third: 'Сберечь девять воинов отряда',
     win: 'Паломники дошли, и в храме впервые за месяц зажгли свечи. Старик из последней повозки видел в пустыне город, которого нет ни на одной карте. В городе пять шатров и пять зеркал.' },
-  { id: 'y-moon', n: 2, act: Y, title: 'Дорога луны', place: 'Озёрный край, поздняя осень', map: 'lakes', seed: 11, opponents: 0, minutes: 12, from: 'seer', hero: 'yaroslava', at: [38.8, 58.5], after: ['y-cards'], twin: 'y-sun', road: 'Идти тихо и отрезать врага от вестей', camp: true, allow: HUNT, script: moonRoad,
+  { id: 'y-moon', n: 2, act: Y, title: 'Дорога луны', place: 'Озёрный край, поздняя осень', map: 'lakes', seed: 11, opponents: 0, minutes: 8, from: 'seer', hero: 'yaroslava', at: [38.8, 58.5], after: ['y-cards'], twin: 'y-sun', road: 'Идти тихо и отрезать врага от вестей', camp: true, allow: HUNT, script: moonRoad,
     letter: ['Тихий шаг длиннее громкого, деточка. Серые плащи держат по берегам сигнальные вышки.', 'Погаси их одну за другой, да смотри, чтобы гонцы не доскакали. Слепой враг это половина победы.'],
     goals: ['Погасите три вышки', 'Разгромите ставку гонцов'], bonus: 'Перехватить всех гонцов', third: 'Сберечь девять воинов отряда',
     win: 'Вышки молчат, и Морок ослеп. В сумке последнего гонца нашли письмо и обрывок плана: город в песках, пять шатров, пять зеркал.' },

@@ -25,7 +25,7 @@ function twoCats(m: Mission): Script {
   m.say('anton', 'Просыпаюсь, а котов нет. Обоих. И на подушке записка: «Коты в субботу не работали. Изъяты. Барон Понедельник».', camp); m.say('anton', 'Так. Сначала трубку. Потом котов. Барона оставим на сладкое.'); tell(0); tell(1);
   return {
     update() {
-      if (!m.lead()) { m.lose('Антон пал, а без него коты никому не поверят. Пускайте вперёд копейщиков.'); return; }
+      if (m.downed('Антон пал, а без него коты никому не поверят. Пускайте вперёд копейщиков.')) return;
       for (const u of cats) if (u.dead) { u.dead = false; const h = m.lead()!, [q] = m.squad(0, ['blackcat'], h.x, h.z); if (q) { q.def = { ...q.def, name: u.def.name }; cats[cats.indexOf(u)] = q; } return; } /* у котов девять жизней */
       if (want) m.count('chests', chests - w.nodes.filter((q) => q.type === 'chest').length);
       for (const c of clues) if (!c.done && m.heroNear(c.p, 7) && !m.danger(c.p, 8)) {
@@ -63,14 +63,14 @@ function tobacco(m: Mission): Script {
   const w = m.w, k = m.force, s = w.map.starts[0], me = w.players[0]; Object.assign(me.res, { wood: 0, food: 0, stone: 0, gold: 350 }); me.age = 2; m.hero(s.x + 2, s.z - 2); const men = m.squad(0, [...many('spearman', 4), ...many('archer', 5), ...many('swordsman', 3)], s.x - 2, s.z);
   const carts = new Set(m.squad(0, many('cart', 3), s.x + 3, s.z + 2)); for (const u of carts) u.def = { ...u.def, name: 'Повозка с табаком', speed: 1.7, desc: 'Вишнёвый табак, лучший на юге. Не курить рядом.' }; w.recount();
   const goal = m.rel(1.95); m.put('church', 0, goal.x - 1, goal.z - 1); m.hamlet(goal, 3); m.scout(goal.x, goal.z, 9);
-  const posts = [m.rel(0.5, -0.12), m.rel(0.98, 0.12), m.rel(1.48, -0.1)].map((p, i) => ({ ...p, i, met: false, quiet: false, us: guards(m, [...many('spearman', (3 + i) * k), ...many('archer', (2 + i) * k), ...many('swordsman', i * k)], p), tower: null as ReturnType<Mission['put']> })); for (const p of posts) { p.tower = m.put('tower', 7, p.x + 4, p.z - 4); if (p.tower) p.tower.def = { ...p.tower.def, name: 'Застава барона' }; for (const u of p.us) { u.owner = 7; u.hold = true; } m.scout(p.x, p.z, 6); }
+  const posts = [m.rel(0.5, -0.12), m.rel(0.98, 0.12), m.rel(1.48, -0.1)].map((p, i) => ({ ...p, i, met: false, quiet: false, us: guards(m, [...many('spearman', (2 + i) * k), ...many('archer', (2 + i * 0.7) * k), ...many('swordsman', i * 0.7 * k)], p), tower: null as ReturnType<Mission['put']> })); for (const p of posts) { p.tower = m.put('tower', 7, p.x + 4, p.z - 4); if (p.tower) p.tower.def = { ...p.tower.def, name: 'Застава барона' }; for (const u of p.us) { u.owner = 7; u.hold = true; } m.scout(p.x, p.z, 6); }
   let ask = -1, saved = 0, lost = 0, hunt = 240, smoke = true; const price = [150, 200, 250]; const main = m.goal('carts', 'Доведите повозки с табаком до деревни', { need: 3, have: 0 }); m.goal('all', 'Не потеряйте ни одной повозки', { optional: true, keep: true });
   m.say('anton', 'Три воза вишнёвого табака, и ни на одной бумаге нет печати. Впереди три заставы. Что ж, поговорим.', posts[0]); m.say('elder', 'На заставе можно заплатить, можно заговорить стражу за трубкой, а можно и подраться. Но трубка сработает только раз: слухи бегут быстрее возов.', posts[0]);
   /** Стража пропускает или хватается за оружие. */
   const calm = (i: number, ok: boolean) => { const p = posts[i]; p.quiet = ok; if (ok) return; for (const u of p.us) if (!u.dead) { u.owner = 8; u.hold = false; } if (p.tower && !p.tower.dead) p.tower.owner = 8; };
   return {
     update() {
-      if (!m.lead()) { m.lose('Антон пал, и возницы разбежались. Держите его за спинами мечников.'); return; }
+      if (m.downed('Антон пал, и возницы разбежались. Держите его за спинами мечников.')) return;
       for (const p of posts) if (!p.met && m.units((u) => D(u, p) < 11).length) { p.met = true; ask = p.i; const c = price[p.i], rich = me.res.gold >= c; m.ask({ who: 'monday', title: ['Первая застава', 'Вторая застава', 'Последняя застава'][p.i], text: ['«Стой! Что в возах? Почему пахнет вишней? Пошлина за запах, пошлина за возы, пошлина за кота».', '«Мы вас ждали. Барон лично велел проверить каждую телегу. Это надолго. Если, конечно, мы не договоримся».', '«Дальше никто не проедет. Приказ. Подписан в понедельник, а понедельничные приказы не отменяют».'][p.i], options: [{ label: rich ? `Заплатить ${c} золота` : 'Заплатить (не хватает золота)', note: rich ? 'Стража пропустит обоз без боя.' : 'Стража увидит пустой кошель и рассердится.' }, ...(smoke ? [{ label: 'Предложить трубку', note: 'Сработает один раз за дорогу: на второй заставе уже всё знают.' }] : []), { label: 'Прорваться', note: 'Бой с заставой. Золото останется у вас, за победу дадут ещё.' }] }); return; }
       for (const u of [...carts]) if (u.dead) { carts.delete(u); lost++; m.fail('all'); m.say('anton', 'Воз горит! Все нюхают и плачут, даже враги.', u); } else if (D(u, goal) < 7) { carts.delete(u); saved++; w.leave(u); }
       main.have = saved; main.need = 3 - lost; if (lost > 1) { m.lose('Два воза пропали, и торговать нечем. Ставьте повозки позади отряда.'); return; } if (saved + lost === 3) { m.done('carts'); m.win(); return; }
@@ -84,13 +84,13 @@ function tobacco(m: Mission): Script {
 
 // ---------- 3. Вечный понедельник ----------
 function eternal(m: Mission): Script {
-  const w = m.w, c = w.castle(0)!, k = m.force, me = w.players[0]; m.settle(18, 5, ['lumbermill', 'windmill', 'mine', 'barracks', 'archery']); m.hero(c.x - 6, c.z - 5); m.squad(0, [...many('spearman', 5), ...many('archer', 5), ...many('swordsman', 2)], c.x - 7, c.z - 7); Object.assign(me.res, { wood: 750, food: 600, stone: 450, gold: 350 }); me.age = 2; me.techs.add('age2');
-  let next = 240, i = 0, asked = false, stay = 0; const JOY = 70, KEEP = 60; m.goal('mood', `Поднимите настроение жителей до ${JOY}`, { need: JOY, have: 50 }); m.goal('works', 'Не дайте разрушить ни одного здания', { optional: true, keep: true }); const razed = new Set(w.buildings.filter((b) => b.owner === 0));
-  m.say('monday', 'Указ! Отныне каждый день понедельник. Песни отменить, пироги сдать, котов поставить на учёт.', c); m.say('anton', 'Людей не победить, если им весело. Построим рынок, за ним таверну, и поставим фонтан. А дальше они сами.'); m.say('elder', 'Лицо вверху экрана показывает настроение. Нужно семьдесят, и чтобы продержалось минуту.');
+  const w = m.w, c = w.castle(0)!, k = m.force, me = w.players[0]; m.settle(18, 5, ['lumbermill', 'windmill', 'mine', 'barracks', 'archery']); m.hero(c.x - 6, c.z - 5); m.squad(0, [...many('spearman', 5), ...many('archer', 5), ...many('swordsman', 2)], c.x - 7, c.z - 7); Object.assign(me.res, { wood: 350, food: 400, stone: 200, gold: 120 }); me.age = 2; me.techs.add('age2');
+  let next = 170, i = 0, asked = false, stay = 0; const JOY = 70, KEEP = 120; m.goal('mood', `Поднимите настроение жителей до ${JOY}`, { need: JOY, have: 50 }); m.goal('works', 'Не дайте разрушить ни одного здания', { optional: true, keep: true }); const razed = new Set(w.buildings.filter((b) => b.owner === 0));
+  m.say('monday', 'Указ! Отныне каждый день понедельник. Песни отменить, пироги сдать, котов поставить на учёт.', c); m.say('anton', 'Людей не победить, если им весело. Построим рынок, за ним таверну, и поставим фонтан. А дальше они сами.'); m.say('elder', 'Лицо вверху экрана показывает настроение. Нужно семьдесят, и чтобы продержалось две минуты.');
   return {
     update() {
       const t = w.time, g = m.get('mood')!; for (const b of w.buildings) if (b.owner === 0 && b.done) razed.add(b); for (const b of razed) if (b.dead && b.hp <= 0) m.fail('works');
-      if (g.state === 'open') { g.have = Math.min(JOY, Math.floor(me.mood)); if (me.mood >= JOY) { if (!stay) m.say('anton', 'Слышите? Кто-то засмеялся. В понедельник! Держим минуту.', c); stay += 0.5; g.left = Math.max(0, KEEP - stay); if (stay >= KEEP) { g.left = undefined; m.done('mood'); } } else g.left = undefined; }
+      if (g.state === 'open') { g.have = Math.min(JOY, Math.floor(me.mood)); if (me.mood >= JOY) { if (!stay) m.say('anton', 'Слышите? Кто-то засмеялся. В понедельник! Держим две минуты.', c); stay += 0.5; g.left = Math.max(0, KEEP - stay); if (stay >= KEEP) { g.left = undefined; m.done('mood'); } } else g.left = undefined; }
       if (m.isDone('mood') && !asked) { asked = true; m.ask({ who: 'clerk', title: 'Ночной гость', text: 'В таверну зашёл худой человек с чернильными пальцами. «Я писарь барона, зовут Вторник. Всю жизнь стою сразу за ним. Устал. Могу оставить открытыми его боковые ворота. Но если это ловушка, вы ведь об этом не узнаете, правда?»', options: [{ label: 'Налить ему и поверить', note: 'Перед штурмом Вторник откроет ворота и погасит башни барона.' }, { label: 'Проводить до двери', note: 'Честный штурм без подвоха. Зато таверна соберёт на войну 400 золота.' }] }); return; }
       if (t >= next) { next = t + 150; const n = Math.min(9, 3 + i++); const us = guards(m, [...many('spearman', n * 0.5 * k), ...many('archer', n * 0.4 * k), ...many('swordsman', (n - 4) * 0.3 * k)], m.ambush(c)); m.raid(us); m.say(i === 1 ? 'monday' : 'elder', i === 1 ? 'Там смеются? Послать надзирателей. Построже.' : 'Надзиратели барона снова идут к нам.', c); }
     },
@@ -120,7 +120,7 @@ function longSaturday(m: Mission): Script {
 
 const A = 'Антон Красивый';
 export const ANTON: MissionDef[] = [
-  { id: 'a-cats', n: 1, act: A, title: 'Два чёрных кота', place: 'Озёрный край, осень', map: 'lakes', seed: 7, opponents: 0, minutes: 10, from: 'anton', hero: 'anton', at: [47, 19.5], camp: true, allow: HUNT, script: twoCats,
+  { id: 'a-cats', n: 1, act: A, title: 'Два чёрных кота', place: 'Озёрный край, осень', map: 'lakes', seed: 7, opponents: 0, minutes: 8, from: 'anton', hero: 'anton', at: [47, 19.5], camp: true, allow: HUNT, script: twoCats,
     letter: ['У меня было два чёрных кота, трубка и планы на субботу. Осталась трубка.', 'Уголька и Сажу увезли люди барона Понедельника. Я человек мирный, но это уже слишком.'],
     goals: ['Найдите Уголька и Сажу', 'Вернитесь с котами в лагерь'], bonus: 'Найти сундуки в тумане', third: 'Победить за 12 минут',
     win: 'Коты дома. Один спит на карте, другой на письме барона, где субботу объявляют вне закона. Чтобы её вернуть, нужны либо деньги, либо друзья.' },
@@ -128,7 +128,7 @@ export const ANTON: MissionDef[] = [
     letter: ['Антон, народ хочет ярмарку. С пирогами, качелями и чтобы барон позеленел.', 'Денег только нет. А сборщики барона уже выехали за последними.'],
     goals: ['Заработайте 2200 золота', 'Не подпускайте сборщиков к замку'], bonus: 'Перехватить трёх сборщиков', third: 'Победить за 14 минут',
     win: 'Ярмарка гудела три дня. На второй барон прислал указ о запрете ярмарок, и его съела коза. Казна полна, народ весел, а значит, пора портить барону понедельник.' },
-  { id: 'a-tobacco', n: 2, act: A, title: 'Табачный обоз', place: 'Золотые пески, осень', map: 'dunes', seed: 6, opponents: 0, minutes: 12, from: 'anton', hero: 'anton', at: [69, 68], after: ['a-cats'], twin: 'a-fair', road: 'Провезти контрабанду и завести друзей', camp: true, allow: HUNT, script: tobacco,
+  { id: 'a-tobacco', n: 2, act: A, title: 'Табачный обоз', place: 'Золотые пески, осень', map: 'dunes', seed: 6, opponents: 0, minutes: 8, from: 'anton', hero: 'anton', at: [70, 57], after: ['a-cats'], twin: 'a-fair', road: 'Провезти контрабанду и завести друзей', camp: true, allow: HUNT, script: tobacco,
     letter: ['На юге застряли три воза вишнёвого табака. Барон обложил пошлиной даже запах.', 'Провезу их мимо трёх застав. С одними поговорю, другим заплачу, а с третьими как пойдёт.'],
     goals: ['Проведите обоз через три заставы', 'Доведите повозки до деревни'], bonus: 'Сберечь все три повозки', third: 'Сберечь восемь воинов отряда',
     win: 'Табак доехал, и по всему югу запахло вишней. Половина стражников с застав теперь здоровается с Антоном за руку. Такие знакомства дороже золота.' },

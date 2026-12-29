@@ -122,6 +122,12 @@ export class Mission {
   hero(x: number, z: number, o: { id?: HeroKey; pets?: boolean } = {}): Unit { const id = o.id ?? this.def.hero!, s = this.w.nearestFree(x, z, 0)!, c = this.start.champs?.[id]; this.w.addHero(0, c ? { ...c, skills: [...c.skills] } : newChamp(id), s.x, s.z, { pets: o.pets ?? true }); this.w.recount(); return this.lead(id)!; }
   /** Герой, если он сейчас жив. */
   lead(id = this.def.hero!): Unit | undefined { return this.w.units.find((u) => u.owner === 0 && u.type === id); }
+  private back = 0;
+  /** В походе без замка раненого героя несут на руках: через полминуты он снова в строю. Поражение, только если нести некому. @returns true, пока героя нет. */
+  downed(why: string): boolean {
+    const id = this.def.hero!; if (this.lead(id)) { this.back = 0; return false; } const us = this.units((u) => !isCivil(u.def) && u.def.atk > 0 && !isChamp(u.type)); if (!us.length) { this.lose(why); return true; }
+    if (!this.back) { this.back = this.w.time + 25; this.say('elder', 'Герой ранен! Несём на руках, перевяжем, и через полминуты снова встанет. Продержитесь.', us[0]); } else if (this.w.time >= this.back) { const s = this.w.nearestFree(us[0].x, us[0].z, 0); if (s) { this.w.addUnit(id, 0, s.x, s.z).hp *= 0.6; this.w.recount(); this.back = 0; } } return true;
+  }
   heroNear(p: Spot, r: number, id = this.def.hero!) { const h = this.lead(id); return !!h && Math.hypot(h.x - p.x, h.z - p.z) <= r; }
   /** Враги рядом с точкой. */
   danger(p: Spot, r: number) { return this.w.units.filter((u) => this.w.hostile(u.owner, 0) && !isCivil(u.def) && Math.hypot(u.x - p.x, u.z - p.z) < r).length; }
