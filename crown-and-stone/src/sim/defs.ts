@@ -6,7 +6,7 @@ export type Cost = Partial<Record<Res, number>>;
 
 export type UnitId = 'worker' | 'spearman' | 'swordsman' | 'archer' | 'cavalry' | 'catapult' | 'bandit' | 'horsearcher' | 'fishboat' | 'tradeship' | 'transport' | 'longship' | 'fireship' | 'cog' | 'bombard' | 'cart' | 'ratibor' | 'lada' | 'arina'
   | 'vlada' | 'anton' | 'andrey' | 'yaroslava' | 'blackcat' | 'tort'
-  | 'tamer' | 'cat' | 'fox' | 'wolf' | 'boar' | 'wolverine' | 'bear' | 'buffalo';
+  | 'deer' | 'goat' | 'hare' | 'tamer' | 'cat' | 'fox' | 'wolf' | 'boar' | 'wolverine' | 'bear' | 'buffalo';
 export type BuildingId =
   | 'castle' | 'house' | 'lumbermill' | 'mine' | 'windmill' | 'farm' | 'barracks' | 'archery' | 'stables'
   | 'workshop' | 'blacksmith' | 'market' | 'church' | 'tavern' | 'tower' | 'wall' | 'gate' | 'camp'
@@ -63,6 +63,9 @@ export const UNITS: Record<UnitId, UnitDef> = {
   blackcat: U({ id: 'blackcat', name: 'Чёрный кот', desc: 'Уголёк или Сажа. Кого из них вы видите, знает только Антон.', cls: 'beast', hp: 80, atk: 5, armor: 0, pierce: 1, range: 0.45, speed: 4.4, cooldown: 1.1, sight: 14, pop: 0, cost: {}, time: 1, age: 1, key: '', radius: 0.3 }),
   tort: U({ id: 'tort', name: 'Торт', desc: 'Белый лохматый пёс Андрея. Очень добрый, пока не скомандуют «взять».', cls: 'beast', hp: 220, atk: 12, armor: 1, pierce: 2, range: 0.5, speed: 4.2, cooldown: 1.2, sight: 11, pop: 0, cost: {}, time: 1, age: 1, key: '', radius: 0.4 }),
   bandit: U({ id: 'bandit', name: 'Разбойник', desc: 'Охраняет награбленное.', cls: 'infantry', hp: 90, atk: 9, armor: 1, pierce: 0, range: 0.7, speed: 2.7, cooldown: 1.7, sight: 7, pop: 0, cost: {}, time: 1, age: 1, key: '', radius: 0.34 }),
+  deer: U({ id: 'deer', name: 'Олень', desc: 'Пасётся стадом и убегает при первой опасности.', cls: 'beast', hp: 50, atk: 0, armor: 0, pierce: 0, range: 0.4, speed: 4.4, cooldown: 1, sight: 6, pop: 0, cost: {}, time: 1, age: 1, key: '', radius: 0.44 }),
+  goat: U({ id: 'goat', name: 'Горный козёл', desc: 'Живёт небольшим стадом, осторожный и быстрый.', cls: 'beast', hp: 42, atk: 0, armor: 0, pierce: 0, range: 0.4, speed: 4.3, cooldown: 1, sight: 6, pop: 0, cost: {}, time: 1, age: 1, key: '', radius: 0.4 }),
+  hare: U({ id: 'hare', name: 'Заяц', desc: 'Мяса в нём немного, зато его легко добыть.', cls: 'beast', hp: 16, atk: 0, armor: 0, pierce: 0, range: 0.4, speed: 4.6, cooldown: 1, sight: 6, pop: 0, cost: {}, time: 1, age: 1, key: '', radius: 0.24 }),
   tamer: U({ id: 'tamer', name: 'Укротитель', desc: 'Приручает диких зверей: усмиряет всё логово и переманивает его к вам. Сам дерётся слабо, берегите его.', cls: 'infantry', hp: 90, atk: 7, armor: 1, pierce: 1, range: 0.7, speed: 3, cooldown: 1.4, sight: 11, pop: 1, cost: { food: 60, wood: 30 }, time: 16, age: 1, key: 'Q', radius: 0.32 }),
   cat: U({ id: 'cat', name: 'Дикий кот', desc: 'Быстрый и глазастый разведчик.', cls: 'beast', hp: 65, atk: 8, armor: 0, pierce: 1, range: 0.45, speed: 4.4, cooldown: 1.1, sight: 16, pop: 1, cost: {}, time: 1, age: 1, key: '', radius: 0.34, bonus: { ranged: 5 } }),
   fox: U({ id: 'fox', name: 'Лиса', desc: 'Самая быстрая на карте. В бою слаба.', cls: 'beast', hp: 60, atk: 7, armor: 0, pierce: 1, range: 0.45, speed: 5, cooldown: 1.1, sight: 12, pop: 1, cost: {}, time: 1, age: 1, key: '', radius: 0.34 }),
@@ -234,7 +237,7 @@ export const AGES: TechId[] = ['age2', 'age3', 'age4', 'age5'];
 /** Старшие эпохи сами радуют людей: прибавка к настроению по номеру эпохи. */
 export const AGE_MOOD = [0, 0, 0, 0, 5, 12];
 
-export type NodeId = 'tree' | 'berries' | 'stone' | 'gold' | 'chest' | 'fish' | 'merchant' | 'altar' | 'library' | 'prison';
+export type NodeId = 'tree' | 'berries' | 'stone' | 'gold' | 'chest' | 'fish' | 'merchant' | 'carcass' | 'altar' | 'library' | 'prison';
 /** Обычный запас. На картах он у каждого места свой, см. stock.ts. */
 export const NODES: Record<NodeId, { name: string; res: Res; amount: number; size: number; sea?: boolean }> = {
   tree: { name: 'Дерево', res: 'wood', amount: 130, size: 1 },
@@ -244,6 +247,7 @@ export const NODES: Record<NodeId, { name: string; res: Res; amount: number; siz
   chest: { name: 'Сундук с сокровищами', res: 'gold', amount: 1, size: 1 },
   fish: { name: 'Косяк рыбы', res: 'food', amount: 400, size: 1, sea: true },
   merchant: { name: 'Заморский купец', res: 'gold', amount: 1, size: 2, sea: true },
+  carcass: { name: 'Добыча охотников', res: 'food', amount: 100, size: 1 },
   altar: { name: 'Забытый алтарь', res: 'gold', amount: 1, size: 1 },
   library: { name: 'Древняя библиотека', res: 'gold', amount: 1, size: 3 },
   prison: { name: 'Лесная темница', res: 'gold', amount: 1, size: 3 },
