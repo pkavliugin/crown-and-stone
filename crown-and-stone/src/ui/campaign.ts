@@ -1,6 +1,7 @@
 import { ahead, gate, missionStart, progress, sagaDone, sagaOpen } from '../progress';
-import { loadChamp } from '../champs';
-import { CHAMPS, levelOf, pointsOf } from '../sim/heroes';
+import { loadChamp, saveChamp } from '../champs';
+import { CHAMPS, learnSkill, levelOf, pointsOf } from '../sim/heroes';
+import { heroSheet, plainStudy } from './hero';
 import { SAGAS, Saga, sagaOf } from '../sim/sagas';
 import { DIFF, Difficulty, PLAYER_COLORS } from '../sim/defs';
 import type { Assets } from '../render/assets';
@@ -94,7 +95,7 @@ function showMap(ui: HTMLElement, tale: Tale, go: (c: Choice) => void, back: () 
   const at = list.map((m, i) => (m.at ? { x: m.at[0], y: m.at[1] } : ROUTE[i])), links: [number, number, boolean][] = isSaga(tale) ? list.flatMap((m, j) => (m.after ?? []).map((a): [number, number, boolean] => { const i = list.findIndex((q) => q.id === a); return [i, j, !!p.stars[a] && (!!p.stars[m.id] || fresh.includes(m))]; })) : list.slice(1).map((_, i): [number, number, boolean] => [i, i + 1, !!p.stars[list[i].id]]);
   let diff: Difficulty = saved.difficulty && DIFF[saved.difficulty] ? saved.difficulty : 'easy', cur = list.find((m) => m.id === pick && gate(m.id, p) === 'open') ?? fresh[0] ?? list[list.length - 1]; if (gate(cur.id, p) !== 'open') cur = list[0];
   const root = el('div', 'realm'), view = el('div', 'view'), land = el('div', 'land', roads(links, at, !isSaga(tale))), head = el('header', '', `<div><h1>${tale.title}</h1><div class="sum">Пройдено ${s.done} из ${s.all} ${star()} ${sumStars(tale)}</div></div>`), home = el('button', 'btn', 'К кампаниям'), brief = el('section', 'brief'), tools = el('div', 'tools');
-  home.onclick = () => { sound(); root.remove(); back(); }; if (hero) { const b = el('button', 'btn', ''), label = () => { const n = pointsOf(loadChamp(hero)); b.innerHTML = `Навыки героя${n ? ` <b>${n}</b>` : ''}`; }; label(); b.onclick = () => { sound(); openSheet(ui, hero, ready, label); }; tools.append(b); } tools.append(home); head.append(tools); view.append(land); root.append(view, el('div', 'shade'), head, brief); ui.append(root);
+  home.onclick = () => { sound(); root.remove(); back(); }; if (hero) { const b = el('button', 'btn', ''), label = () => { const n = pointsOf(loadChamp(hero)); b.innerHTML = `Навыки героя${n ? ` <b>${n}</b>` : ''}`; }; label(); b.onclick = () => { sound(); openSheet(ui, hero, sound, label); }; tools.append(b); } tools.append(home); head.append(tools); view.append(land); root.append(view, el('div', 'shade'), head, brief); ui.append(root);
   const pins = list.map((m, i) => {
     const g = gate(m.id, p), open = g === 'open', got = p.stars[m.id] ?? 0, b = el('button', `stop${g === 'other' ? ' other' : ''}`, `<i>${open ? m.n : LOCK}</i><span>${m.title}</span>${got ? `<em>${[1, 2, 3].map((k) => star(k <= got)).join('')}</em>` : ''}`); b.style.left = at[i].x + '%'; b.style.top = at[i].y + '%'; b.disabled = !open; b.title = g === 'other' ? 'Вы выбрали другую дорогу. Эта откроется, когда кампания будет пройдена.' : '';
     b.setAttribute('aria-label', `${m.n}. ${m.title}${open ? (got ? `, звёзд: ${got}` : '') : g === 'other' ? ', дорога не выбрана' : ', закрыта'}`); b.onclick = () => { sound(); cur = m; draw(); }; land.append(b); return b;
@@ -107,5 +108,10 @@ function showMap(ui: HTMLElement, tale: Tale, go: (c: Choice) => void, back: () 
   };
   draw();
 }
-function openSheet(_ui: HTMLElement, _hero: HeroKey, _ready: () => Promise<Assets>, _done: () => void) { /* окно навыков придёт из ветки героев */ }
+/** Навыки героя между миссиями: за очки, без школы. */
+function openSheet(ui: HTMLElement, hero: HeroKey, sound: () => void, done: () => void) {
+  const v = el('div', 'veil'), d = el('div', 'dlg panel wide'), s = loadChamp(hero), close = () => { v.remove(); removeEventListener('keydown', key, true); done(); }, key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+  const draw = () => { const r = el('div', 'btns'), b = el('button', 'btn go', 'Готово'); b.onclick = () => { sound(); close(); }; r.append(b); d.replaceChildren(heroSheet(s, plainStudy(s, (id) => { if (learnSkill(s, id)) { saveChamp(s); sound(); draw(); } })), r); };
+  draw(); v.append(d); v.onclick = (e) => { if (e.target === v) close(); }; ui.append(v); addEventListener('keydown', key, true);
+}
 function missionChoice(m: MissionDef, difficulty: Difficulty, quality = suggestQuality()): Choice { return { map: m.map, seed: m.seed, opponents: m.opponents, difficulty, quality, mission: missionStart(m.id) }; }

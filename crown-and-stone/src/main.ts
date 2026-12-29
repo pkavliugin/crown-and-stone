@@ -1,5 +1,6 @@
 import './ui/style.css';
 import './ui/realm.css';
+import './ui/hero.css';
 import { Sound } from './audio';
 import { Game } from './game';
 import { Assets, assetUrl } from './render/assets';
@@ -7,7 +8,7 @@ import { showCampaign } from './ui/campaign';
 import { Choice, el, showMenu } from './ui/menu';
 
 const BASE = 'assets/'; const ui = document.getElementById('ui')!; let canvas = document.getElementById('view') as HTMLCanvasElement; const sound = new Sound(); let assets: Promise<Assets> | null = null; let progress = 0;
-if (!document.getElementById('pack-bin')) for (const [k, f] of [['--hero', 'hero.jpg'], ['--hero-tall', 'hero-tall.jpg'], ['--realm', 'realm.jpg'], ...['vlada', 'anton', 'andrey', 'yaroslava', 'night'].map((b) => [`--tale-${b}`, `tale-${b}.jpg`]), ...['summer', 'autumn', 'winter', 'desert', 'sea', 'isles'].map((b) => [`--land-${b}`, `land-${b}.jpg`])]) document.documentElement.style.setProperty(k, `url("${new URL(assetUrl(BASE, f), location.href).href}")`);
+if (!document.getElementById('pack-bin')) for (const [k, f] of [['--hero', 'hero.jpg'], ['--hero-tall', 'hero-tall.jpg'], ['--realm', 'realm.jpg'], ['--champs', 'champs.jpg'], ...['vlada', 'anton', 'andrey', 'yaroslava', 'night'].map((b) => [`--tale-${b}`, `tale-${b}.jpg`]), ...['summer', 'autumn', 'winter', 'desert', 'sea', 'isles'].map((b) => [`--land-${b}`, `land-${b}.jpg`])]) document.documentElement.style.setProperty(k, `url("${new URL(assetUrl(BASE, f), location.href).href}")`);
 const load = () => (assets ??= Assets.load(BASE, (k) => (progress = k)).catch((e) => { assets = null; throw e; }));
 
 /** Понятное сообщение вместо чёрного экрана; строка внизу нужна, чтобы прислать её разработчику. */
