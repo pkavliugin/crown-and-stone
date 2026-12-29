@@ -1,11 +1,12 @@
 import { expect, it } from 'vitest';
 import type { World } from '../src/sim/world';
 import { army, run, start, sum } from './campaign-bot';
+import { guard } from './saga-bot';
 
 type P = { x: number; z: number };
 /** Отряд идёт по точкам впереди, повозки держатся сзади и ждут, пока впереди чисто. */
 const escort = (path: (w: World) => P[]) => { let i = 0; return (w: World) => {
-  const pts = path(w), us = army(w), carts = w.units.filter((u) => u.owner === 0 && u.type === 'cart'), t = pts[Math.min(i, pts.length - 1)]; if (!us.length) { w.orderMove(carts, t.x, t.z); return; }
+  if (w.mission!.get('gate')) { guard(w, w.map.starts[1], 7); return; } const pts = path(w), us = army(w), carts = w.units.filter((u) => u.owner === 0 && u.type === 'cart'), t = pts[Math.min(i, pts.length - 1)]; if (!us.length) { w.orderMove(carts, t.x, t.z); return; }
   const cx = us.reduce((s, u) => s + u.x, 0) / us.length, cz = us.reduce((s, u) => s + u.z, 0) / us.length, foe = w.units.find((e) => e.owner === 1 && [{ x: cx, z: cz }, ...carts].some((u: P) => Math.hypot(u.x - e.x, u.z - e.z) < 11));
   if (foe) { for (const u of us) if (!u.target) w.orderMove([u], foe.x, foe.z, true); if (carts.length) w.orderMove(carts, carts[0].x, carts[0].z); return; } if (us.some((u) => u.target)) return;
   const hurt = us.reduce((s, u) => s + u.hp / u.maxHp, 0) / us.length < 0.85 && w.buildings.some((b) => b.type === 'church' && Math.hypot(b.x - cx, b.z - cz) < 9); if (Math.hypot(cx - t.x, cz - t.z) < 5) { if (!hurt && w.mission!.goals.every((g) => g.left === undefined) && carts.every((c) => Math.hypot(c.x - t.x, c.z - t.z) < 9)) i++; } else if (carts.every((c) => Math.hypot(c.x - cx, c.z - cz) < 12)) w.orderMove(us, t.x, t.z, true); else for (const u of us) if (u.order) { u.order = null; u.path = null; u.homeX = u.x; u.homeZ = u.z; }
