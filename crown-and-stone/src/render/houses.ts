@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { hash2 } from '../sim/rng';
 import { mergeGeos, paint } from './assets';
 import { C3, STONE, box, prism, slab } from './models';
+import { hutGeo } from './huts';
+import { LAND } from './land';
 import type { HousePlan } from './streets';
 
 const TIMBER: C3 = [0.44, 0.29, 0.19], DARK: C3 = [0.29, 0.2, 0.14], GLASS: C3 = [0.27, 0.38, 0.5], CAP: C3 = [0.62, 0.63, 0.66], AU: C3 = [0.98, 0.76, 0.24], LEAF: C3 = [0.3, 0.48, 0.2];
@@ -29,11 +31,11 @@ const FORMS: Form[] = [
 export const ICON_HOUSE: HousePlan = { form: 0, wall: 0, seed: 4, side: 0, left: false, right: false, back: false, front: false, leftAt: 0, rightAt: 0, row: 0 };
 export interface House { geo: THREE.BufferGeometry; /** Верх трубы: отсюда идёт дым. */ smoke: [number, number, number] }
 const cache = new Map<string, House>();
-export const houseKey = (p: HousePlan, lvl: number) => [p.form, p.wall, p.seed, +p.left, +p.right, +p.back, +p.front, p.side, +!p.row, lvl].join();
+export const houseKey = (p: HousePlan, lvl: number) => [LAND.id, p.form, p.wall, p.seed, +p.left, +p.right, +p.back, +p.front, p.side, +!p.row, lvl].join();
 
 /** Дом фасадом к +z. С пристроенной стороны стена и крыша доходят до границы участка, поэтому соседние дома стоят вплотную. */
 export function houseGeo(p: HousePlan, lvl = 1): House {
-  const key = houseKey(p, lvl), old = cache.get(key); if (old) return old; const f = FORMS[p.form], r = (k: number) => hash2(p.seed, k, 5), L: THREE.BufferGeometry[] = [], wall = PLASTER[p.wall], shut = SHUTTER[(r(1) * SHUTTER.length) | 0], [roofC, roofT] = ROOF[(f.roof + (r(2) > 0.6 ? 1 : 0)) % ROOF.length];
+  const key = houseKey(p, lvl), old = cache.get(key); if (old) return old; if (LAND.id !== 'valley') return keep(key, hutGeo(p, lvl)); const f = FORMS[p.form], r = (k: number) => hash2(p.seed, k, 5), L: THREE.BufferGeometry[] = [], wall = PLASTER[p.wall], shut = SHUTTER[(r(1) * SHUTTER.length) | 0], [roofC, roofT] = ROOF[(f.roof + (r(2) > 0.6 ? 1 : 0)) % ROOF.length];
   const flip = r(3) > 0.5 ? 1 : -1, E = 0.995, x0 = p.left ? -E : -f.w, x1 = p.right ? E : f.w, z0 = p.back ? -E : -f.d + 0.04, z1 = p.front ? E : f.d - 0.08 + r(4) * 0.05, cx = (x0 + x1) / 2, hw = (x1 - x0) / 2;
   // уровни прибавляют дому высоты
   const grow = (lvl - 1) * 0.13, h1 = f.h1 + r(5) * 0.06, h2 = f.h2 || grow ? f.h2 + grow + r(6) * 0.08 : 0, H = h1 + h2, stone = f.stone || lvl > 2, jet = h2 > 0.4 && !p.front ? f.jetty : 0, zf = z1 + jet, cz = (z0 + zf) / 2, hd = (zf - z0) / 2;
@@ -97,5 +99,6 @@ export function houseGeo(p: HousePlan, lvl = 1): House {
       const ex = cx + flip * (hw - 0.12), y0 = up ? h1 - 0.08 : 0.12, y1 = H + 0.22, m = (y0 + y1) / 2, ez = zf - 0.02; const cyl = (a: number, b: number, h: number, y: number, c: C3, team = 0) => L.push(paint(new THREE.CylinderGeometry(a, b, h, 8).translate(ex, y, ez), c, team)); cyl(0.17, 0.17, y1 - y0, m, wall); cyl(0.19, 0.06, 0.16, y0 - 0.06, STONE); cyl(0.19, 0.19, 0.06, y1, TIMBER); cyl(0.01, 0.25, 0.5, y1 + 0.27, roofC, roofT); L.push(paint(new THREE.IcosahedronGeometry(0.05, 1).translate(ex, y1 + 0.55, ez), AU), box(0.13, 0.24, 0.05, ex, y1 - 0.2, ez + 0.16, GLASS)); }
     if (lvl > 2) { const wx = f.gable ? cx : cx + flip * hw * 0.55, wz = f.gable ? zf - 0.1 : cz, y = ridge + T; L.push(box(0.03, 0.42, 0.03, wx, y + 0.2, wz, DARK), box(0.26, 0.03, 0.02, wx + 0.02, y + 0.3, wz, AU), box(0.1, 0.09, 0.02, wx - 0.09, y + 0.33, wz, AU), paint(new THREE.IcosahedronGeometry(0.05, 1).translate(wx, y + 0.44, wz), AU)); }
   }
-  const out: House = { geo: mergeGeos(L), smoke: [sx, top + 0.1, sz] }; if (cache.size > 400) { for (const h of cache.values()) h.geo.dispose(); cache.clear(); } cache.set(key, out); return out;
+  return keep(key, { geo: mergeGeos(L), smoke: [sx, top + 0.1, sz] });
 }
+function keep(key: string, h: House) { if (cache.size > 400) { for (const o of cache.values()) o.geo.dispose(); cache.clear(); } cache.set(key, h); return h; }

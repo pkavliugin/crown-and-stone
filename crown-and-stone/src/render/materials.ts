@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { LandId, STUFF } from './land';
 import { detailTexture } from './textures';
 
 /** Простая графика: шейдеры без рельефа и второго слоя деталей. Ставится до создания материалов. */
@@ -49,12 +50,12 @@ vec3 crag(vec3 alb, vec3 n){ vec3 w=abs(n); vec2 c=vWP.xz*.21,a=w.y>max(w.x,w.z)
 #endif
   float s=texture2D(uDet,vec2((vWP.x+vWP.z)*.012,vWP.y*.16)).a; gH=r1*.09+r2*.01; alb*=(.35+.75*r1+.45*r2)*(.72+.56*s); float m=smoothstep(.75,.95,n.y)*smoothstep(.45,.65,texture2D(uDet,c*.45).a)*(1.-step(.1,uSnow)); return mix(alb,vTint.rgb*vec3(.32,.42,.16)*(.5+r2),m*uMoss); }`;
 const GLSL_SURFACE = /* glsl */ `
-uniform sampler2D uDet; float gH;
+uniform sampler2D uDet; float gH; uniform vec3 uStone,uPlaster,uWood;
 vec3 surface(vec3 alb, vec3 base, float team){
   vec3 fn=normalize(cross(dFdx(vWP),dFdy(vWP))); if(dot(fn,vWN)<0.) fn=-fn; vec2 t=abs(fn.x)+abs(fn.z)>.02?normalize(vec2(-fn.z,fn.x)):vec2(1.,0.); float slope=length(fn.xz);
   vec2 p=vec2(dot(vWP.xz,t),slope>.12?vWP.y/max(slope,.12):dot(vWP.xz,vec2(-t.y,t.x))); float fade=1.-smoothstep(.035,.11,max(length(dFdx(p)),length(dFdy(p))));
   float hi=max(base.r,max(base.g,base.b)),lo=min(base.r,min(base.g,base.b)),sat=(hi-lo)/max(hi,.01); float wear=texture2D(uDet,p*.13+t*.31).a, fine=texture2D(uDet,p*.7).b; alb*=mix(1.,.8+.4*wear,.8); gH=0.;
-  float stone=(1.-smoothstep(.14,.24,sat))*(1.-smoothstep(.76,.86,hi))*(1.-team), roof=team*step(.2,fn.y)*step(fn.y,.96), wood=smoothstep(.36,.5,sat)*step(base.b,base.r)*(1.-team);
+  float stone=(1.-smoothstep(.14,.24,sat))*(1.-smoothstep(.76,.86,hi))*(1.-team), roof=team*step(.2,fn.y)*step(fn.y,.96), wood=smoothstep(.36,.5,sat)*step(base.b,base.r)*(1.-team); alb*=mix(vec3(1.),uStone,stone)*mix(vec3(1.),uPlaster,(1.-smoothstep(.24,.38,sat))*smoothstep(.76,.88,hi)*(1.-team)*step(base.b,base.r+.001))*mix(vec3(1.),uWood,wood*(1.-smoothstep(.72,.8,hi)));
   vec2 c=stone>.5?vec2(.34,.17):roof>.5?vec2(.17,.16):vec2(1.4,.12); vec2 q=p/c; float row=floor(q.y); q.x+=stone>.5?.5*mod(row,2.)+.3*h21(vec2(row,3.)):roof>.5?.5*mod(row,2.):h21(vec2(row,7.)); vec2 id=vec2(floor(q.x),row),f=fract(q); float rnd=h21(id+.5);
   vec2 e=min(f,1.-f)*c; float w=max(fwidth(p.x),fwidth(p.y));
   if(stone>.5){ float m=smoothstep(.0,.022+w,min(e.x,e.y)); float k=fade*(slope>.5?1.:.35); alb*=mix(1.,mix(.62,.86+.3*rnd,m)*(.82+.36*fine),k); alb*=mix(vec3(1.),mix(vec3(1.05,1.,.93),vec3(.95,1.,1.05),fract(rnd*7.)),k); gH=m*.018*k; }
@@ -63,7 +64,7 @@ vec3 surface(vec3 alb, vec3 base, float team){
   return alb;
 }`;
 
-export interface MatOpt { team?: THREE.Color; wind?: number; tint?: boolean; snow?: number; unit?: { tex: THREE.Texture; /** Во сколько раз крупнее обычного. */ scale?: number }; ghost?: boolean; rough?: number; emissive?: number; leaf?: boolean }
+export interface MatOpt { team?: THREE.Color; wind?: number; tint?: boolean; snow?: number; unit?: { tex: THREE.Texture; /** Во сколько раз крупнее обычного. */ scale?: number }; ghost?: boolean; rough?: number; emissive?: number; leaf?: boolean; /** Край, из материалов которого построено здание. */ land?: LandId }
 const UNIT_PARS = /* glsl */ `
 attribute vec4 aJoint; attribute vec4 aWeight; attribute float aTool; attribute vec4 iA; attribute vec4 iB; attribute vec4 iC; uniform highp sampler2D uBones; uniform float uScale; varying vec4 vI;
 mat4 boneAt(float j,int f){ int x=int(j+.5)*3; vec4 a=texelFetch(uBones,ivec2(x,f),0),b=texelFetch(uBones,ivec2(x+1,f),0),c=texelFetch(uBones,ivec2(x+2,f),0); return mat4(a.x,b.x,c.x,0.,a.y,b.y,c.y,0.,a.z,b.z,c.z,0.,a.w,b.w,c.w,1.); }
@@ -71,9 +72,9 @@ mat4 skinAt(int f){ mat4 m=boneAt(aJoint.x,f)*aWeight.x; if(aWeight.y>0.) m+=bon
 mat4 unitM(){ mat4 m=skinAt(int(iB.x+.5)); if(iB.z>.001){ mat4 q=skinAt(int(iB.y+.5)); m=m*(1.-iB.z)+q*iB.z; } float c=cos(iA.w)*uScale,s=sin(iA.w)*uScale; return mat4(c,0.,-s,0.,0.,uScale,0.,0.,s,0.,c,0.,iA.x,iA.y,iA.z,1.)*m; }`;
 
 function patch(m: THREE.Material, o: MatOpt, depth: boolean) {
-  const built = !depth && !o.unit && !o.leaf && !o.tint && !o.ghost && !o.wind, rocky = !depth && !!o.tint && !o.leaf; const team = { value: o.team ?? new THREE.Color(1, 1, 1) };
+  const built = !depth && !o.unit && !o.leaf && !o.tint && !o.ghost && !o.wind, rocky = !depth && !!o.tint && !o.leaf; const team = { value: o.team ?? new THREE.Color(1, 1, 1) }, stuff = STUFF[o.land ?? 'valley'];
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uTime: G.uTime, uFow: G.uFow, uN: G.uN, uFowOn: G.uFowOn, uCloud: G.uCloud, uLit: G.uLit, uNight: G.uNight, uAmb: G.uAmb, uTeam: team, uMoss: G.uMoss, uDet: { value: detailTexture() }, uSnow: o.snow === 0 ? { value: 0 } : G.uSnow }); if (o.unit) { s.uniforms.uBones = { value: o.unit.tex }; s.uniforms.uScale = { value: o.unit.scale ?? 1 }; }
+    Object.assign(s.uniforms, { uTime: G.uTime, uFow: G.uFow, uN: G.uN, uFowOn: G.uFowOn, uCloud: G.uCloud, uLit: G.uLit, uNight: G.uNight, uAmb: G.uAmb, uTeam: team, uMoss: G.uMoss, uStone: { value: new THREE.Vector3(...stuff.stone) }, uPlaster: { value: new THREE.Vector3(...stuff.plaster) }, uWood: { value: new THREE.Vector3(...stuff.wood) }, uDet: { value: detailTexture() }, uSnow: o.snow === 0 ? { value: 0 } : G.uSnow }); if (o.unit) { s.uniforms.uBones = { value: o.unit.tex }; s.uniforms.uScale = { value: o.unit.scale ?? 1 }; }
     const wind = o.wind ? `{ vec3 wp0=(modelMatrix${o.unit ? '' : '\n#ifdef USE_INSTANCING\n*instanceMatrix\n#endif\n'}*vec4(0.,0.,0.,1.)).xyz; float k=max(0.,transformed.y); float w=sin(uTime*1.7+wp0.x*.35+wp0.z*.27)*.6+sin(uTime*3.1+wp0.x*1.3+position.x*2.)*.25; transformed.xz+=vec2(.8,.5)*w*k*k*${o.wind.toFixed(4)}; }` : '';
     if (o.leaf) s.uniforms.uLeaf = { value: leafTexture() };
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${o.leaf ? 'attribute vec2 aUv; varying vec2 vLeaf;' : ''}${depth ? 'uniform float uTime;' : VERT_PARS}\n${o.unit ? UNIT_PARS : ''}${o.tint && !depth ? 'attribute vec4 aTint; varying vec4 vTint;' : ''}`);
