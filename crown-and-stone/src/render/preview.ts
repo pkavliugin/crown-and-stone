@@ -3,14 +3,15 @@ import type { MapData } from '../sim/maps';
 import { fbm, hash2, vnoise } from '../sim/rng';
 import { glyphs } from './glyphs';
 import { Sheet, blur, finish, sampler, sheet, step } from './parchment';
-import { LOOK } from './terrain';
+import { LandId, landOf } from './land';
+import { lookOf } from './terrain';
 
 type RGB = readonly number[];
 /** Цвета сторон, какими их дали бы старые краски. */
 export const OLD = ['#3f5f96', '#b23a26', '#d39a2c', '#5f7d3c'];
 /** Рельеф, берега и вода. `crop` срезает по краю карты столько клеток. */
 export function paintGround(cv: HTMLCanvasElement, d: MapData, size: number, crop = 0, woods = true) {
-  const n = d.n, look = LOOK[d.info.biome], seed = d.seed; cv.width = cv.height = size; const x = cv.getContext('2d')!, im = x.createImageData(size, size), px = im.data;
+  const n = d.n, look = lookOf(d.info), seed = d.seed; cv.width = cv.height = size; const x = cv.getContext('2d')!, im = x.createImageData(size, size), px = im.data;
   const H = sampler(blur(d.height, n + 1, 1), n + 1), rocks = new Float32Array(n * n), trees = new Float32Array(n * n);
   for (let i = 0; i < n * n; i++) rocks[i] = d.terrain[i] === 2 ? 1 : 0; if (woods) for (const q of d.nodes) if (q.type === 'tree') trees[q.z * n + q.x] = 1;
   const R = sampler(blur(rocks, n, 1), n), T = sampler(blur(trees, n, 3), n), k = (n - crop * 2) / size, c = [0, 0, 0];
@@ -40,18 +41,20 @@ function spots(d: MapData, type: 'gold' | 'stone') {
 }
 
 /** Краски старинной карты для каждого края: земля, луг, лес, скалы, листва. */
-export const TINT: Record<string, { land: RGB; lush: RGB; wood: RGB; rock: RGB; leaf: RGB[] }> = {
-  summer: { land: [0.8, 0.76, 0.5], lush: [0.62, 0.68, 0.4], wood: [0.47, 0.56, 0.32], rock: [0.58, 0.45, 0.31], leaf: [[0.45, 0.54, 0.27], [0.54, 0.6, 0.31], [0.38, 0.48, 0.27]] },
-  autumn: { land: [0.85, 0.7, 0.42], lush: [0.76, 0.66, 0.38], wood: [0.72, 0.47, 0.24], rock: [0.55, 0.42, 0.32], leaf: [[0.76, 0.42, 0.18], [0.82, 0.58, 0.22], [0.62, 0.32, 0.17], [0.6, 0.55, 0.27]] },
-  winter: { land: [0.9, 0.89, 0.84], lush: [0.8, 0.84, 0.84], wood: [0.62, 0.69, 0.67], rock: [0.47, 0.5, 0.55], leaf: [[0.36, 0.48, 0.45], [0.42, 0.52, 0.47]] },
-  desert: { land: [0.92, 0.76, 0.47], lush: [0.88, 0.68, 0.38], wood: [0.68, 0.64, 0.36], rock: [0.7, 0.44, 0.27], leaf: [[0.55, 0.6, 0.31]] },
+export const TINT: Record<LandId, { land: RGB; lush: RGB; wood: RGB; rock: RGB; leaf: RGB[] }> = {
+  valley: { land: [0.8, 0.76, 0.5], lush: [0.62, 0.68, 0.4], wood: [0.47, 0.56, 0.32], rock: [0.58, 0.45, 0.31], leaf: [[0.45, 0.54, 0.27], [0.54, 0.6, 0.31], [0.38, 0.48, 0.27]] },
+  lakes: { land: [0.85, 0.7, 0.42], lush: [0.76, 0.66, 0.38], wood: [0.72, 0.47, 0.24], rock: [0.55, 0.42, 0.32], leaf: [[0.76, 0.42, 0.18], [0.82, 0.58, 0.22], [0.62, 0.32, 0.17], [0.6, 0.55, 0.27]] },
+  passes: { land: [0.9, 0.89, 0.84], lush: [0.8, 0.84, 0.84], wood: [0.62, 0.69, 0.67], rock: [0.47, 0.5, 0.55], leaf: [[0.36, 0.48, 0.45], [0.42, 0.52, 0.47]] },
+  sea: { land: [0.9, 0.83, 0.6], lush: [0.76, 0.75, 0.47], wood: [0.58, 0.61, 0.38], rock: [0.8, 0.73, 0.6], leaf: [[0.32, 0.43, 0.27], [0.55, 0.6, 0.42]] },
+  isles: { land: [0.78, 0.8, 0.5], lush: [0.52, 0.68, 0.36], wood: [0.32, 0.52, 0.28], rock: [0.38, 0.36, 0.36], leaf: [[0.3, 0.52, 0.24], [0.4, 0.58, 0.28]] },
+  dunes: { land: [0.92, 0.76, 0.47], lush: [0.88, 0.68, 0.38], wood: [0.68, 0.64, 0.36], rock: [0.7, 0.44, 0.27], leaf: [[0.55, 0.6, 0.31]] },
 };
 
 /** Сторона карты местности в условных точках. */
 const SIDE = 480;
 /** Старинная карта для меню: настоящая местность, рощи, залежи и замки игроков. */
 export function paintPreview(cv: HTMLCanvasElement, d: MapData, players: number, scale = 1.7) {
-  const n = d.n, crop = 2, pad = 17, k = (SIDE - pad * 2) / (n - crop * 2), X = (v: number) => pad + (v - crop) * k, C = (v: number) => (v - pad) / k + crop, t = TINT[d.info.biome], seed = d.seed;
+  const n = d.n, crop = 2, pad = 17, k = (SIDE - pad * 2) / (n - crop * 2), X = (v: number) => pad + (v - crop) * k, C = (v: number) => (v - pad) / k + crop, id = landOf(d.info), t = TINT[id], seed = d.seed;
   const H = sampler(blur(d.height, n + 1, 1), n + 1), rocks = new Float32Array(n * n), trees = new Float32Array(n * n); for (let i = 0; i < n * n; i++) rocks[i] = d.terrain[i] === 2 ? 1 : 0; for (const q of d.nodes) if (q.type === 'tree') trees[q.z * n + q.x] = 1;
   const R = sampler(blur(rocks, n, 2), n), T = sampler(blur(trees, n, 3), n), inner = sampler(blur(rocks, n, 9), n), rock = (a: number, b: number) => R(C(a) - 0.5, C(b) - 0.5);
   const s: Sheet = {
@@ -65,17 +68,17 @@ export function paintPreview(cv: HTMLCanvasElement, d: MapData, players: number,
   // хребты: чем дальше от подножия, тем выше гора
   const G = 13; for (let j = 0; j < SIDE / G; j++) for (let i = 0; i < SIDE / G; i++) {
     const v = hash2(i, j, seed + 40), a = (i + 0.5 + (v - 0.5) * 0.9 + (j % 2) * 0.5) * G, b = (j + 0.5 + (hash2(j, i, seed + 41) - 0.5) * 0.8) * G + 5; if (a < pad + 12 || a > SIDE - pad - 12 || b > SIDE - pad - 3 || rock(a, b) < 0.55) continue;
-    const m = inner(C(a) - 0.5, C(b) - 0.5), w = 9 + 11 * m * (0.55 + v * 0.7), h = w * (1.15 + v * 0.75); if (b - h < pad + 9 || busy(a, b, h)) continue; things.push({ y: b, draw: () => g.peak(a, b, w, h, t.rock, d.info.biome === 'winter' ? 1 : 0, 0.1 + v * 0.9) });
+    const m = inner(C(a) - 0.5, C(b) - 0.5), w = 9 + 11 * m * (0.55 + v * 0.7), h = w * (1.15 + v * 0.75); if (b - h < pad + 9 || busy(a, b, h)) continue; things.push({ y: b, draw: () => g.peak(a, b, w, h, t.rock, id === 'passes' ? 1 : 0, 0.1 + v * 0.9) });
   }
   // деревья крупнее клетки и прорежены: роща читается рощей, а не рябью
   const kept: { x: number; z: number }[] = [], sx = 10.5 / k, sz = 7.5 / k;
   for (const q of d.nodes) {
     if (q.type !== 'tree' || kept.some((p) => Math.abs(p.x - q.x) < sx && Math.abs(p.z - q.z) < sz)) continue; const a = X(q.x + 0.5 + (q.v - 0.5) * 0.9), b = X(q.z + 0.5) + 3, r = 6.3 + q.v * 1.7;
     if (shore(a, b) > -5 || b < pad + 26 || a < pad + 11 || a > SIDE - pad - 11 || b > SIDE - pad - 5 || busy(a, b, 4) || piles.some((p) => Math.abs(X(p.x) - a) < 23 && b - X(p.z) > -10 && b - X(p.z) < 26)) continue; kept.push(q); const c = t.leaf[Math.floor(vnoise(q.x * 0.13, q.z * 0.13, seed + 4) * 1.9 * t.leaf.length + q.v * 0.9) % t.leaf.length];
-    things.push({ y: b, draw: () => (d.info.biome === 'winter' ? g.pine(a, b, r, c) : d.info.biome === 'desert' ? g.palm(a, b, r / 10) : q.v > 0.9 && d.info.biome === 'summer' ? g.pine(a, b, r, t.leaf[2], false) : g.tree(a, b, r, c)) });
+    things.push({ y: b, draw: () => (id === 'passes' ? g.pine(a, b, r, c) : id === 'dunes' || (id === 'isles' && q.v > 0.35) ? g.palm(a, b, r / 10) : id === 'sea' && q.v > 0.45 ? g.cypress(a, b, r, t.leaf[0]) : q.v > (id === 'lakes' ? 0.75 : 0.9) && (id === 'valley' || id === 'lakes') ? g.pine(a, b, r, id === 'valley' ? t.leaf[2] : [0.36, 0.44, 0.28], false) : g.tree(a, b, r, c)) });
   }
   const open = (a: number, b: number) => far(a, b, 50) && castles.every((q) => Math.abs(q.x - a) > 44 || b < q.y - 44 || b > q.y + 26) && a > pad + 20 && a < SIDE - pad - 20;
   for (const p of ore.gold) if (open(X(p.x), X(p.z))) things.push({ y: X(p.z) + 4, draw: () => g.gold(X(p.x), X(p.z)) }); for (const p of ore.stone) if (open(X(p.x), X(p.z))) things.push({ y: X(p.z) + 4, draw: () => g.stone(X(p.x), X(p.z)) });
-  castles.forEach((q, i) => things.push({ y: q.y + 15, draw: () => g.castle(q.x, q.y + 17, OLD[i], 0.98) }));
+  castles.forEach((q, i) => things.push({ y: q.y + 15, draw: () => g.castle(q.x, q.y + 17, OLD[i], 0.98, id) }));
   things.sort((p, q) => p.y - q.y).forEach((p) => p.draw()); if (spot) g.compass(spot[0], spot[1], 33); finish(x, s);
 }

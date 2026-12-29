@@ -1,7 +1,9 @@
 // Рельефная карта королевства: остров с картой кампании, собранный из местности и домов самой игры.
 import * as THREE from 'three';
 import { LOOK } from '/src/render/terrain';
-import { Batch, G } from '/src/render/materials';
+import { LAND as STYLE } from '/src/render/land';
+import { Batch, G, makeMaterial } from '/src/render/materials';
+import { teamColor } from '/src/render/view';
 import { isRim } from './stage.js';
 import { fbm, vnoise, hash2 } from '/src/sim/rng';
 
@@ -68,8 +70,10 @@ function view(v, w) {
   v.terrain.group.traverse((o) => { if (o.isMesh && o.material.isShaderMaterial && o.renderOrder === 1) { const u = o.material.uniforms; o.material.depthWrite = true; o.material.fragmentShader = o.material.fragmentShader.replace('mix(.62,.94,', 'mix(.62,1.,'); u.cA.value.setRGB(0.1, 0.4, 0.42); u.cB.value.setRGB(0.012, 0.085, 0.15); o.geometry = new THREE.PlaneGeometry(1300, 1300).rotateX(-Math.PI / 2).translate(n / 2, 0, n / 2); } });
   // породы деревьев по краям
   for (const [k, b] of v.nodeB) { const q = new Batch(b.mesh.geometry, b.mesh.material, b.mesh.customDepthMaterial ?? null, 4000); b.mesh.removeFromParent(); v.scene.add(q.mesh); v.nodeB.set(k, q); }
+  // у каждого края свои постройки: облик и материал выбираются прямо перед сборкой здания
+  const mats = {}, shows = v.shows.bind(v); v.shows = (b) => { const q = zones(...inv(b.x, b.z)), id = q[2] > 0.5 ? 'passes' : q[1] > 0.5 ? 'dunes' : q[0] > 0.5 ? 'lakes' : 'valley'; STYLE.id = id; v.mats = mats[id] ??= Object.fromEntries(Object.keys(v.mats).map((o) => [o, makeMaterial({ team: teamColor(+o), snow: 0.75, land: id })])); return shows(b); };
   const own = v.tree.bind(v); v.tree = (x, z, a) => { const q = zones(...inv(x, z)), b = q[2] > 0.5 ? 'winter' : q[1] > 0.5 ? 'desert' : q[0] > 0.5 ? 'autumn' : 'summer', l = v.terrain.look; v.terrain.look = { ...l, trees: LOOK[b].trees }; const t = own(x, z, a); v.terrain.look = l; t.s *= 0.82; return t; };
   v.crags = v.crags.filter((c) => /^(crag|rock)/.test(c.m) && c.x > 0 && c.z > 0 && c.x < n && c.z < n && !/^crag/.test(c.m)); v.rebuildTrees();
 }
-export const REALM = { stops, at, opt: { map: 'lakes', sky: 'gold', sun: [-0.75, 0.5, -0.32], peaks: 0, haze: 0.16, keep: 1.7, seed: 5, build: { terrain, fill }, view } };
-/* набор пород осени дополняем эвкалиптом, чтобы сетки деревьев были для всех краёв */ LOOK.autumn.trees.mix.eucalyptus ??= { k: 0, tint: LOOK.desert.trees.mix.eucalyptus.tint };
+export const REALM = { stops, at, opt: { map: 'valley', sky: 'gold', sun: [-0.75, 0.5, -0.32], peaks: 0, haze: 0.16, keep: (b) => (b.x > 100 ? 1.2 : 1.35), seed: 5, build: { terrain, fill }, view } };
+/* набор пород лета дополняем остальными, чтобы сетки деревьев были для всех краёв */ for (const l of Object.values(LOOK)) for (const [k, q] of Object.entries(l.trees.mix)) LOOK.summer.trees.mix[k] ??= { k: 0, tint: q.tint };
