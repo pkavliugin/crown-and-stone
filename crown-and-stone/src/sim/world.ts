@@ -13,6 +13,7 @@ import { BEASTS, BeastId, GIFT, LEASH, TAME, WILD_ATK, YARD, dens, isBeast, isSc
 import { CALM, MONUMENTS, MOOD_STEP, TAX, TAXES, TAX_AGE, TAX_EVERY, clampMood, labour } from './mood';
 import { CHAMPS, Card, ChampId, ChampState, GROW, HERO, LESSON, Need, SkillId, XP, addXp, isChamp, learnSkill, levelOf, needsOf, newChamp, skillInfo, whyNotLearn } from './heroes';
 import { FLARE, Flare, GLOW, GLOW_LEVEL, FIRE_LEVEL, LANTERNS, Lamp, NIGHT_BLUR, WARM } from './light';
+import { CARAVAN, Peace } from './peace';
 import { COZY, Comfort, HOMES, ROAD, buryRoad, comfort, cosy, shopCoin } from './roads';
 import { Line, Mission, MissionStart, missionDef } from './campaign';
 
@@ -33,6 +34,7 @@ export type Order =
   | { t: 'gather'; id: number } | { t: 'build'; id: number; /** Починка: чинить ли потом соседние здания и к какому делу вернуться. */ fix?: { all: boolean; back: Order | null } } | { t: 'return' }
   /** Приручить зверя; отвести своего зверя жить на звериный двор. */ | { t: 'tame'; id: number } | { t: 'pen'; id: number } | /** Самому обходить неизведанное. */ { t: 'scout' }
   /** Сесть на транспорт, который подойдёт к точке берега (x, z). */ | { t: 'board'; id: number; x: number; z: number }
+  /** Караван: ходить в вольный город и обратно. */ | { t: 'haul' }
   /** Транспорт: встать у берега и ждать пассажиров до времени until; подойти к берегу и высадить всех, а потом послать их к точке. */ | { t: 'pick'; x: number; z: number; until: number } | { t: 'land'; x: number; z: number; attack: boolean; out: Unit[]; /** Чем заняться после высадки. */ job?: Order };
 export type Activity = 'idle' | 'walk' | 'chop' | 'mine' | 'farm' | 'build' | 'attack' | 'tame';
 
@@ -88,9 +90,10 @@ export type GameEvent =
   | { t: 'levelup'; owner: number; id: ChampId; lvl: number } | { t: 'learned'; owner: number; id: SkillId } | { t: 'month'; u: Unit } | { t: 'saved'; u: Unit } | { t: 'bite'; from: Unit; to: Unit } | { t: 'tuned'; b: Building }
   /** Огненная стрела полетела освещать место. */ | { t: 'flare'; b: Building; f: Flare }
   /** Наступили новые сутки; month: вместе с ними новый месяц. */ | { t: 'day'; date: GameDate; month: boolean }
+  /** Новости вольных городов в мирной игре. */ | { t: 'town'; id: number; k: 'met' | 'ask' | 'late' | 'thanks' | 'ready' | 'pact' | 'union' | 'fair' | 'dry'; text: string }
   | { t: 'talk'; line: Line } | { t: 'goal'; text: string; ok: boolean };
 
-export interface GameOptions { map: string; seed: number; opponents: number; difficulty: Difficulty; humanAi?: boolean; mission?: MissionStart; /** Размер карты; размер в миссии задаёт её описание (wide). */ size?: MapSize; /** Главный герой игрока. В миссии его выводит сам сценарий через addHero. */ champ?: ChampState }
+export interface GameOptions { map: string; seed: number; opponents: number; difficulty: Difficulty; humanAi?: boolean; mission?: MissionStart; /** Размер карты; размер в миссии задаёт её описание (wide). */ size?: MapSize; /** Мирная игра: сколько на карте вольных городов. Соперников, разбойников и сражений нет. */ peace?: number; /** Главный герой игрока. В миссии его выводит сам сценарий через addHero. */ champ?: ChampState }
 
 export class World {
   readonly map: MapData; readonly n: number; readonly rng: Rng; readonly pf: PathFinder;
@@ -106,7 +109,7 @@ export class World {
   /** Меняется, когда меняется набор объектов на земле. */
   groundVersion = 0;
   /** Дороги: номер владельца плюс один, 0 нет дороги. */ readonly roads: Uint8Array; roadCount = 0; roadVersion = 0;
-  events: GameEvent[] = []; over: null | 'win' | 'lose' = null; mission: Mission | null = null;
+  events: GameEvent[] = []; over: null | 'win' | 'lose' = null; mission: Mission | null = null; /** Вольные города мирной игры. */ peace: Peace | null = null;
   /** Места находок и свитки, из которых игрок должен выбрать один. */
   sites: ResNode[] = []; offer: LoreId[] | null = null;
   /** Дым Антона, места, открытые картами Ярославы, и сами карты, пока игрок выбирает. */
@@ -119,7 +122,7 @@ export class World {
     this.pf = new PathFinder(this.n); this.occ = new Int32Array(m); this.pass = new Uint8Array(m); this.explored = new Uint8Array(m); this.visible = new Uint8Array(m); this.sea = new Uint8Array(m); const wb = waterBodies(this.map.terrain, this.n); this.body = wb.id; this.bodySize = wb.size; this.land = regions(this.map.terrain, this.n, 0).id;
     for (let i = 0; i < m; i++) { this.pass[i] = this.map.terrain[i] ? 0 : 1; this.sea[i] = this.map.terrain[i] === 1 ? 1 : 0; }
     for (const q of this.map.nodes) this.addNode(q.type, q.x, q.z, q.v, q.amount);
-    const count = opt.mission ? 1 + opt.opponents : Math.min(this.map.info.maxPlayers, 1 + opt.opponents); const diff = DIFF[opt.difficulty];
+    const count = opt.peace ? 1 : opt.mission ? 1 + opt.opponents : Math.min(this.map.info.maxPlayers, 1 + opt.opponents); const diff = DIFF[opt.difficulty];
     for (let p = 0; p < count; p++) {
       const isAi = p > 0 || !!opt.humanAi;
       this.players.push({ id: p, res: { ...START_RES }, pop: 0, popCap: 0, age: 1, techs: new Set(), defeated: false, ai: null, gatherMul: isAi && p > 0 ? diff.gather : 1, mood: CALM, moodGoal: CALM, tax: 0, purse: 0, craft: 0, drill: 0, earned: 0, fang: 0, paths: new Set(), built: new Set(), finds: new Set(), hero: null, champs: [], alive: new Set(), pets: true, spent: new Map(), giftUntil: 0, dayOff: -1, backAt: 0, stats: { gathered: 0, killed: 0, lost: 0, built: 0, razed: 0, trained: 0 } });
@@ -127,7 +130,7 @@ export class World {
       for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.283; this.addUnit('worker', p, s.x + 0.5 + Math.cos(a) * 4, s.z + 0.5 + Math.sin(a) * 4); }
       if (isAi) this.players[p].ai = new Ai(this, p, diff);
     }
-    if (opt.mission) { this.mission = new Mission(this, opt.mission); /* пока порт закрыт, рыба и купцы только сбивали бы с толку */ if (this.locked(0, 'port')) for (const q of this.nodes.filter((k) => NODES[k.type].sea)) this.removeNode(q); } else for (const c of this.map.camps) { const b = this.addBuilding('camp', BANDIT, c.x, c.z, true); for (let i = 0; i < 4; i++) { const a = (i / 4) * 6.283 + 0.7; const u = this.addUnit('bandit', BANDIT, c.x + 1.5 + Math.cos(a) * 2.6, c.z + 1.5 + Math.sin(a) * 2.6); u.camp = b.id; } }
+    if (opt.peace && !opt.mission) this.peace = new Peace(this, opt.peace); else if (opt.mission) { this.mission = new Mission(this, opt.mission); /* пока порт закрыт, рыба и купцы только сбивали бы с толку */ if (this.locked(0, 'port')) for (const q of this.nodes.filter((k) => NODES[k.type].sea)) this.removeNode(q); } else for (const c of this.map.camps) { const b = this.addBuilding('camp', BANDIT, c.x, c.z, true); for (let i = 0; i < 4; i++) { const a = (i / 4) * 6.283 + 0.7; const u = this.addUnit('bandit', BANDIT, c.x + 1.5 + Math.cos(a) * 2.6, c.z + 1.5 + Math.sin(a) * 2.6); u.camp = b.id; } }
     if (!opt.mission) { this.placeSites(); this.placeBeasts(); if (opt.champ) { const s = this.map.starts[0]; this.addHero(0, { ...opt.champ, skills: [...opt.champ.skills] }, s.x + 0.5, s.z + 5); } }
     this.recount(); this.updateFog();
   }
@@ -216,8 +219,10 @@ export class World {
   private team = [0, 1, 2, 3, 4, 5, 6, NEUTRAL, BANDIT, BANDIT];
   ally(a: number, b: number) { this.team[a] = this.team[b]; }
   friends(a: number, b: number) { return this.team[a] === this.team[b]; }
-  hostile(a: number, b: number) { return a !== NEUTRAL && b !== NEUTRAL && this.team[a] !== this.team[b]; }
+  hostile(a: number, b: number) { return !this.peace && a !== NEUTRAL && b !== NEUTRAL && this.team[a] !== this.team[b]; }
   canAfford(p: number, c: Cost, k = 1) { const r = this.players[p].res; return RES.every((q) => r[q] >= (c[q] ?? 0) * k); }
+  /** Заплатить из казны, если хватает. */
+  spendOn(p: number, c: Cost): boolean { if (!this.canAfford(p, c)) return false; this.pay(p, c); return true; }
   private pay(p: number, c: Cost, k = 1) { for (const q of RES) this.players[p].res[q] -= (c[q] ?? 0) * k; }
   rectDist(x: number, z: number, e: { cx: number; cz: number; size: number }) { const dx = Math.max(e.cx - x, 0, x - e.cx - e.size), dz = Math.max(e.cz - z, 0, z - e.cz - e.size); return Math.hypot(dx, dz); }
   distTo(u: Unit, e: Entity) { return e.kind === 'unit' ? Math.max(0, Math.hypot(u.x - e.x, u.z - e.z) - e.def.radius - u.def.radius) : Math.max(0, this.rectDist(u.x, u.z, e) - u.def.radius); }
@@ -240,7 +245,7 @@ export class World {
   /** Из чего складывается настроение. Одинаковые здания не суммируются, в счёт идёт лучшее. */
   moodParts(owner: number): { name: string; n: number }[] {
     const best = new Map<BuildingId, BuildingDef>(); for (const b of this.buildings) if (b.owner === owner && b.done && b.def.mood && (best.get(b.type)?.mood ?? 0) < b.def.mood) best.set(b.type, b.def);
-    const out = [{ name: 'Обычная жизнь', n: CALM }]; const snug = this.buildings.reduce((k, b) => k + (b.owner === owner && b.cozy && cosy(b.cozy) ? 1 : 0), 0); if (snug) out.push({ name: `Уютные дома: ${snug}`, n: Math.min(COZY.mood, snug) }); for (const t of ['tavern', ...MONUMENTS] as BuildingId[]) { const d = best.get(t); if (d) out.push({ name: d.name, n: Math.round(d.mood! * 100) }); } if (this.knows(owner, 'fame')) out.push({ name: 'Добрая слава Влады', n: HERO.fame }); if (this.players[owner].giftUntil > this.time) out.push({ name: 'Щедрый дар Влады', n: HERO.gift }); const k = this.players[owner].tax; if (k) out.push({ name: `${TAXES[k].name} налог`, n: TAXES[k].mood }); return out;
+    const out = [{ name: 'Обычная жизнь', n: CALM }]; const snug = this.buildings.reduce((k, b) => k + (b.owner === owner && b.cozy && cosy(b.cozy) ? 1 : 0), 0); if (snug) out.push({ name: `Уютные дома: ${snug}`, n: Math.min(COZY.mood, snug) }); for (const t of ['tavern', ...MONUMENTS] as BuildingId[]) { const d = best.get(t); if (d) out.push({ name: d.name, n: Math.round(d.mood! * 100) }); } if (this.knows(owner, 'fame')) out.push({ name: 'Добрая слава Влады', n: HERO.fame }); if (this.players[owner].giftUntil > this.time) out.push({ name: 'Щедрый дар Влады', n: HERO.gift }); const folk = this.peace?.mood(owner); if (folk) out.push({ name: 'Колокола Звонницы', n: folk }); const k = this.players[owner].tax; if (k) out.push({ name: `${TAXES[k].name} налог`, n: TAXES[k].mood }); return out;
   }
   /** Сколько золота даёт налог за один сбор. */
   taxYield(owner: number, k = this.players[owner].tax) { let n = 0; for (const u of this.units) if (u.owner === owner && u.type === 'worker') n++; return n * TAXES[k].gold; }
@@ -283,7 +288,7 @@ export class World {
   }
   /** Лодки не воюют и не строят, а пешие не ловят рыбу в озере: такой приказ становится обычным переходом. */
   private suit(u: Unit, o: Order | null): Order | null {
-    if (!o || o.t === 'move' || o.t === 'return' || o.t === 'scout') return o; if (o.t === 'pick' || o.t === 'land' || o.t === 'board') return o; const war = u.def.naval && u.def.atk > 0; if (o.t === 'amove') return u.def.naval && !war ? { t: 'move', x: o.x, z: o.z } : o; if (war && o.t === 'attack') return o; const e = this.byId.get(o.id); if (!e) return o;
+    if (!o || o.t === 'move' || o.t === 'return' || o.t === 'scout' || o.t === 'haul') return o; if (o.t === 'pick' || o.t === 'land' || o.t === 'board') return o; const war = u.def.naval && u.def.atk > 0; if (o.t === 'amove') return u.def.naval && !war ? { t: 'move', x: o.x, z: o.z } : o; if (war && o.t === 'attack') return o; const e = this.byId.get(o.id); if (!e) return o;
     const sea = e.kind === 'node' && !!NODES[e.type].sea; if (u.def.naval ? o.t === 'gather' && sea && ((u.type === 'fishboat' && e.type === 'fish') || (u.type === 'tradeship' && e.type === 'merchant')) : !sea) return o;
     const s = this.nearestFree(e.x, e.z, u.owner, undefined, u.def.naval); return s && { t: 'move', x: s.x, z: s.z };
   }
@@ -336,25 +341,25 @@ export class World {
   /** Цена постройки с учётом меткого глаза Андрея. */
   buildCost(owner: number, id: BuildingId): Cost { return this.cut(BUILDINGS[id].cost, this.knows(owner, 'aim') ? HERO.aim : 1, this.studied(owner, 'carpentry') ? { wood: CRAFT.carpentry } : undefined); }
   /** Закрыто ли это игроку до следующих миссий кампании. Школа без героя не нужна. */
-  locked(owner: number, id: string) { return (id === 'school' && !this.players[owner]?.champs.length) || !!this.mission && owner !== BANDIT && !this.mission.allowed(id); }
+  locked(owner: number, id: string) { return (id === 'school' && !this.players[owner]?.champs.length) || (id === 'cart' && !this.peace) || !!this.peace?.closed(id) || !!this.mission && owner !== BANDIT && !this.mission.allowed(id); }
   /** Чего ещё не хватает городу, чтобы открылась эта постройка. Закрытое сюжетом кампании в счёт не идёт. */
   missing(owner: number, id: BuildingId): BuildingId[] { const p = this.players[owner]; return (BUILDINGS[id].needs ?? []).filter((k) => !p.built.has(k) && !this.locked(owner, k)); }
   /** Есть ли на карте большая вода, где развернётся флот. */
   get vast() { return this.bodySize.some((k) => k >= VAST); }
   /** Почему это здание пока нельзя заложить. Цена не в счёт. */
   whyNotBuild(owner: number, id: BuildingId): string | null {
-    if (this.locked(owner, id)) return 'Откроется позже'; if (id === 'shipyard' && !this.vast) return 'На этой карте нет моря для боевых кораблей'; const d = BUILDINGS[id]; if (this.players[owner].age < d.age) return `Нужна эпоха «${['', 'Деревня', 'Город', 'Королевство'][d.age]}»`;
+    if (this.locked(owner, id)) return 'Откроется позже'; if (id === 'shipyard' && !this.vast) return 'На этой карте нет моря для боевых кораблей'; const d = BUILDINGS[id]; if (this.players[owner].age < d.age && !this.peace?.early(id)) return `Нужна эпоха «${['', 'Деревня', 'Город', 'Королевство'][d.age]}»`;
     const l = this.missing(owner, id); return l.length ? `Сначала постройте: ${l.map((k) => BUILDINGS[k].name).join(', ')}` : null;
   }
   /** Цена воина в этом здании и цена науки с учётом скидок. */
-  unitCost(b: Building, id: UnitId): Cost { return this.cut(UNITS[id].cost, (id === 'worker' ? 1 : 1 - (b.def.cut ?? 0)) * (this.knows(b.owner, 'charm') && !UNITS[id].hero && !UNITS[id].naval ? HERO.charm : 1), !isCivil(UNITS[id]) && this.studied(b.owner, 'provisions') ? { food: CRAFT.provisions } : undefined); }
+  unitCost(b: Building, id: UnitId): Cost { if (id === 'cart') return CARAVAN.cost; return this.cut(UNITS[id].cost, (id === 'worker' ? 1 : 1 - (b.def.cut ?? 0)) * (this.knows(b.owner, 'charm') && !UNITS[id].hero && !UNITS[id].naval ? HERO.charm : 1), !isCivil(UNITS[id]) && this.studied(b.owner, 'provisions') ? { food: CRAFT.provisions } : undefined); }
   techCost(owner: number, id: TechId): Cost { const p = this.players[owner].paths; return this.cut(TECHS[id].cost, (p.has('forge') && BUILDINGS.blacksmith.techs!.includes(id)) || (p.has('library') && BUILDINGS.academy.techs!.includes(id)) ? PATH.cheap : 1); }
   private cut(c: Cost, k: number, only?: Cost): Cost { if (k === 1 && !only) return c; const r: Cost = {}; for (const q of RES) if (c[q]) r[q] = Math.round(c[q]! * k * (only?.[q] ?? 1)); return r; }
   whyNotTrain(b: Building, id: UnitId): string | null {
-    if (this.locked(b.owner, id)) return 'Откроется позже'; const p = this.players[b.owner], d = UNITS[id]; if (p.age < d.age) return `Нужна эпоха «${['', 'Деревня', 'Город', 'Королевство'][d.age]}»`; if (!this.canAfford(b.owner, this.unitCost(b, id))) return 'Не хватает ресурсов'; if (b.queue.length >= 7) return 'Очередь заполнена'; return null;
+    if (this.locked(b.owner, id)) return 'Откроется позже'; const p = this.players[b.owner], d = UNITS[id]; if (id === 'cart') { const why = this.peace?.whyNotCart(); if (why) return why; } if (p.age < d.age && !(this.peace && id === 'tradeship')) return `Нужна эпоха «${['', 'Деревня', 'Город', 'Королевство'][d.age]}»`; if (!this.canAfford(b.owner, this.unitCost(b, id))) return 'Не хватает ресурсов'; if (b.queue.length >= 7) return 'Очередь заполнена'; return null;
   }
   train(b: Building, id: UnitId): boolean {
-    if (!b.done || !(b.def.trains?.includes(id) || (b.type === 'castle' && this.fallenAll(b.owner).includes(id as HeroId))) || this.whyNotTrain(b, id)) return false; const cost = this.unitCost(b, id); this.pay(b.owner, cost); b.queue.push({ kind: 'unit', id, t: 0, total: UNITS[id].time, cost }); return true;
+    if (!b.done || !(b.def.trains?.includes(id) || (b.type === 'castle' && this.fallenAll(b.owner).includes(id as HeroId))) || this.whyNotTrain(b, id)) return false; const cost = this.unitCost(b, id); this.pay(b.owner, cost); b.queue.push({ kind: 'unit', id, t: 0, total: id === 'cart' ? CARAVAN.time : UNITS[id].time, cost }); return true;
   }
   techBusy(owner: number, id: TechId) { return this.buildings.some((b) => b.owner === owner && b.queue.some((q) => q.id === id)); }
   whyNotTech(owner: number, id: TechId): string | null {
@@ -398,7 +403,7 @@ export class World {
     if (this.tickNo % 20 === 0) for (const q of this.nodes) if (q.type === 'fish' && q.amount < q.max) q.amount = Math.min(q.max, q.amount + FISH.regrow);
     this.updateProjectiles(); if (this.tickNo % 5 === 0) { this.updateFog(); this.updateSites(); } if (this.tickNo % 10 === 0) this.updateLore(); if (this.tickNo % 10 === 0) this.updateChamps(); if (this.tickNo % 10 === 0) this.recount();
     if (!this.over) for (const p of this.players) if (p.ai && !p.defeated) p.ai.update();
-    if (this.mission && this.tickNo % 10 === 0) this.mission.update();
+    if (this.mission && this.tickNo % 10 === 0) this.mission.update(); if (this.peace && this.tickNo % 20 === 0) this.peace.update();
   }
   private buildGrid() { this.grid.clear(); for (const u of this.units) { const k = ((u.z / 4) | 0) * 1000 + ((u.x / 4) | 0); const a = this.grid.get(k); if (a) a.push(u); else this.grid.set(k, [u]); } }
   near(x: number, z: number, r: number, fn: (u: Unit) => void) { const x0 = Math.max(0, ((x - r) / 4) | 0), x1 = ((x + r) / 4) | 0, z0 = Math.max(0, ((z - r) / 4) | 0), z1 = ((z + r) / 4) | 0; for (let j = z0; j <= z1; j++) for (let i = x0; i <= x1; i++) { const a = this.grid.get(j * 1000 + i); if (a) for (const u of a) if (!u.dead) fn(u); } }
@@ -411,14 +416,14 @@ export class World {
   }
   /** Запросить путь, если цель изменилась. */
   private go(u: Unit, rect: Rect, reach: number, key: string) { if (u.pathKey === key && (u.path || u.waiting)) return; u.pathKey = key; u.path = null; u.waiting = true; this.pathQueue.push({ u, rect, reach }); }
-  private goEntity(u: Unit, e: Entity, reach: number) {
+  goEntity(u: Unit, e: Entity, reach: number) {
     if (e.kind === 'unit') { const x = e.x | 0, z = e.z | 0; const far = Math.hypot(e.x - u.x, e.z - u.z); const k = far > 8 ? 4 : far > 3 ? 2 : 1; this.go(u, { x0: x, z0: z, x1: x, z1: z }, Math.max(reach, 1), `u${e.id}:${(x / k) | 0}:${(z / k) | 0}`); }
     else this.go(u, { x0: e.cx, z0: e.cz, x1: e.cx + e.size - 1, z1: e.cz + e.size - 1 }, reach, `e${e.id}`);
   }
   private setAct(u: Unit, a: Activity) { if (u.act !== a) { u.act = a; u.actT = this.time; } }
   private face(u: Unit, x: number, z: number, k = 0.35) { const d = Math.atan2(x - u.x, z - u.z); let e = d - u.dir; while (e > Math.PI) e -= 6.28318; while (e < -Math.PI) e += 6.28318; u.dir += e * k; }
   /** Шаг по пути. @returns true, когда путь пройден. */
-  private follow(u: Unit): boolean {
+  follow(u: Unit): boolean {
     if (u.waiting) { return false; } const p = u.path; if (!p) return true; if (u.pi >= p.length) return true;
     const last = u.pi >= p.length - 2; let dx = p[u.pi] - u.x, dz = p[u.pi + 1] - u.z; const d = Math.hypot(dx, dz);
     if (d < (last ? 0.12 : 0.45)) { u.pi += 2; if (u.pi >= p.length) return true; dx = p[u.pi] - u.x; dz = p[u.pi + 1] - u.z; }
@@ -452,6 +457,7 @@ export class World {
       }
       case 'attack': { const t = this.byId.get(o.id); if (!t || t.kind === 'node') { this.next(u); break; } u.target = t.id; if (!this.fight(u, t)) this.next(u); break; }
       case 'gather': this.gather(u, o.id); break;
+      case 'haul': if (this.peace) this.peace.haul(u); else this.next(u); break;
       case 'tame': this.tame(u, o.id); break;
       case 'scout': this.scout(u); break;
       case 'pen': this.enterPen(u, o.id); break;
@@ -625,7 +631,7 @@ export class World {
     const id: PathId | null = res === 'wood' ? 'forester' : res === 'food' ? null : 'deep'; if (!id || !this.players[owner].paths.has(id)) return 1;
     return this.buildings.some((b) => b.owner === owner && b.paths.includes(id) && Math.hypot(b.x - e.x, b.z - e.z) <= PATH.near) ? PATH.wear : 1;
   }
-  private rate(u: Unit, base: number, res: Res) { const p = this.players[u.owner]; const t = p.techs; return base * p.gatherMul * this.holiday(u.owner) * (res === 'food' && this.knows(u.owner, 'bread') ? HERO.bread : 1) * (1 + labour(p.mood)) * (t.has('colleges') ? SCI.colleges : 1) * ((res === 'wood' && t.has('saws')) || (res === 'food' && t.has('plough')) || ((res === 'stone' || res === 'gold') && t.has('picks')) ? 1.25 : 1) * (t.has(res === 'wood' ? 'saws2' : res === 'food' ? 'plough2' : 'picks2') ? CRAFT.gather : 1); }
+  private rate(u: Unit, base: number, res: Res) { const p = this.players[u.owner]; const t = p.techs; return base * p.gatherMul * this.holiday(u.owner) * (res === 'food' && this.knows(u.owner, 'bread') ? HERO.bread : 1) * (1 + labour(p.mood)) * (this.peace?.help(u.owner, res) ?? 1) * (t.has('colleges') ? SCI.colleges : 1) * ((res === 'wood' && t.has('saws')) || (res === 'food' && t.has('plough')) || ((res === 'stone' || res === 'gold') && t.has('picks')) ? 1.25 : 1) * (t.has(res === 'wood' ? 'saws2' : res === 'food' ? 'plough2' : 'picks2') ? CRAFT.gather : 1); }
   private work(u: Unit, x: number, z: number, a: Activity) { this.setAct(u, a); this.face(u, x, z, 0.25); if ((this.tickNo + u.id * 7) % 26 === 0) this.events.push({ t: 'work', x: u.x, z: u.z, act: a }); }
   findNode(owner: number, x: number, z: number, res: Res, r: number, u?: Unit, not = 0): ResNode | undefined {
     let best: ResNode | undefined, bs = 1e9; const human = owner === 0 && !this.players[0].ai, shore = u?.def.naval ? 0 : u ? this.land[this.cell(u.x, u.z)] : this.landAt(x, z);
@@ -813,7 +819,7 @@ export class World {
     const taken = [...this.buildings.filter((b) => b.type === 'camp')], open = this.wilds(), order = new Rng(this.opt.seed ^ 0x517e), kinds = [...SITES];
     for (let i = kinds.length - 1; i > 0; i--) { const j = order.int(0, i); [kinds[i], kinds[j]] = [kinds[j], kinds[i]]; }
     const spots = siteSpots(this.n, open, this.map.starts.slice(0, this.players.length), taken, kinds.map((k) => NODES[k].size), this.opt.seed, !!this.map.info.isles); const easy = this.opt.difficulty === 'novice' || this.opt.difficulty === 'easy';
-    spots.forEach((p, i) => this.addSite(kinds[i], p.x, p.z, kinds[i] === 'altar' ? 0 : easy ? 3 : 4));
+    spots.forEach((p, i) => this.addSite(kinds[i], p.x, p.z, kinds[i] === 'altar' || this.peace ? 0 : easy ? 3 : 4));
   }
   /** Клетки, где может ждать что-то интересное. На архипелаге это и свой остров, и ничьи, но не чужие. */
   private wilds() { const foe = new Set(this.map.info.isles ? this.map.starts.slice(1, this.players.length).map((s) => this.landAt(s.x, s.z)) : []); return (c: number) => this.pass[c] === 1 && !this.occ[c] && !foe.has(this.land[c]); }
@@ -828,7 +834,7 @@ export class World {
     const p = this.players[0]; if (!p || p.ai || p.defeated) return;
     for (const q of this.sites) {
       if (q.amount < 1) continue; let any = false, own = false, foe = false; const R = CAPTURE.clear + q.size / 2;
-      this.near(q.x, q.z, R, (u) => { const d = this.rectDist(u.x, u.z, q); if (u.def.naval) return; if (u.owner !== 0) { foe ||= this.hostile(0, u.owner) && Math.hypot(u.x - q.x, u.z - q.z) < R; return; } if (d < 1.6) any = true; if (d < CAPTURE.near && this.fights(u)) own = true; });
+      this.near(q.x, q.z, R, (u) => { const d = this.rectDist(u.x, u.z, q); if (u.def.naval) return; if (u.owner !== 0) { foe ||= this.hostile(0, u.owner) && Math.hypot(u.x - q.x, u.z - q.z) < R; return; } if (d < 1.6) any = true; if (d < CAPTURE.near && (this.peace || this.fights(u))) own = true; });
       if (q.type === 'altar') { if (any) this.open(q); continue; }
       if (own && !foe) { q.held += DT * 5; if (q.held >= CAPTURE.time) this.open(q); } else q.held = Math.max(0, q.held - DT * 5);
     }
