@@ -5,7 +5,7 @@ import { COZY, ROAD, canPave, comfort, hasRoad, pave, roadCells, roadNode, shopC
 import { Building, World } from '../src/sim/world';
 
 /** Ровная пустая площадка вокруг середины карты. */
-const make = () => { const w = new World({ map: 'valley', seed: 5, opponents: 1, difficulty: 'easy' }); w.players[1].ai = null; w.reveal = true; const p = w.players[0]; p.age = 3; for (const k of ['wood', 'food', 'stone', 'gold'] as const) p.res[k] = 5000; for (const q of [...w.nodes]) if (q.x > 25 && q.x < 75 && q.z > 25 && q.z < 75) w.removeNode(q); for (let z = 25; z < 75; z++) for (let x = 25; x < 75; x++) w.map.terrain[z * w.n + x] = 0; return w; };
+const make = () => { const w = new World({ map: 'valley', seed: 5, opponents: 1, difficulty: 'easy' }); w.players[1].ai = null; w.reveal = true; const p = w.players[0]; p.age = 3; for (const k of ['wood', 'food', 'stone', 'gold'] as const) p.res[k] = 5000; for (const q of [...w.nodes]) if (q.x > 25 && q.x < 75 && q.z > 25 && q.z < 75) w.removeNode(q); for (let z = 25; z < 75; z++) for (let x = 25; x < 75; x++) { const c = z * w.n + x; w.map.terrain[c] = 0; w.land[c] = 1; if (!w.occ[c]) w.pass[c] = 1; } return w; };
 const put = (w: World, t: BuildingId, x: number, z: number, lvl = 1): Building => { const b = w.addBuilding(t, 0, x, z, true); if (lvl > 1) w.raise(b, lvl); w.recount(); return b; };
 const lay = (w: World, ax: number, az: number, bx: number, bz: number) => pave(w, 0, roadCells({ x: ax, z: az }, { x: bx, z: bz }));
 
@@ -34,7 +34,7 @@ describe('уют и лавки', () => {
     expect(h.cozy).toEqual({ street: true, green: true, life: true }); expect(w.players[0].popCap).toBe(cap + COZY.pop); expect(w.players[0].moodGoal).toBe(mood + 1); w.demolish(p); w.recount(); expect(w.players[0].popCap).toBe(cap);
   });
   it('дома напротив друг друга делают улицу и без дороги, а улучшенный сквер виден дальше', () => { const w = make(), h = put(w, 'house', 40, 40); put(w, 'house', 40, 44); expect(comfort(w, h).street).toBe(true); const p = put(w, 'park', 50, 40); expect(comfort(w, h).green).toBe(false); w.raise(p); expect(comfort(w, h).green).toBe(true); });
-  it('прибавка к настроению ограничена', () => { const w = make(), mood = w.players[0].moodGoal; put(w, 'well', 39, 45); put(w, 'park', 44, 47); for (let i = 0; i < 7; i++) { put(w, 'house', 36 + i * 2, 40); put(w, 'house', 36 + i * 2, 44); } expect(w.buildings.filter((b) => b.cozy?.green && b.cozy.life && b.cozy.street).length).toBeGreaterThan(COZY.mood); expect(w.players[0].moodGoal).toBe(mood + COZY.mood); });
+  it('прибавка к настроению ограничена', () => { const w = make(), mood = w.players[0].moodGoal; put(w, 'well', 42, 42, 3); put(w, 'park', 43, 47, 3); for (let i = 0; i < 8; i++) { put(w, 'house', 34 + i * 2, 40); put(w, 'house', 36 + i * 2, 44); } expect(w.buildings.filter((b) => b.cozy?.green && b.cozy.life && b.cozy.street).length).toBeGreaterThan(COZY.mood); expect(w.players[0].moodGoal).toBe(mood + COZY.mood); });
   it('каждый дом платит только ближайшей лавке', () => { const w = make(), a = put(w, 'shop', 40, 40); for (let i = 0; i < 4; i++) put(w, 'house', 42 + i * 2, 40); expect(shopCoin(w, a)).toBe(2); const b = put(w, 'shop', 50, 40); expect(shopCoin(w, a) + shopCoin(w, b)).toBeLessThanOrEqual(2); put(w, 'manor', 37, 40); expect(shopCoin(w, a)).toBeGreaterThanOrEqual(1); });
 });
 

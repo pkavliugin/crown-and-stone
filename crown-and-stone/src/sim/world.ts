@@ -1,5 +1,5 @@
 import {
-  BUILDINGS, BuildingDef, BuildingId, CARRY, CARRY_BARROW, CRAFT, Cost, DIFF, Difficulty, FARM_RATE, FISH, FLEET, GATHER, GRANARY, MILITIA, SEA_MIN, VAST, TRADE, isCivil, isOre, isShore, NODES, NodeId, POP_MAX, RES, Res, SCI, START_RES, TECHS, TechId, UNITS, UnitDef, UnitId,
+  BUILDINGS, BuildingDef, BuildingId, CARRY, CARRY_BARROW, CRAFT, Cost, DIFF, Difficulty, FARM_RATE, FISH, FLEET, GATHER, GRANARY, MEND, MILITIA, SEA_MIN, VAST, TRADE, isCivil, isOre, isShore, NODES, NodeId, POP_MAX, RES, Res, SCI, START_RES, TECHS, TechId, UNITS, UnitDef, UnitId,
 } from './defs';
 import { LevelUp, PRICE, ROMAN, UPGRADE, levelAge, nextLevel, toughness } from './levels';
 import { INCOME, OIL, PATH, PATHS, Path, PathId, pathDef, recruitDef } from './paths';
@@ -30,7 +30,7 @@ const BUILD_ARMOR: Partial<Record<BuildingId, number>> = { castle: 6, wall: 7, g
 export const TUNABLE = (b: Building) => { const d = b.def; return b.type !== 'camp' && !!(d.trains || d.techs || d.atk || d.drop || d.coin || d.meal || b.type === 'farm' || b.type === 'market' || b.type === 'nomads' || b.type === 'school'); };
 export type Order =
   | { t: 'move'; x: number; z: number } | { t: 'amove'; x: number; z: number } | { t: 'attack'; id: number }
-  | { t: 'gather'; id: number } | { t: 'build'; id: number } | { t: 'return' }
+  | { t: 'gather'; id: number } | { t: 'build'; id: number; /** Починка: чинить ли потом соседние здания и к какому делу вернуться. */ fix?: { all: boolean; back: Order | null } } | { t: 'return' }
   /** Приручить зверя; отвести своего зверя жить на звериный двор. */ | { t: 'tame'; id: number } | { t: 'pen'; id: number } | /** Самому обходить неизведанное. */ { t: 'scout' }
   /** Сесть на транспорт, который подойдёт к точке берега (x, z). */ | { t: 'board'; id: number; x: number; z: number }
   /** Транспорт: встать у берега и ждать пассажиров до времени until; подойти к берегу и высадить всех, а потом послать их к точке. */ | { t: 'pick'; x: number; z: number; until: number } | { t: 'land'; x: number; z: number; attack: boolean; out: Unit[]; /** Чем заняться после высадки. */ job?: Order };
@@ -463,7 +463,7 @@ export class World {
     }
   }
   private idle(u: Unit) {
-    this.setAct(u, 'idle'); if ((u.def.naval && !u.def.atk) || u.type === 'cart') return; if (u.type === 'worker' && !u.armed) return;
+    this.setAct(u, 'idle'); if ((u.def.naval && !u.def.atk) || u.type === 'cart') return; if (u.type === 'worker' && !u.armed) { if (!u.hold && (this.tickNo + u.id) % 20 === 0 && this.players[u.owner] && !this.players[u.owner].ai) { const b = this.nextWorn(u); if (b) this.mendWith([u], b, true); } return; }
     if (u.owner === WILD && this.wild(u)) return;
     if ((u.target || !this.players[u.owner] || !isScout(u.type)) && this.engage(u)) return; const d = Math.hypot(u.x - u.homeX, u.z - u.homeZ);
     if (!u.hold && d > 4) { this.go(u, { x0: u.homeX | 0, z0: u.homeZ | 0, x1: u.homeX | 0, z1: u.homeZ | 0 }, 1.5, `h${u.homeX | 0}:${u.homeZ | 0}`); if (this.follow(u)) { u.homeX = u.x; u.homeZ = u.z; } } else if (u.path) { u.path = null; u.pathKey = ''; }
@@ -532,7 +532,7 @@ export class World {
     if (u.dead) return; u.hp -= Math.max(1, dmg); u.hurtAt = this.time; this.alert(u.x, u.z, u.owner);
     if (u.hp <= 0 && u.kept > this.time && !u.saved) { u.saved = true; u.hp = u.maxHp / 3; this.events.push({ t: 'saved', u }); }
     if (u.hp <= 0) { this.credit(by, u); this.kill(u); const k = this.players[by]; if (k) k.stats.killed++; if (k && u.owner === WILD) { const n = BEASTS[u.type as BeastId].meat; k.res.food += n; this.events.push({ t: 'deposit', x: u.x, z: u.z, owner: by, res: 'food', n }); } return; }
-    const s = this.unit(src); if (s && !u.target && !u.hold && !(u.def.naval && !u.def.projectile) && u.type !== 'cart' && this.answers(u) && this.canReach(u, s) && this.distTo(u, s) < (u.type === 'worker' && !u.armed ? MILITIA.leash : 14)) { u.target = s.id; u.gx = u.x; u.gz = u.z; u.pathKey = ''; }
+    const s = this.unit(src); if (s && !u.target && (!u.hold || !this.fights(u)) && !(u.def.naval && !u.def.projectile) && u.type !== 'cart' && this.answers(u) && this.canReach(u, s) && this.distTo(u, s) < (u.type === 'worker' && !u.armed ? MILITIA.leash : 14)) { u.target = s.id; if (!this.fights(u)) u.hold = false; u.gx = u.x; u.gz = u.z; u.pathKey = ''; }
     if (s && u.camp) for (const o of this.units) if (o.camp === u.camp && !o.target) o.target = s.id;
   }
   kill(u: Unit) { if (u.cargo.length) { const p = this.players[u.owner], n = u.cargo.length; if (p) { p.stats.lost += n; p.pop -= u.cargo.reduce((s, c) => s + c.def.pop, 0); } u.cargo = []; this.events.push({ t: 'drowned', ship: u, n }); } u.dead = true; u.hp = 0; this.byId.delete(u.id); this.units.splice(this.units.indexOf(u), 1); const p = this.players[u.owner]; if (p) { p.stats.lost++; p.pop -= u.def.pop; } this.events.push({ t: 'death', u }); }
@@ -562,7 +562,7 @@ export class World {
   /** «Плечом к плечу»: рядом с ополченцем стоят товарищи. */
   shoulder(u: Unit) { if (!u.armed || this.militia(u.owner) < 3) return false; let k = 0; this.near(u.x, u.z, MILITIA.wall.near, (o) => { if (o !== u && o.armed && o.owner === u.owner && Math.hypot(o.x - u.x, o.z - u.z) <= MILITIA.wall.near) k++; }); return k >= MILITIA.wall.mates; }
   /** Дать крестьянам оружие. Своё дело они запоминают. */
-  arm(us: Unit[]) { for (const u of us) if (u.type === 'worker' && !u.armed && !u.dead) { const o = u.order; u.job = o && (o.t === 'gather' || o.t === 'build') ? o : u.lastRes ? { t: 'gather', id: u.lastNode } : null; this.give(u, null); u.armed = true; } }
+  arm(us: Unit[]) { for (const u of us) if (u.type === 'worker' && !u.armed && !u.dead) { const o = u.order; u.job = o && (o.t === 'gather' || o.t === 'build') ? o : u.lastRes ? { t: 'gather', id: u.lastNode } : null; this.give(u, null); u.armed = true; u.hold = false; } }
   /** Вернуть ополченцев к прежней работе. Если её больше нет, они ищут такую же у замка. */
   disarm(us: Unit[]) {
     for (const u of us) {
@@ -648,15 +648,42 @@ export class World {
     const b = this.building(id); if (!b || b.owner !== u.owner || (b.done && b.hp >= b.maxHp)) { this.afterBuild(u, b); return; }
     const near = b.type === 'farm' ? this.rectDist(u.x, u.z, b) <= 0.8 : this.rectDist(u.x, u.z, b) <= 1.0;
     if (near) { u.path = null; u.pathKey = ''; this.work(u, b.x, b.z, 'build'); const k = (DT / b.def.time) * this.holiday(u.owner) * (!b.done && this.players[u.owner]?.techs.has('architect') ? 1.3 : 1) * (1 + (b.done ? 0 : this.players[u.owner]?.craft ?? 0)) * (b.done && this.players[u.owner]?.techs.has('menders') ? SCI.mend : 1); if (!b.done) { const n = Math.max(1, this.units.reduce((s, o) => s + (o.act === 'build' && o.order?.t === 'build' && o.order.id === id ? 1 : 0), 0)); const g = k * Math.pow(n, -0.3); b.progress += g; b.hp = Math.min(b.maxHp, b.hp + g * b.maxHp * 0.92); if (b.progress >= 1) this.finish(b); } else b.hp = Math.min(b.maxHp, b.hp + k * b.maxHp * 0.6); return; }
-    this.goEntity(u, b, 1.0); if (this.follow(u) && !(this.rectDist(u.x, u.z, b) <= 1.0)) { u.pathKey = ''; if (++u.stuck > 5) this.next(u); }
+    this.goEntity(u, b, 1.0); if (this.follow(u) && !(this.rectDist(u.x, u.z, b) <= 1.0)) { u.pathKey = ''; if (++u.stuck > 5) { const fix = u.order?.t === 'build' ? u.order.fix : undefined; if (!fix || u.queue.length) this.next(u); else { this.begin(u, fix.back); /* к зданию не подойти: не ходить туда снова и снова */ if (!fix.back) u.hold = true; } } }
   }
   private finish(b: Building) { b.progress = 1; b.done = true; this.mark(b.cx, b.cz, b.size, b.id, this.passFor(b)); this.recount(); const p = this.players[b.owner]; p.stats.built++; if (b.type !== 'wall' && b.type !== 'farm') this.gainXp(b.owner, XP.built); this.events.push({ t: 'built', b }); if (p.built.has(b.type)) return;
     const all = Object.keys(BUILDINGS) as BuildingId[], shut = all.filter((k) => this.missing(p.id, k).length); p.built.add(b.type); const ids = shut.filter((k) => !this.whyNotBuild(p.id, k)); if (ids.length) this.events.push({ t: 'opened', owner: p.id, ids });
   }
   private afterBuild(u: Unit, b?: Building) {
-    if (u.queue.length) { this.next(u); return; } if (b?.type === 'farm' && b.done && !this.usersOf(b.id, u.id)) { this.begin(u, { t: 'gather', id: b.id }); return; }
+    if (u.queue.length) { this.next(u); return; } const fix = u.order?.t === 'build' ? u.order.fix : undefined; if (fix) { const n = fix.all ? this.nextWorn(u) : undefined; this.begin(u, n ? { t: 'build', id: n.id, fix } : fix.back); return; } if (b?.type === 'farm' && b.done && !this.usersOf(b.id, u.id)) { this.begin(u, { t: 'gather', id: b.id }); return; }
     let next: Building | undefined, bd = 14; for (const q of this.buildings) if (q.owner === u.owner && !q.done) { const d = this.rectDist(u.x, u.z, q); if (d < bd) { bd = d; next = q; } } if (next) { this.begin(u, { t: 'build', id: next.id }); return; }
     const res = b?.type === 'lumbermill' ? 'wood' : b?.type === 'windmill' ? 'food' : b?.type === 'mine' ? (this.findNode(u.owner, b.x, b.z, 'gold', 9) ? 'gold' : 'stone') : u.lastRes; if (res) { const n = this.findNode(u.owner, u.x, u.z, res, 14, u); if (n) { this.begin(u, { t: 'gather', id: n.id }); return; } const back = this.byId.get(u.lastNode); if (back && b && !['lumbermill', 'windmill', 'mine'].includes(b.type)) { this.begin(u, { t: 'gather', id: back.id }); return; } } this.next(u);
+  }
+
+  // ---------- починка ----------
+  /** Нужна ли зданию починка. Доли единицы остаются после стройки, это не повреждение. */
+  worn(b: Building) { return b.done && !b.dead && b.hp < b.maxHp - 1; }
+  /** Сколько крестьян чинит здание или идёт к нему. */
+  menders(b: Building) { let k = 0; for (const u of this.units) if (u.order?.t === 'build' && u.order.id === b.id) k++; return k; }
+  /** Бой у здания закончился, и рядом нет врагов. */
+  private calm(b: Building) { if (this.time - b.hurtAt < MEND.calm) return false; let foe = false; this.near(b.x, b.z, MEND.foe, (u) => { if (this.hostile(b.owner, u.owner) && this.fights(u)) foe = true; }); return !foe; }
+  private crew(b: Building) { return b.type === 'wall' || b.type === 'gate' ? 1 : Math.max(1, Math.min(MEND.crew, Math.ceil((1 - b.hp / b.maxHp) * 4))); }
+  /** Ближайшее повреждённое здание, которому не хватает рук. */
+  private nextWorn(u: Unit) { let best: Building | undefined, bd = MEND.near; for (const b of this.buildings) { if (b.owner !== u.owner || !this.worn(b)) continue; const d = this.rectDist(u.x, u.z, b); if (d < bd && this.calm(b) && this.menders(b) < this.crew(b) && !this.overseas([u], b.x, b.z)) { bd = d; best = b; } } return best; }
+  /** Послать этих крестьян чинить здание. Прежнее дело они запоминают. @param all после него чинить и соседние */
+  mendWith(us: Unit[], b: Building, all = false) { for (const u of us) { const o = u.armed ? u.job : u.order; const back: Order | null = o?.t === 'build' ? (o.fix ? o.fix.back : o.id === b.id ? null : o) : o?.t === 'gather' ? o : o?.t === 'return' && this.byId.has(u.lastNode) ? { t: 'gather', id: u.lastNode } : null; this.give(u, { t: 'build', id: b.id, fix: { all, back } }); } }
+  /** Кого можно позвать чинить: свободных и тех, кто добывает. Строители и ополченцы заняты. */
+  private hands(owner: number, b: Building) { return this.units.filter((u) => u.owner === owner && u.type === 'worker' && !u.dead && !u.armed && !u.queue.length && (!u.order || u.order.t === 'gather' || u.order.t === 'return') && !this.overseas([u], b.x, b.z)); }
+  whyNotMend(owner: number, bs: Building[]): string | null { const l = bs.filter((b) => b.owner === owner && this.worn(b)); return !l.length ? 'Здание цело' : l.some((b) => this.hands(owner, b).length) ? null : 'Нет свободных крестьян: все строят, сражаются или уже чинят'; }
+  /** Позвать к зданиям ближайших крестьян, сначала свободных. Если рук уже хватает, придёт ещё один. @returns сколько пошло */
+  mend(owner: number, bs: Building[]): number {
+    const l = bs.filter((b) => b.owner === owner && this.worn(b)).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp), all = l.length > 1; let n = 0;
+    const call = (b: Building) => { const far = (u: Unit) => this.rectDist(u.x, u.z, b) - (u.order ? 0 : MEND.idle), u = this.hands(owner, b).sort((p, q) => far(p) - far(q))[0]; if (!u) return false; this.mendWith([u], b, all); n++; return true; };
+    for (const b of l) for (let k = this.crew(b) - this.menders(b); k > 0 && n < MEND.most; k--) if (!call(b)) break;
+    if (!n) for (const b of l) if (call(b)) break; return n;
+  }
+  /** Эти крестьяне чинят всё повреждённое, начиная с ближайшего. @returns сколько пошло */
+  mendAll(us: Unit[]): number {
+    let n = 0; for (const u of us) { if (u.type !== 'worker' || u.dead) continue; const far = (b: Building) => this.rectDist(u.x, u.z, b) + this.menders(b) * MEND.share; const b = this.buildings.filter((q) => q.owner === u.owner && this.worn(q) && !this.overseas([u], q.x, q.z)).sort((p, q) => far(p) - far(q))[0]; if (b) { this.mendWith([u], b, true); n++; } } return n;
   }
 
   // ---------- здания ----------
