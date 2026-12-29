@@ -6,7 +6,20 @@ import { REALM } from './realm.js';
 const shoot = (S, pose, n = 14) => { for (let i = 0; i < n; i++) { S.step(1 / 24); } S.frame(1 / 24, pose); S.frame(1 / 24, pose); return document.querySelector('canvas').toDataURL('image/jpeg', 0.95); };
 const land = (opt, def) => async (cv, cam) => { const S = await stage(cv, opt); opt.prep?.(S); S.run(1); return { img: shoot(S, { R: 46, f: [70, 0, 76], ...def, ...cam }) }; };
 const fleet = (S, list) => { for (const [t, x, z, dir, o = 0] of list) { const u = S.w.addUnit(t, o, x, z); u.dir = dir; } };
+/** Портрет героя для выбора кампании: герой справа на поле перед городом. who: [кто, сдвиг вбок, сдвиг вперёд, поворот]. */
+const HX = 91, HZ = 105;
+const face = (opt, who, { side = 1.25, back = 4.7, up = 0.8, aim = 0.5, ...def } = {}) => async (cv, cam) => {
+  const S = await stage(cv, opt), y = S.h(HX, HZ); S.v.crownB.add = () => {}; if (opt.mow) for (const g of S.v.terrain.grassMeshes) g.visible = false; for (const [t, dx, dz, dir = 0] of who) { const u = S.add(t, 0, HX + dx, HZ + dz); u.dir = dir; u.hold = true; if (['vlada', 'anton', 'andrey', 'yaroslava'].includes(t)) S.w.players[0].champs.push({ id: t, xp: 0, bonus: 0, skills: [] }); }
+  S.w.recount(); S.run(1.5); const pose = { p: [HX - side - 0.15, y + up, HZ + back], l: [HX - side, y + aim, HZ], fov: 34, R: 24, f: [HX, 0, HZ - 6], ...def, ...cam };
+  if (opt.fire) { const [a, b] = opt.fire, q = new THREE.PointLight(0xff8a35, 16, 14, 1.4); q.position.set(HX + a, y + 0.9, HZ + b); S.v.scene.add(q) }
+  return { img: shoot(S, pose, 14) };
+};
 export const STILLS = {
+  vlada: face({ map: 'valley', sky: 'gold', sun: [-0.55, 0.42, 0.75] }, [['vlada', 0, 0, -0.25]]),
+  anton: face({ map: 'lakes', sky: 'dusk', sun: [-0.7, 0.36, 0.6] }, [['anton', 0, 0, -0.3]]),
+  andrey: face({ map: 'dunes', sky: 'sand', trees: 0.25, sun: [-0.6, 0.45, 0.7] }, [['andrey', 0, 0, -0.25]]),
+  yaroslava: face({ map: 'passes', sky: 'frost', mow: true, sun: [-0.75, 0.3, 0.6] }, [['yaroslava', 0, 0, -0.3]]),
+  night: face({ map: 'passes', sky: 'frost', owner: 3, mow: true, exp: 0.26, fire: [0.2, 2.5], sun: [-0.6, 0.35, 0.5] }, [['vlada', -1.65, 0, 0], ['anton', -0.45, -0.7, -0.1], ['andrey', 0.85, -0.7, -0.2], ['yaroslava', 2, 0, -0.35]], { side: 1, back: 6.4, up: 1, aim: 0.62 }),
   brod: land({ map: 'valley', sky: 'day', sun: [-0.7, 0.5, 0.35] }, { p: [27, 6, 131], l: [66, 8, 70], fov: 38 }),
   ozera: land({ map: 'lakes', sky: 'dusk', owner: 1 }, { p: [40, 7, 108], l: [78, 9, 60], fov: 38 }),
   peski: land({ map: 'dunes', sky: 'sand', owner: 2, trees: 0.16, sun: [0.6, 0.4, -0.5] }, { p: [34, 6, 116], l: [74, 8, 60], fov: 38 }),

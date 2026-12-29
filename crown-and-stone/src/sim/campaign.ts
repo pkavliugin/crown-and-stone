@@ -1,11 +1,16 @@
 // Кампания: сценарии миссий и их ход. Здесь только правила, графика и окна лежат в ui/campaign.ts.
 import type { BuildingId, Difficulty, Res, UnitId } from './defs';
+import type { ChampState } from './heroes';
+import { isChamp, newChamp } from './heroes';
 import { Ai } from './ai';
-import { BUILDINGS, DIFF, TECHS, UNITS, isCivil } from './defs';
+import { DIFF, UNITS, isCivil } from './defs';
+import { BASE, HUNT, REALM, SANDS, TOWN, TRADE, WAR, many } from './saga-kit';
+import { SAGAS, sagaMissions } from './sagas';
 import type { Building, Unit, World } from './world';
 import { BANDIT, NEUTRAL } from './world';
 
-export type Who = 'stefania' | 'ostromir' | 'rogvold' | 'zhdan' | 'elder';
+export type HeroKey = 'vlada' | 'anton' | 'andrey' | 'yaroslava';
+export type Who = 'stefania' | 'ostromir' | 'rogvold' | 'zhdan' | 'elder' | HeroKey | 'morok' | 'gorazd' | 'monday' | 'clerk' | 'wedge' | 'seer';
 export interface Line { who: Who; text: string; at?: { x: number; z: number } }
 export interface Goal {
   id: string; text: string; touch?: string; optional?: boolean; state: 'open' | 'done' | 'fail';
@@ -19,7 +24,7 @@ export interface Goal {
 }
 export interface Choice { who: Who; title: string; text: string; options: { label: string; note: string }[] }
 export type Flags = Record<string, boolean>;
-export interface MissionStart { id: string; /** Звёзды за прошлую миссию. */ stars: number; flags: Flags }
+export interface MissionStart { id: string; /** Герои кампании: опыт и навыки из прошлых миссий. */ champs?: Partial<Record<HeroKey, ChampState>>; /** Звёзды за прошлую миссию. */ stars: number; flags: Flags }
 export interface MissionDef {
   id: string; n: number; act: string; title: string; place: string; map: string; seed: number; opponents: number; minutes: number;
   from: Who; letter: string[]; goals: string[]; bonus: string; third: string; win: string;
@@ -29,20 +34,23 @@ export interface MissionDef {
   allow: string[];
   /** Миссия без своего замка. */
   camp?: boolean;
+  /** Герой кампании: его выводит на карту сценарий. */
+  hero?: HeroKey;
+  /** После каких миссий открывается (достаточно одной) и какая миссия лежит на другой стороне развилки. */
+  after?: string[]; twin?: string;
+  /** Одной строкой, чем эта дорога отличается от соседней. */
+  road?: string;
+  /** Место на карте королевства, в процентах. */
+  at?: [number, number];
   script: (m: Mission) => Script;
 }
-interface Script { update(): void; third(): boolean; choose?(i: number): void }
+export interface Script { update(): void; third(): boolean; choose?(i: number): void }
 
 const FORCE: Record<Difficulty, number> = { novice: 0.4, easy: 0.65, normal: 1, hard: 1.4 };
-const BASE = ['castle', 'house', 'lumbermill', 'mine', 'windmill', 'farm', 'barracks', 'worker', 'spearman'];
-const HUNT = [...BASE, 'archery', 'archer', 'saws', 'picks', 'plough'];
-const WAR = [...HUNT, 'tower', 'wall', 'gate'];
-const TOWN = [...WAR, 'age2', 'swordsman', 'stables', 'cavalry', 'blacksmith', 'blades1', 'armor1', 'arrows1', 'masonry', 'upgrade'];
-const TRADE = [...TOWN, 'market', 'port', 'fishboat', 'tradeship'];
-const SANDS = [...TRADE, 'church', 'tavern', 'nomads', 'horsearcher', 'granary', 'outpost'];
-const REALM = [...Object.keys(BUILDINGS), ...Object.keys(UNITS), ...Object.keys(TECHS), 'upgrade', 'tax'];
-export const missionDef = (id: string) => MISSIONS.find((m) => m.id === id)!;
+export const missionDef = (id: string) => (MISSIONS.find((m) => m.id === id) ?? sagaMissions().find((m) => m.id === id))!;
+export { SAGAS };
 
+export interface Spot { x: number; z: number }
 /** Ход одной миссии. Мир вызывает update() дважды в секунду игрового времени. */
 export class Mission {
   readonly def: MissionDef; goals: Goal[] = []; choice: Choice | null = null; flags: Flags; stars = 0; bonusOk = false; thirdOk = false; reason = '';
@@ -51,7 +59,7 @@ export class Mission {
     this.def = missionDef(start.id); this.flags = { ...start.flags }; this.allow = new Set(this.def.allow);
     this.script = this.def.script(this); const r = w.players[0].res, k = start.stars; r.wood += k * 60; r.food += k * 60; r.stone += k * 30; r.gold += k * 30;
   }
-  allowed(id: string) { return this.allow.has(id); }
+  allowed(id: string) { return this.allow.has(id) || isChamp(id) || (id === 'school' && !!this.def.hero && this.def.n > 1); }
   get force() { return FORCE[this.w.opt.difficulty]; }
   update() { if (this.w.over || this.choice) return; this.drive(); this.script.update(); }
 
@@ -108,6 +116,48 @@ export class Mission {
   kingdom(owner: number, at: { x: number; z: number }, mul: number) { const w = this.w, q = DIFF[w.opt.difficulty], d = { ...q, workers: Math.round(q.workers * mul), waveGrow: q.waveGrow * mul }; w.players[owner].gatherMul = q.gather * mul; w.addBuilding('castle', owner, at.x - 2, at.z - 2, true); return (w.players[owner].ai = new Ai(w, owner, d)); }
   /** Открыть на карте круг, не показывая, что там происходит сейчас. */
   scout(x: number, z: number, r: number) { const { n, explored } = this.w; for (let j = Math.max(0, (z - r) | 0); j < Math.min(n, z + r); j++) for (let i = Math.max(0, (x - r) | 0); i < Math.min(n, x + r); i++) if (Math.hypot(i - x, j - z) <= r) explored[j * n + i] = 1; }
+
+  // ---------- помощь кампаниям героев ----------
+  /** Вывести героя кампании. */
+  hero(x: number, z: number, o: { id?: HeroKey; pets?: boolean } = {}): Unit { const id = o.id ?? this.def.hero!, s = this.w.nearestFree(x, z, 0)!, c = this.start.champs?.[id]; this.w.addHero(0, c ? { ...c, skills: [...c.skills] } : newChamp(id), s.x, s.z, { pets: o.pets ?? true }); this.w.recount(); return this.lead(id)!; }
+  /** Герой, если он сейчас жив. */
+  lead(id = this.def.hero!): Unit | undefined { return this.w.units.find((u) => u.owner === 0 && u.type === id); }
+  private back = 0;
+  /** В походе без замка раненого героя несут на руках: через полминуты он снова в строю. Поражение, только если нести некому. @returns true, пока героя нет. */
+  downed(why: string): boolean {
+    const id = this.def.hero!; if (this.lead(id)) { this.back = 0; return false; } const us = this.units((u) => !isCivil(u.def) && u.def.atk > 0 && !isChamp(u.type)); if (!us.length) { this.lose(why); return true; }
+    if (!this.back) { this.back = this.w.time + 25; this.say('elder', 'Герой ранен! Несём на руках, перевяжем, и через полминуты снова встанет. Продержитесь.', us[0]); } else if (this.w.time >= this.back) { const s = this.w.nearestFree(us[0].x, us[0].z, 0); if (s) { this.w.addUnit(id, 0, s.x, s.z).hp *= 0.6; this.w.recount(); this.back = 0; } } return true;
+  }
+  heroNear(p: Spot, r: number, id = this.def.hero!) { const h = this.lead(id); return !!h && Math.hypot(h.x - p.x, h.z - p.z) <= r; }
+  /** Враги рядом с точкой. */
+  danger(p: Spot, r: number) { return this.w.units.filter((u) => this.w.hostile(u.owner, 0) && !isCivil(u.def) && Math.hypot(u.x - p.x, u.z - p.z) < r).length; }
+  /** Все точки, которые расставил сценарий, по порядку. */
+  readonly marks: Spot[] = [];
+  /** Точка относительно старта: f доля пути к середине карты (2 это дальний угол), s сдвиг в сторону в долях половины карты. */
+  rel(f: number, s = 0): Spot { const { starts, n } = this.w.map, a = starts[0], c = n / 2, dx = c - a.x, dz = c - a.z, L = Math.hypot(dx, dz); const p = this.open(a.x + dx * f - (dz / L) * s * c, a.z + dz * f + (dx / L) * s * c); this.marks.push(p); return p; }
+  private reach: Uint8Array | null = null;
+  /** Ближайшая к точке поляна, до которой можно дойти от старта. */
+  open(x: number, z: number, r = 2): Spot {
+    const { n } = this.w; if (!this.reach) { const s = this.w.map.starts[0], f = this.w.nearestFree(s.x + 4, s.z, 0)!, q = [this.w.cell(f.x, f.z)], seen = (this.reach = new Uint8Array(n * n)); seen[q[0]] = 1; while (q.length) { const c = q.pop()!; for (const d of [1, -1, n, -n]) { const e = c + d; if (e >= 0 && e < n * n && !seen[e] && this.w.canPass(e, 0)) { seen[e] = 1; q.push(e); } } } }
+    let best: Spot | null = null, bd = 1e9; for (let j = 5 + r; j < n - 5 - r; j++) for (let i = 5 + r; i < n - 5 - r; i++) { const d = Math.hypot(i - x, j - z); if (d >= bd) continue; let ok = true; for (let b = -r; ok && b <= r; b++) for (let a = -r; a <= r; a++) { const c = (j + b) * n + i + a; if (!this.reach[c] || !this.w.canPass(c, 0)) { ok = false; break; } } if (ok) { bd = d; best = { x: i + 0.5, z: j + 0.5 }; } } return best ?? { x, z };
+  }
+  /** Откуда к цели незаметно подходит враг. */
+  ambush(to: Spot): Spot { const { n } = this.w, c = n / 2, l: Spot[] = []; for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.283; l.push(this.open(c + Math.cos(a) * n, c + Math.sin(a) * n, 1)); } return this.hidden(to, l) ?? l.sort((a, b) => Math.hypot(b.x - to.x, b.z - to.z) - Math.hypot(a.x - to.x, a.z - to.z))[0]; }
+  /** Серые плащи: слуги Сумрака. Воюют со всеми, кроме разбойников. */
+  greys(list: UnitId[], x: number, z: number, name = 'Серый плащ'): Unit[] { const us = this.squad(BANDIT, list, x, z); for (const u of us) if (u.type !== 'bandit') u.def = { ...u.def, name: `${name}: ${u.def.name.toLowerCase()}` }; else u.def = { ...u.def, name, desc: 'Слуга Сумрака.' }; return us; }
+  /** Отряд врага выходит из темноты и идёт к цели. */
+  strike(list: UnitId[], to: Spot | undefined, say?: string, who: Who = this.def.hero ?? 'elder', from?: Spot): Unit[] { const c = this.w.castle(0), goal = to ?? c ?? this.units(() => true)[0]; if (!goal) return []; const at = from ?? this.ambush(goal), us = this.greys(list, at.x, at.z); this.raid(us, undefined, to); if (say) this.say(who, say, goal); else this.w.events.push({ t: 'attacked', x: goal.x, z: goal.z, owner: 0 }); return us; }
+  /** Именной враг: здоровье и урон задаёт сценарий. */
+  boss(type: UnitId, name: string, desc: string, x: number, z: number, hp: number, atk: number): Unit { const [u] = this.squad(BANDIT, [type], x, z); u.def = { ...u.def, name, desc, atk }; u.hp = u.maxHp = Math.round(hp * this.force); return u; }
+  /** Деревушка: несколько домов вокруг точки. */
+  hamlet(p: Spot, n = 3, owner = 0) { const out: Building[] = []; for (let i = 0; i < n; i++) { const a = (i / n) * 6.283 + 0.6, b = this.put('house', owner, p.x + Math.cos(a) * 5 - 1, p.z + Math.sin(a) * 5 - 1); if (b) out.push(b); } this.w.recount(); return out; }
+  private few = 0;
+  /** Сколько нападающих ещё в строю. Последние трое через сорок секунд разбегаются, чтобы игрок не искал их по кустам. */
+  standing(us: Unit[]) { const l = us.filter((u) => !u.dead); this.few = l.length && l.length < 4 && !l.some((u) => u.maxHp > 500) ? this.few + 0.5 : 0; if (this.few < 40) return l.length; for (const u of l) this.w.leave(u); return 0; }
+  /** Памятное место: стоит ничьим, разрушить его нельзя. */
+  landmark(type: BuildingId, p: Spot, name: string, desc: string): Building | null { const b = this.put(type, NEUTRAL, p.x - 1, p.z - 1); if (b) b.def = { ...b.def, name, desc }; return b; }
+  /** Лагерь серых плащей с охраной. */
+  lair(p: Spot, guards: UnitId[], name = 'Лагерь серых плащей', tower = false): { b: Building; us: Unit[]; x: number; z: number } { const b = this.put('camp', BANDIT, p.x - 1, p.z - 1)!; b.def = { ...b.def, name }; if (tower) this.put('tower', BANDIT, p.x + 3, p.z - 3); const us = this.greys(guards, b.x + 2.5, b.z + 2.5); for (const u of us) u.camp = b.id; return { b, us, x: b.x, z: b.z }; }
   /** Уже обжитая деревня: дома, лесопилка и лишние крестьяне. */
   settle(workers: number, houses: number, extra: BuildingId[], owner = 0) {
     const c = this.w.castle(owner)!; for (let i = 0; i < houses; i++) this.put('house', owner, c.x - 4 + i * 4, c.z - 8, 0);
@@ -116,7 +166,6 @@ export class Mission {
   }
 }
 
-const many = (id: UnitId, k: number): UnitId[] => Array(Math.max(0, Math.round(k))).fill(id);
 
 // ---------- Миссия 1 ----------
 function ashes(m: Mission): Script {
