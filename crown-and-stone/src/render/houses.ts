@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { hash2 } from '../sim/rng';
 import { Assets, mergeGeos, paint } from './assets';
 import { C3, STONE, box, prism, slab } from './models';
-import { hutGeo } from './huts';
+import { ROOFS, hutGeo } from './huts';
 import { LAND } from './land';
 import { Kit } from './kit';
 import { homeTop } from './splendor';
@@ -12,22 +12,20 @@ const TIMBER: C3 = [0.44, 0.29, 0.19], DARK: C3 = [0.29, 0.2, 0.14], GLASS: C3 =
 /** Штукатурка: светлые спокойные тона, чтобы цвет игрока на крыше оставался главным. */
 const PLASTER: C3[] = [[0.95, 0.9, 0.8], [0.94, 0.82, 0.62], [0.93, 0.76, 0.66], [0.84, 0.9, 0.93], [0.86, 0.91, 0.77], [0.95, 0.95, 0.92], [0.9, 0.8, 0.72]];
 const SHUTTER: C3[] = [[0.28, 0.46, 0.34], [0.26, 0.38, 0.55], [0.62, 0.24, 0.2], [0.5, 0.32, 0.2], [0.72, 0.56, 0.26]];
-/** Черепица: цвет игрока, но у каждого дома свой оттенок. Последнее число задаёт долю цвета игрока. */
-const ROOF: [C3, number][] = [[[1, 1, 1], 1], [[0.76, 0.76, 0.76], 1], [[0.74, 0.62, 0.52], 0.555], [[0.66, 0.74, 0.78], 0.52]];
 const BLOOM: C3[] = [[0.86, 0.3, 0.32], [0.95, 0.75, 0.3], [0.9, 0.62, 0.8]];
 
 type Frame = 'plain' | 'posts' | 'cross' | 'dense';
 /** gable: щипец на улицу, иначе на улицу смотрит скат. */
-interface Form { gable: boolean; h1: number; h2: number; jetty: number; rise: number; stone: boolean; frame: Frame; w: number; d: number; dormer: number; porch: boolean; oriel: boolean; roof: number }
+interface Form { gable: boolean; h1: number; h2: number; jetty: number; rise: number; stone: boolean; frame: Frame; w: number; d: number; dormer: number; porch: boolean; oriel: boolean }
 const FORMS: Form[] = [
-  { gable: true, h1: 0.62, h2: 0.52, jetty: 0.09, rise: 0.85, stone: true, frame: 'cross', w: 0.76, d: 0.78, dormer: 0, porch: false, oriel: false, roof: 0 },
-  { gable: false, h1: 0.72, h2: 0, jetty: 0, rise: 0.82, stone: false, frame: 'posts', w: 0.86, d: 0.7, dormer: 1, porch: true, oriel: false, roof: 1 },
-  { gable: false, h1: 0.6, h2: 0.55, jetty: 0.08, rise: 0.66, stone: false, frame: 'dense', w: 0.82, d: 0.7, dormer: 0, porch: false, oriel: true, roof: 2 },
-  { gable: true, h1: 0.74, h2: 0.2, jetty: 0, rise: 0.98, stone: false, frame: 'plain', w: 0.8, d: 0.8, dormer: 0, porch: true, oriel: false, roof: 3 },
-  { gable: true, h1: 0.6, h2: 0.78, jetty: 0.1, rise: 0.8, stone: true, frame: 'dense', w: 0.7, d: 0.74, dormer: 0, porch: false, oriel: true, roof: 1 },
-  { gable: false, h1: 0.64, h2: 0.3, jetty: 0, rise: 0.8, stone: true, frame: 'plain', w: 0.84, d: 0.72, dormer: 2, porch: false, oriel: false, roof: 0 },
-  { gable: false, h1: 0.66, h2: 0.62, jetty: 0.07, rise: 0.6, stone: true, frame: 'cross', w: 0.8, d: 0.68, dormer: 1, porch: true, oriel: false, roof: 3 },
-  { gable: true, h1: 0.8, h2: 0, jetty: 0, rise: 0.78, stone: false, frame: 'cross', w: 0.84, d: 0.76, dormer: 0, porch: true, oriel: false, roof: 2 },
+  { gable: true, h1: 0.62, h2: 0.52, jetty: 0.09, rise: 0.85, stone: true, frame: 'cross', w: 0.76, d: 0.78, dormer: 0, porch: false, oriel: false },
+  { gable: false, h1: 0.72, h2: 0, jetty: 0, rise: 0.82, stone: false, frame: 'posts', w: 0.86, d: 0.7, dormer: 1, porch: true, oriel: false },
+  { gable: false, h1: 0.6, h2: 0.55, jetty: 0.08, rise: 0.66, stone: false, frame: 'dense', w: 0.82, d: 0.7, dormer: 0, porch: false, oriel: true },
+  { gable: true, h1: 0.74, h2: 0.2, jetty: 0, rise: 0.98, stone: false, frame: 'plain', w: 0.8, d: 0.8, dormer: 0, porch: true, oriel: false },
+  { gable: true, h1: 0.6, h2: 0.78, jetty: 0.1, rise: 0.8, stone: true, frame: 'dense', w: 0.7, d: 0.74, dormer: 0, porch: false, oriel: true },
+  { gable: false, h1: 0.64, h2: 0.3, jetty: 0, rise: 0.8, stone: true, frame: 'plain', w: 0.84, d: 0.72, dormer: 2, porch: false, oriel: false },
+  { gable: false, h1: 0.66, h2: 0.62, jetty: 0.07, rise: 0.6, stone: true, frame: 'cross', w: 0.8, d: 0.68, dormer: 1, porch: true, oriel: false },
+  { gable: true, h1: 0.8, h2: 0, jetty: 0, rise: 0.78, stone: false, frame: 'cross', w: 0.84, d: 0.76, dormer: 0, porch: true, oriel: false },
 ];
 /** Дом для значка постройки. */
 export const ICON_HOUSE: HousePlan = { form: 0, wall: 0, seed: 4, side: 0, left: false, right: false, back: false, front: false, leftAt: 0, rightAt: 0, row: 0 };
@@ -37,7 +35,7 @@ export const houseKey = (p: HousePlan, lvl: number) => [LAND.id, p.form, p.wall,
 
 /** Дом фасадом к +z. С пристроенной стороны стена и крыша доходят до границы участка, поэтому соседние дома стоят вплотную. */
 export function houseGeo(p: HousePlan, lvl = 1): House {
-  const key = houseKey(p, lvl), old = cache.get(key); if (old) return old; if (LAND.id !== 'valley') return keep(key, hutGeo(p, lvl)); const f = FORMS[p.form], r = (k: number) => hash2(p.seed, k, 5), L: THREE.BufferGeometry[] = [], wall = PLASTER[p.wall], shut = SHUTTER[(r(1) * SHUTTER.length) | 0], [roofC, roofT] = ROOF[(f.roof + (r(2) > 0.6 ? 1 : 0)) % ROOF.length];
+  const key = houseKey(p, lvl), old = cache.get(key); if (old) return old; if (LAND.id !== 'valley') return keep(key, hutGeo(p, lvl)); const f = FORMS[p.form], r = (k: number) => hash2(p.seed, k, 5), L: THREE.BufferGeometry[] = [], wall = PLASTER[p.wall], shut = SHUTTER[p.wall % SHUTTER.length], [roofC, roofT] = ROOFS[p.wall];
   const flip = r(3) > 0.5 ? 1 : -1, E = 0.995, x0 = p.left ? -E : -f.w, x1 = p.right ? E : f.w, z0 = p.back ? -E : -f.d + 0.04, z1 = p.front ? E : f.d - 0.08 + r(4) * 0.05, cx = (x0 + x1) / 2, hw = (x1 - x0) / 2;
   // уровни прибавляют дому высоты
   const grow = (lvl - 1) * 0.13, h1 = f.h1 + r(5) * 0.06, h2 = f.h2 || grow ? f.h2 + grow + r(6) * 0.08 : 0, H = h1 + h2, stone = f.stone || lvl > 2, jet = h2 > 0.4 && !p.front ? f.jetty : 0, zf = z1 + jet, cz = (z0 + zf) / 2, hd = (zf - z0) / 2;
