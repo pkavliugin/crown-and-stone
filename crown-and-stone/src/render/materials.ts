@@ -7,7 +7,7 @@ export const LITE = { on: false };
 export const liteDefine = () => (LITE.on ? '#define LITE\n' : '');
 /** Общие для всех материалов uniform-переменные. */
 export const G = {
-  uTime: { value: 0 }, uFow: { value: null as THREE.Texture | null }, uN: { value: 128 }, uSnow: { value: 0 }, uFowOn: { value: 1 }, uHeight: { value: null as THREE.Texture | null }, uGround: { value: null as THREE.Texture | null },
+  uTime: { value: 0 }, uFow: { value: null as THREE.Texture | null }, uN: { value: 128 }, uSnow: { value: 0 }, /** Свежий снег на земле мирной игры. */ uFall: { value: 0 }, uFowOn: { value: 1 }, uHeight: { value: null as THREE.Texture | null }, uGround: { value: null as THREE.Texture | null },
   uSun: { value: new THREE.Vector3(0.5, 0.8, 0.3) }, uCloud: { value: 0.22 }, uMoss: { value: 1 },
   /** Пятна света от огней; сила ламп, мерцание костров и темнота; во сколько раз темнее днём и ночью то, что считает свет само. */
   uLit: { value: null as THREE.Texture | null }, uNight: { value: new THREE.Vector3(0, 1, 0) }, uAmb: { value: new THREE.Vector3(1, 1, 1) },

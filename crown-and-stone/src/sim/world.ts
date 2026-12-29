@@ -15,6 +15,7 @@ import { CALM, MONUMENTS, MOOD_STEP, TAX, TAXES, TAX_AGE, TAX_EVERY, clampMood, 
 import { CHAMPS, Card, ChampId, ChampState, GROW, HERO, LESSON, Need, SkillId, XP, addXp, isChamp, learnSkill, levelOf, needsOf, newChamp, skillInfo, whyNotLearn } from './heroes';
 import { FLARE, Flare, GLOW, GLOW_LEVEL, FIRE_LEVEL, LANTERNS, Lamp, NIGHT_BLUR, WARM } from './light';
 import { CARAVAN, Peace } from './peace';
+import { Trials } from './trials';
 import { COZY, Comfort, HOMES, ROAD, buryRoad, comfort, cosy, shopCoin } from './roads';
 import { Line, Mission, MissionStart, missionDef } from './campaign';
 
@@ -89,14 +90,14 @@ export type GameEvent =
   | { t: 'trained'; u: Unit } | { t: 'tech'; id: TechId; owner: number } | { t: 'attacked'; x: number; z: number; owner: number } | { t: 'loot'; x: number; z: number; owner: number; text: string }
   | { t: 'deposit'; x: number; z: number; owner: number; res: Res; n: number } | { t: 'defeat'; owner: number } | { t: 'end'; win: boolean } | { t: 'placed'; b: Building }
   | { t: 'spotted'; n: ResNode } | { t: 'find'; id: FindId; owner: number; x: number; z: number } | { t: 'lore'; b: Building } | { t: 'skill'; u: Unit }
-  | { t: 'beasts'; u: Unit } | { t: 'growl'; u: Unit } | { t: 'herd'; u: Unit } | { t: 'scent'; x: number; z: number; what: 'chest' | 'camp' } | { t: 'rush'; x: number; z: number } | { t: 'tamed'; u: Unit; owner: number } | { t: 'penned'; b: Building; id: BeastId } | { t: 'note'; owner: number; text: string } | { t: 'blaze'; x: number; z: number } | { t: 'boarded'; u: Unit; ship: Unit } | { t: 'drowned'; ship: Unit; n: number }
+  | { t: 'trial'; k: 'omen' | 'bad' | 'good' | 'raid' | 'won'; text: string; x?: number; z?: number } | { t: 'beasts'; u: Unit } | { t: 'growl'; u: Unit } | { t: 'herd'; u: Unit } | { t: 'scent'; x: number; z: number; what: 'chest' | 'camp' } | { t: 'rush'; x: number; z: number } | { t: 'tamed'; u: Unit; owner: number } | { t: 'penned'; b: Building; id: BeastId } | { t: 'note'; owner: number; text: string } | { t: 'blaze'; x: number; z: number } | { t: 'boarded'; u: Unit; ship: Unit } | { t: 'drowned'; ship: Unit; n: number }
   | { t: 'levelup'; owner: number; id: ChampId; lvl: number } | { t: 'learned'; owner: number; id: SkillId } | { t: 'month'; u: Unit } | { t: 'saved'; u: Unit } | { t: 'bite'; from: Unit; to: Unit } | { t: 'tuned'; b: Building }
   /** Огненная стрела полетела освещать место. */ | { t: 'flare'; b: Building; f: Flare }
   /** Наступили новые сутки; month: вместе с ними новый месяц. */ | { t: 'day'; date: GameDate; month: boolean }
   /** Новости вольных городов в мирной игре. */ | { t: 'town'; id: number; k: 'met' | 'ask' | 'late' | 'thanks' | 'ready' | 'pact' | 'union' | 'fair' | 'dry'; text: string } /** Дела своего города: мастерские, ярмарка, путешествия. */ | { t: 'craft'; k: 'feast' | 'end' | 'back' | 'full'; text: string; b?: Building }
   | { t: 'talk'; line: Line } | { t: 'goal'; text: string; ok: boolean };
 
-export interface GameOptions { map: string; seed: number; opponents: number; difficulty: Difficulty; humanAi?: boolean; mission?: MissionStart; /** Размер карты; размер в миссии задаёт её описание (wide). */ size?: MapSize; /** Мирная игра: сколько на карте вольных городов. Соперников, разбойников и сражений нет. */ peace?: number; /** Главный герой игрока. В миссии его выводит сам сценарий через addHero. */ champ?: ChampState }
+export interface GameOptions { map: string; seed: number; opponents: number; difficulty: Difficulty; humanAi?: boolean; mission?: MissionStart; /** Размер карты; размер в миссии задаёт её описание (wide). */ size?: MapSize; /** Мирная игра с испытаниями: набеги, хищники, непогода. */ trials?: boolean; /** Мирная игра: сколько на карте вольных городов. Соперников, разбойников и сражений нет. */ peace?: number; /** Главный герой игрока. В миссии его выводит сам сценарий через addHero. */ champ?: ChampState }
 
 export class World {
   readonly map: MapData; readonly n: number; rng: Rng; readonly pf: PathFinder;
@@ -112,7 +113,7 @@ export class World {
   /** Меняется, когда меняется набор объектов на земле. */
   groundVersion = 0;
   /** Дороги: номер владельца плюс один, 0 нет дороги. */ readonly roads: Uint8Array; roadCount = 0; roadVersion = 0;
-  events: GameEvent[] = []; over: null | 'win' | 'lose' = null; mission: Mission | null = null; /** Вольные города мирной игры. */ peace: Peace | null = null;
+  events: GameEvent[] = []; over: null | 'win' | 'lose' = null; mission: Mission | null = null; /** Вольные города мирной игры. */ peace: Peace | null = null; /** Испытания мирной игры: набеги, звери, непогода. */ trials: Trials | null = null;
   /** Места находок и свитки, из которых игрок должен выбрать один. */
   sites: ResNode[] = []; offer: LoreId[] | null = null;
   /** Дым Антона, места, открытые картами Ярославы, и сами карты, пока игрок выбирает. */
@@ -133,7 +134,7 @@ export class World {
       for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.283; this.addUnit('worker', p, s.x + 0.5 + Math.cos(a) * 4, s.z + 0.5 + Math.sin(a) * 4); }
       if (isAi) this.players[p].ai = new Ai(this, p, diff);
     }
-    if (opt.peace && !opt.mission) this.peace = new Peace(this, opt.peace); else if (opt.mission) { this.mission = new Mission(this, opt.mission); /* пока порт закрыт, рыба и купцы только сбивали бы с толку */ if (this.locked(0, 'port')) for (const q of this.nodes.filter((k) => NODES[k.type].sea)) this.removeNode(q); } else for (const c of this.map.camps) { const b = this.addBuilding('camp', BANDIT, c.x, c.z, true); for (let i = 0; i < 4; i++) { const a = (i / 4) * 6.283 + 0.7; const u = this.addUnit('bandit', BANDIT, c.x + 1.5 + Math.cos(a) * 2.6, c.z + 1.5 + Math.sin(a) * 2.6); u.camp = b.id; } }
+    if (opt.peace && !opt.mission) { this.peace = new Peace(this, opt.peace); if (opt.trials) this.trials = new Trials(this); } else if (opt.mission) { this.mission = new Mission(this, opt.mission); /* пока порт закрыт, рыба и купцы только сбивали бы с толку */ if (this.locked(0, 'port')) for (const q of this.nodes.filter((k) => NODES[k.type].sea)) this.removeNode(q); } else for (const c of this.map.camps) { const b = this.addBuilding('camp', BANDIT, c.x, c.z, true); for (let i = 0; i < 4; i++) { const a = (i / 4) * 6.283 + 0.7; const u = this.addUnit('bandit', BANDIT, c.x + 1.5 + Math.cos(a) * 2.6, c.z + 1.5 + Math.sin(a) * 2.6); u.camp = b.id; } }
     if (!opt.mission) { this.placeSites(); this.placeBeasts(); this.placeHerds(); if (opt.champ) { const s = this.map.starts[0]; this.addHero(0, { ...opt.champ, skills: [...opt.champ.skills] }, s.x + 0.5, s.z + 5); } }
     this.recount(); this.updateFog();
   }
@@ -222,7 +223,9 @@ export class World {
   private team = [0, 1, 2, 3, 4, 5, 6, NEUTRAL, BANDIT, BANDIT];
   ally(a: number, b: number) { this.team[a] = this.team[b]; }
   friends(a: number, b: number) { return this.team[a] === this.team[b]; }
-  hostile(a: number, b: number) { return !this.peace && a !== NEUTRAL && b !== NEUTRAL && a !== HERD && b !== HERD && this.team[a] !== this.team[b]; }
+  /** Мир без испытаний: драться не с кем. */
+  get quiet() { return !!this.peace && !this.trials; }
+  hostile(a: number, b: number) { return !this.quiet && a !== NEUTRAL && b !== NEUTRAL && a !== HERD && b !== HERD && this.team[a] !== this.team[b]; }
   canAfford(p: number, c: Cost, k = 1) { const r = this.players[p].res; return RES.every((q) => r[q] >= (c[q] ?? 0) * k); }
   /** Заплатить из казны, если хватает. */
   spendOn(p: number, c: Cost): boolean { if (!this.canAfford(p, c)) return false; this.pay(p, c); return true; }
@@ -410,7 +413,7 @@ export class World {
     if (this.tickNo % 20 === 0) for (const q of this.nodes) if (q.type === 'fish' && q.amount < q.max) q.amount = Math.min(q.max, q.amount + FISH.regrow);
     this.updateProjectiles(); if (this.tickNo % 5 === 0) { this.updateFog(); this.updateSites(); } if (this.tickNo % 10 === 0) this.updateLore(); if (this.tickNo % 10 === 0) this.updateChamps(); if (this.tickNo % 10 === 0) this.recount();
     if (!this.over) for (const p of this.players) if (p.ai && !p.defeated) p.ai.update();
-    if (this.mission && this.tickNo % 10 === 0) this.mission.update(); if (this.peace && this.tickNo % 20 === 0) this.peace.update();
+    if (this.mission && this.tickNo % 10 === 0) this.mission.update(); if (this.peace && this.tickNo % 20 === 0) { this.peace.update(); this.trials?.update(); }
   }
   private buildGrid() { this.grid.clear(); for (const u of this.units) { const k = ((u.z / 4) | 0) * 1000 + ((u.x / 4) | 0); const a = this.grid.get(k); if (a) a.push(u); else this.grid.set(k, [u]); } }
   near(x: number, z: number, r: number, fn: (u: Unit) => void) { const x0 = Math.max(0, ((x - r) / 4) | 0), x1 = ((x + r) / 4) | 0, z0 = Math.max(0, ((z - r) / 4) | 0), z1 = ((z + r) / 4) | 0; for (let j = z0; j <= z1; j++) for (let i = x0; i <= x1; i++) { const a = this.grid.get(j * 1000 + i); if (a) for (const u of a) if (!u.dead) fn(u); } }
@@ -837,7 +840,7 @@ export class World {
     const taken = [...this.buildings.filter((b) => b.type === 'camp')], open = this.wilds(), order = new Rng(this.opt.seed ^ 0x517e), kinds = [...SITES];
     for (let i = kinds.length - 1; i > 0; i--) { const j = order.int(0, i); [kinds[i], kinds[j]] = [kinds[j], kinds[i]]; }
     const spots = siteSpots(this.n, open, this.map.starts.slice(0, this.players.length), taken, kinds.map((k) => NODES[k].size), this.opt.seed, !!this.map.info.isles); const easy = this.opt.difficulty === 'novice' || this.opt.difficulty === 'easy';
-    spots.forEach((p, i) => this.addSite(kinds[i], p.x, p.z, kinds[i] === 'altar' || this.peace ? 0 : easy ? 3 : 4));
+    spots.forEach((p, i) => this.addSite(kinds[i], p.x, p.z, kinds[i] === 'altar' || this.quiet ? 0 : easy ? 3 : 4));
   }
   /** Клетки, где может ждать что-то интересное. На архипелаге это и свой остров, и ничьи, но не чужие. */
   private wilds() { const foe = new Set(this.map.info.isles ? this.map.starts.slice(1, this.players.length).map((s) => this.landAt(s.x, s.z)) : []); return (c: number) => this.pass[c] === 1 && !this.occ[c] && !foe.has(this.land[c]); }
@@ -852,7 +855,7 @@ export class World {
     const p = this.players[0]; if (!p || p.ai || p.defeated) return;
     for (const q of this.sites) {
       if (q.amount < 1) continue; let any = false, own = false, foe = false; const R = CAPTURE.clear + q.size / 2;
-      this.near(q.x, q.z, R, (u) => { const d = this.rectDist(u.x, u.z, q); if (u.def.naval) return; if (u.owner !== 0) { foe ||= this.hostile(0, u.owner) && Math.hypot(u.x - q.x, u.z - q.z) < R; return; } if (d < 1.6) any = true; if (d < CAPTURE.near && (this.peace || this.fights(u))) own = true; });
+      this.near(q.x, q.z, R, (u) => { const d = this.rectDist(u.x, u.z, q); if (u.def.naval) return; if (u.owner !== 0) { foe ||= this.hostile(0, u.owner) && Math.hypot(u.x - q.x, u.z - q.z) < R; return; } if (d < 1.6) any = true; if (d < CAPTURE.near && (this.quiet || this.fights(u))) own = true; });
       if (q.type === 'altar') { if (any) this.open(q); continue; }
       if (own && !foe) { q.held += DT * 5; if (q.held >= CAPTURE.time) this.open(q); } else q.held = Math.max(0, q.held - DT * 5);
     }
