@@ -11,7 +11,8 @@ export type BuildingId =
   | 'castle' | 'house' | 'lumbermill' | 'mine' | 'windmill' | 'farm' | 'barracks' | 'archery' | 'stables'
   | 'workshop' | 'blacksmith' | 'market' | 'church' | 'tavern' | 'tower' | 'wall' | 'gate' | 'camp'
   | 'granary' | 'port' | 'shipyard' | 'townhall' | 'academy' | 'outpost' | 'nomads' | 'kennel'
-  | 'fountain' | 'masters' | 'column' | 'school' | 'bonfire';
+  | 'fountain' | 'masters' | 'column' | 'school' | 'bonfire'
+  | 'manor' | 'shop' | 'park' | 'well';
 export type TechId =
   | 'age2' | 'age3' | 'saws' | 'picks' | 'plough' | 'blades1' | 'blades2' | 'armor1' | 'armor2' | 'arrows1' | 'arrows2' | 'masonry'
   | 'barrows' | 'maps' | 'march' | 'architect' | 'treasury' | 'militia1' | 'militia2' | 'slings'
@@ -72,8 +73,8 @@ export const UNITS: Record<UnitId, UnitDef> = {
 };
 
 /** Вкладки стройки. */
-export type Group = 'eco' | 'city' | 'war';
-export const GROUPS: [Group, string][] = [['eco', 'Хозяйство'], ['city', 'Город'], ['war', 'Война']];
+export type Group = 'eco' | 'city' | 'home' | 'war';
+export const GROUPS: [Group, string][] = [['eco', 'Хозяйство'], ['city', 'Город'], ['home', 'Улицы'], ['war', 'Война']];
 export interface BuildingDef {
   id: BuildingId; name: string; desc: string; size: number; hp: number; cost: Cost; time: number; age: number; key: string; sight: number;
   pop?: number; drop?: Res[]; trains?: UnitId[]; techs?: TechId[]; atk?: number; range?: number; arrows?: number; cooldown?: number; group: Group;
@@ -104,6 +105,10 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
   column: B({ id: 'column', name: 'Колонна победы', desc: 'Воины обучаются на 15% быстрее, настроение +8. Нужна одна.', size: 2, hp: 800, cost: { stone: 260, gold: 150 }, time: 40, age: 3, key: 'X', sight: 7, needs: ['barracks'], group: 'city', mood: 0.08, drill: 0.15 }),
   school: B({ id: 'school', name: 'Школа героя', desc: 'Здесь ваш герой учится навыкам своих веток. Очки навыков даёт опыт: герой получает его в боях рядом с собой, за стройку, науки и находки.', size: 3, hp: 900, cost: { wood: 120, stone: 60 }, time: 30, age: 1, key: 'C', sight: 7, needs: ['house'], group: 'city' }),
   bonfire: B({ id: 'bonfire', name: 'Костёр', desc: 'Ночью освещает всё вокруг: врага на свету видно издалека. Раненые у огня понемногу поправляются, дикие звери обходят его стороной.', size: 1, hp: 150, cost: { wood: 25 }, time: 5, age: 1, key: 'V', sight: 6, group: 'city' }),
+  shop: B({ id: 'shop', name: 'Лавка', desc: 'Дом с лавкой внизу. Раз в 10 секунд приносит 1 золота и ещё по 1 с каждых двух домов, для которых она ближайшая, всего до 5.', size: 2, hp: 500, cost: { wood: 80, stone: 30 }, time: 18, age: 2, key: 'E', sight: 6, needs: ['house'], group: 'home', coin: 1 }),
+  manor: B({ id: 'manor', name: 'Особняк', desc: 'Большой дом с садом: +20 к пределу населения. Уютный особняк даёт ещё 4 места.', size: 3, hp: 900, cost: { wood: 110, stone: 60 }, time: 30, age: 2, key: 'A', sight: 7, pop: 20, needs: ['market'], group: 'home' }),
+  park: B({ id: 'park', name: 'Сквер', desc: 'Деревья, клумбы и скамейки. Дома в 9 клетках вокруг получают зелень, это часть уюта.', size: 2, hp: 200, cost: { wood: 40 }, time: 10, age: 1, key: 'S', sight: 4, needs: ['house'], group: 'home' }),
+  well: B({ id: 'well', name: 'Колодец', desc: 'Вода рядом с домом. Для уюта нужен колодец, лавка, рынок, таверна или церковь в 9 клетках.', size: 1, hp: 200, cost: { stone: 25 }, time: 8, age: 1, key: 'D', sight: 4, needs: ['house'], group: 'home' }),
   barracks: B({ id: 'barracks', name: 'Казарма', desc: 'Обучает копейщиков и мечников.', size: 4, hp: 1200, cost: { wood: 150 }, time: 34, age: 1, key: 'Q', sight: 8, trains: ['spearman', 'swordsman'], needs: ['house'], techs: ['pikes', 'shields'], group: 'war' }),
   archery: B({ id: 'archery', name: 'Стрельбище', desc: 'Обучает лучников.', size: 4, hp: 1000, cost: { wood: 150, stone: 30 }, time: 36, age: 1, key: 'W', sight: 8, trains: ['archer'], needs: ['barracks'], techs: ['quivers', 'gambeson'], group: 'war' }),
   stables: B({ id: 'stables', name: 'Конюшня', desc: 'Обучает конных рыцарей.', size: 4, hp: 1000, cost: { wood: 180, stone: 60 }, time: 44, age: 2, key: 'E', sight: 8, trains: ['cavalry'], needs: ['barracks'], techs: ['horseshoes', 'lances'], group: 'war' }),
