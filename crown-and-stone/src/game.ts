@@ -71,12 +71,12 @@ export class Game {
     this.w = new World(c); this.view = new View(this.w, assets, canvas, c.quality); if (innerWidth < innerHeight) this.view.zoom(1.5); /* на вертикальном экране отодвигаем камеру */ this.hud = new Hud(this, ui, this.view.icons()); this.boxEl = el('div', 'box'); this.boxEl.style.display = 'none'; ui.append(this.boxEl); this.bind(); if (this.w.mission) { this.quest = -1; this.talk = new Talk(ui, (x, z) => this.view.focus(x, z)); } else this.showQuest(); this.sound.play('horn'); this.hud.toast(this.w.mission?.def.title ?? this.w.map.info.name, 'big', 3500);
   }
   start() {
-    this.last = performance.now(); let slow = 0, seen = 0;
+    this.last = performance.now(); let slow = 0, seen = 0, calm = 0, wait = 20;
     const loop = (t: number) => {
       const ms = t - this.last; this.last = t;
       try { this.frame(Math.min(0.1, ms / 1000)); } catch (e) { this.onCrash(e); return; }
       // первые кадры уходят на подготовку шейдеров, скрытая вкладка тоже не в счёт
-      if (++seen > 20 && ms < 2000) { slow = ms > 40 ? slow + 1 : Math.max(0, slow - 1); if (slow > 25) { slow = 0; seen = 0; this.view.ease(); } }
+      if (++seen > 20 && ms < 2000) { slow = ms > 40 ? slow + 1 : Math.max(0, slow - 1); if (slow > 25) { slow = 0; seen = 0; calm = 0; if (this.view.ease()) wait *= 2; } /* короткая заминка не должна портить картинку до конца партии */ calm = ms < 20 ? calm + ms / 1000 : Math.max(0, calm - 0.5); if (calm > wait) { calm = 0; seen = 0; this.view.restore(); } }
       this.raf = requestAnimationFrame(loop);
     };
     this.canvas.addEventListener('webglcontextlost', () => { cancelAnimationFrame(this.raf); this.onCrash(new Error('WebGL context lost')); }, { signal: this.ab.signal });

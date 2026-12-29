@@ -36,7 +36,7 @@ import { detailTexture } from './textures';
 import { SHAPES, Wood, treeGeo, woodAt } from './trees';
 
 export type Quality = 'low' | 'medium' | 'high';
-const Q = { low: { pr: 1, sh: 1024, ao: false, bloom: false, ms: 0, grass: 0.35 }, medium: { pr: 1.25, sh: 2048, ao: true, bloom: true, ms: 4, grass: 0.7 }, high: { pr: 2, sh: 4096, ao: true, bloom: true, ms: 4, grass: 1 } };
+const Q = { low: { pr: 1.5, sh: 1024, ao: false, bloom: false, ms: 0, grass: 0.35 }, medium: { pr: 1.5, sh: 2048, ao: true, bloom: true, ms: 4, grass: 0.7 }, high: { pr: 2, sh: 4096, ao: true, bloom: true, ms: 4, grass: 1 } };
 /** Каждый второй-третий олень с рогами. */
 const stag = (id: number) => id % 5 < 2;
 export const teamColor = (o: number) => new THREE.Color(PLAYER_COLORS[o]?.hex ?? (o === BANDIT ? 0x6b4a3a : o === WILD ? 0x8a6a3c : o === NEUTRAL || o === HERD ? 0xdccfae : 0x777777));
@@ -69,7 +69,7 @@ export class View {
   private farm: { soil: THREE.BufferGeometry; wheat: THREE.BufferGeometry }; private post2: THREE.BufferGeometry; private windMat: THREE.Material; private leafMat: THREE.Material; private leafDepth: THREE.Material; private ghost: THREE.Group | null = null; private ghostKey = ''; private ghostMat: [THREE.Material, THREE.Material]; markers: Marker[] = []; private frustum = new THREE.Frustum(); readonly q: (typeof Q)[Quality]; private wallShape = -1; flash = 0;
 
   constructor(readonly w: World, readonly assets: Assets, canvas: HTMLCanvasElement, quality: Quality) {
-    this.q = Q[quality]; LITE.on = quality === 'low'; detailTexture().anisotropy = quality === 'low' ? 1 : 4; const r = (this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false })); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.NoToneMapping; r.outputColorSpace = THREE.LinearSRGBColorSpace; r.setPixelRatio(Math.min(devicePixelRatio || 1, this.q.pr));
+    this.q = Q[quality]; LITE.on = quality === 'low'; detailTexture().anisotropy = quality === 'low' ? 1 : 8; const r = (this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false })); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.NoToneMapping; r.outputColorSpace = THREE.LinearSRGBColorSpace; r.setPixelRatio(this.sharp = this.ratio(quality));
     this.post = new Post(r); this.post.aoOn = this.q.ao; this.post.bloomOn = this.q.bloom; this.post.samples = this.q.ms; const n = w.n; G.uFowOn.value = 1; LAND.id = landOf(w.map.info);
     this.fow = new Uint8Array(n * n * 2); this.fowF = new Float32Array(n * n * 2); this.fowTex = new THREE.DataTexture(this.fow, n, n, THREE.RGFormat); this.fowTex.minFilter = this.fowTex.magFilter = THREE.LinearFilter; this.fowTex.unpackAlignment = 1; G.uFow.value = this.fowTex;
     this.terrain = new Terrain(w, this.q.grass, (this.streets = new Streets(w))); this.scene.add(this.terrain.group); const l = this.terrain.look; this.scene.background = new THREE.Color(0x05070b);
@@ -89,11 +89,16 @@ export class View {
     this.barB = new THREE.Mesh(bg, new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, uniforms: { uV: { value: new THREE.Vector2(1, 1) } }, vertexShader: 'attribute vec4 iA; attribute vec4 iC; varying vec4 vC; varying vec2 vU; uniform vec2 uV; varying float vW; void main(){ vec4 p=projectionMatrix*viewMatrix*vec4(iA.xyz,1.); vec2 px=vec2(iA.w,5.); p.xy+=(position.xy-vec2(.5,0.))*px*2./uV*p.w; gl_Position=p; vC=iC; vU=position.xy; vW=iA.w; }', fragmentShader: 'varying vec4 vC; varying vec2 vU; varying float vW; void main(){ vec2 b=vec2(1.2/vW,1.2/5.); bool e=vU.x<b.x||vU.x>1.-b.x||vU.y<b.y||vU.y>1.-b.y; vec3 c=e?vec3(.004):vU.x<vC.a?pow(vC.rgb,vec3(2.2))*(.7+.5*vU.y):vec3(.03,.015,.012); gl_FragColor=vec4(c,e?.75:.95); }' })); this.barB.frustumCulled = false; this.barB.renderOrder = 10; this.scene.add(this.barB);
     const s = w.castle(0) ?? w.map.starts[0]; this.tx = this.gx = s.x + 0.5; this.tz = this.gz = s.z + 2; this.resize();
   }
-  private eased = 0;
-  /** Кадры идут слишком медленно: ступенями снижаем нагрузку. false, если снижать больше нечего. */
-  ease(): boolean {
-    if (this.eased >= 3) return false; this.eased++; if (this.eased === 2) { this.post.aoOn = false; this.post.bloomOn = false; this.post.samples = 0; }
-    this.r.setPixelRatio(this.r.getPixelRatio() * 0.75); this.resize(); return true;
+  private eased = 0; private sharp = 1;
+  /** Во сколько раз рисуем плотнее, чем точек в окне. На обычном экране «Высокая» рисует с запасом: мелкие детали не рябят. */
+  private ratio(q: Quality) { const d = devicePixelRatio || 1, k = q === 'high' ? Math.min(2, Math.max(d, 1.5)) : Math.min(d, this.q.pr); return q === 'high' ? Math.max(Math.min(d, 1), Math.min(k, Math.sqrt(8.5e6 / Math.max(1, innerWidth * innerHeight)))) : k; }
+  /** Кадры идут слишком медленно: сначала жертвуем эффектами, чёткостью в последнюю очередь. false, если снижать больше нечего. */
+  ease(): boolean { if (this.eased >= 4) return false; this.eased++; this.applyEase(); return true; }
+  /** Кадры долго идут быстро: возвращаем одну ступень. */
+  restore(): boolean { if (!this.eased) return false; this.eased--; this.applyEase(); return true; }
+  private applyEase() {
+    const e = this.eased, one = Math.min(1, this.sharp); this.post.aoOn = this.q.ao && e < 2; this.post.bloomOn = this.q.bloom && e < 3; this.post.samples = e < 3 ? this.q.ms : 0;
+    this.r.setPixelRatio(e === 0 ? this.sharp : e < 3 ? Math.max(one, this.sharp * (e === 1 ? 0.8 : 0.7)) : e === 3 ? one : one * 0.75); this.resize();
   }
   resize() { const c = this.r.domElement, w = c.clientWidth || innerWidth, h = c.clientHeight || innerHeight; this.W = w; this.H = h; this.r.setSize(w, h, false); const pr = this.r.getPixelRatio(); this.post.resize(Math.floor(w * pr), Math.floor(h * pr)); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); (this.barB.material as THREE.ShaderMaterial).uniforms.uV.value.set(w, h); }
   dispose() { this.r.dispose(); this.r.forceContextLoss?.(); }
