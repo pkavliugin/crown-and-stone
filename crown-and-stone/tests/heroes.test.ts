@@ -61,6 +61,14 @@ describe('Ярослава', () => {
     const w = make('yaroslava'), h = hero(w); w.tick(); expect(w.monthly(h)).toBeNull(); const l = w.cards!; expect(l).toHaveLength(3); for (const q of l) expect(w.isExplored(q.x, q.z)).toBe(false); w.draw(1); expect(w.cards).toBeNull(); expect(w.isVisible(l[1].x, l[1].z)).toBe(true); expect(w.isExplored(l[0].x, l[0].z)).toBe(false); run(w, 25); expect(w.isVisible(l[1].x, l[1].z)).toBe(false); expect(w.isExplored(l[1].x, l[1].z)).toBe(true); expect(w.monthly(h)).toContain('новом месяце');
   });
   it('лишняя и счастливая карты', () => { const w = make('yaroslava', ['extra', 'far', 'luck']), h = hero(w); w.monthly(h); w.draw(0); expect(w.players[0].res.gold).toBe(9999 + 150); expect(w.monthly(h)).toBeNull(); w.draw(0); expect(w.monthly(h)).not.toBeNull(); });
+  it('карта навыков называет ровно то, чего не хватает для урока', () => {
+    for (const lvl of [0, 1, 2, 3]) for (const rich of [true, false]) for (const bonus of [0, 9]) for (const skills of [[], ['herbs'], ['herbs', 'hope']] as SkillId[][]) {
+      const w = make('vlada', [...skills]), s = w.champ(0)!, c = w.castle(0)!; s.bonus = bonus; if (!rich) w.players[0].res = { wood: 0, food: 0, stone: 0, gold: 0 };
+      const b = lvl ? w.addBuilding('school', 0, c.cx + 8, c.cz + 2, true) : undefined; if (b) b.lvl = lvl;
+      for (const br of CHAMPS.vlada.branches) for (const q of br.skills) { const l = w.lessonNeeds(0, q.id); if (s.skills.includes(q.id)) expect(l).toEqual([]); else expect(l.every((n) => n.ok), `${q.id} ${lvl} ${rich} ${bonus}`).toBe(!!b && !w.whyNotLesson(b, q.id)); }
+    }
+    const w = make('vlada', []), c = w.castle(0)!, b = w.addBuilding('school', 0, c.cx + 8, c.cz + 2, true); expect(w.teach(b, 'herbs')).toBe(true); expect(w.lessonNeeds(0, 'fame').filter((n) => !n.ok).map((n) => n.short)).toEqual(['Идёт другой урок']);
+  });
   it('«Ясный свет» освещает всё вокруг Ярославы только ночью', () => {
     const lit = (skills: SkillId[], hour: number) => { const w = make('yaroslava', skills), h = hero(w); w.setClock({ hour, hold: true, nights: true }); run(w, 1); return w.lamps.some((l) => l.at === h && l.r === HERO.shine); };
     expect(lit(['dawn'], 0)).toBe(true); expect(lit([], 0)).toBe(false); expect(lit(['dawn'], 12)).toBe(false);
