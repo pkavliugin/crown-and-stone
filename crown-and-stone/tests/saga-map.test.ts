@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { MISSIONS, SAGAS } from '../src/sim/campaign';
+import { BIO } from '../src/sim/sagas/bio';
 
 it('дороги кампаний героев связаны: каждая миссия открывается, развилки парные', () => {
   for (const s of SAGAS) {
@@ -9,3 +10,4 @@ it('дороги кампаний героев связаны: каждая ми
 });
 it('точки одной главы не стоят друг на друге', () => { for (const s of SAGAS) for (const a of s.missions) for (const b of s.missions) if (a !== b && a.at && b.at && a.act === b.act) expect(Math.hypot((a.at[0] - b.at[0]) * 14.25, (a.at[1] - b.at[1]) * 7.97), `${a.id} и ${b.id}`).toBeGreaterThan(60); });
 it('в текстах миссий нет длинных тире', () => { for (const m of [...MISSIONS, ...SAGAS.flatMap((s) => s.missions)]) expect([m.title, m.place, m.win, m.bonus, m.third, ...m.letter, ...m.goals].join(' ')).not.toMatch(/[—–]/); });
+it('у каждого героя есть справка: по строке на главу и без длинных тире', () => { for (const s of SAGAS) if (s.hero) { const b = BIO[s.hero]; expect(b.acts.length).toBe(new Set(s.missions.map((m) => m.act)).size); expect(b.story.length).toBeGreaterThan(1); expect([b.who, ...b.facts.flat(), ...b.story, ...b.acts].join(' ')).not.toMatch(/[—–]/); } });
