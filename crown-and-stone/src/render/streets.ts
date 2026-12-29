@@ -1,15 +1,18 @@
 import { BUILDINGS, BuildingId } from '../sim/defs';
 import { hash2 } from '../sim/rng';
+import { HOMES, cosy, roadSides } from '../sim/roads';
 import type { Building, World } from '../sim/world';
 
 /** Стороны света: 0 на +z, 1 на +x, 2 на −z, 3 на −x. Поворот модели равен номеру стороны, умноженному на четверть оборота. */
 export const SIDES: readonly [number, number][] = [[0, 1], [1, 0], [0, -1], [-1, 0]];
 export const FORMS = 8, WALLS = 7;
 /** Здания, которые срастаются с соседом стена к стене. */
-const SOLID = new Set<BuildingId>(['house', 'market', 'tavern', 'church', 'granary', 'blacksmith', 'barracks', 'archery', 'workshop', 'academy', 'school', 'townhall', 'lumbermill', 'windmill']);
+const SOLID = new Set<BuildingId>(['house', 'manor', 'shop', 'market', 'tavern', 'church', 'granary', 'blacksmith', 'barracks', 'archery', 'workshop', 'academy', 'school', 'townhall', 'lumbermill', 'windmill']);
 /** Дворы, памятники и вышки: стоят в ряду и смотрят на улицу, но общей стены у них нет. */
-const YARD = new Set<BuildingId>(['mine', 'stables', 'kennel', 'nomads', 'outpost', 'fountain', 'masters', 'column']);
+const YARD = new Set<BuildingId>(['mine', 'stables', 'kennel', 'nomads', 'outpost', 'fountain', 'masters', 'column', 'park', 'well']);
 const MONUMENT = new Set<BuildingId>(['fountain', 'masters', 'column']);
+/** Постройки с жилым фасадом: у каждой своя форма и свой цвет стен. */
+export const FACED = (t: BuildingId) => HOMES.has(t) || t === 'shop';
 /** Может ли здание стоять в улице. Замок, порт, поля и укрепления остаются сами по себе. */
 export const joins = (t: BuildingId) => SOLID.has(t) || YARD.has(t);
 
@@ -38,13 +41,13 @@ export class Streets {
   sync(): boolean {
     if (this.seen === this.w.groundVersion) return false; this.seen = this.w.groundVersion; const w = this.w;
     // срубленное дерево тоже меняет землю, но улицы от этого не меняются
-    let key = ''; for (const b of w.buildings) key += b.id + (b.done ? '+' : '-'); if (key === this.key) return false; this.key = key;
-    const homes = w.buildings.filter((b) => b.type === 'house'); for (const b of homes) if (!this.looks.has(b.id)) this.looks.set(b.id, this.choose(b, homes.filter((o) => this.looks.has(o.id))));
+    let key = ''; for (const b of w.buildings) key += b.id + (b.done ? '+' : '-') + (b.face ? `${b.face.form},${b.face.wall}` : '') + (b.cozy && cosy(b.cozy) ? 'c' : ''); key += 'r' + w.roadVersion; if (key === this.key) return false; this.key = key;
+    const homes = w.buildings.filter((b) => FACED(b.type)); for (const b of homes) if (!this.looks.has(b.id)) this.looks.set(b.id, this.choose(b, homes.filter((o) => this.looks.has(o.id))));
     if (this.looks.size > homes.length) { const live = new Set(homes.map((b) => b.id)); for (const id of this.looks.keys()) if (!live.has(id)) this.looks.delete(id); }
     this.lots = w.buildings.filter((b) => b.done && joins(b.type)); this.plans.clear(); for (const b of this.lots) this.plans.set(b.id, this.layout(b, this.lots)); this.pave(); this.version++; return true;
   }
   of(b: Building): LotPlan | undefined { return this.plans.get(b.id); }
-  house(b: Building): HousePlan | undefined { const p = this.plans.get(b.id), f = this.looks.get(b.id); return p && f && { ...p, ...f }; }
+  house(b: Building): HousePlan | undefined { const p = this.plans.get(b.id), f = this.looks.get(b.id); return p && f && { ...p, ...f, form: b.face?.form ?? f.form, wall: b.face?.wall ?? f.wall }; }
   /** Каким здание получится на этом месте: для призрака при стройке. */
   preview(type: BuildingId, cx: number, cz: number, owner: number): HousePlan { this.sync(); const size = BUILDINGS[type].size, me = { type, x: cx + size / 2, z: cz + size / 2, size, owner }; return { ...this.choose(me, this.w.buildings.filter((b) => this.looks.has(b.id))), ...this.layout(me, [...this.lots, me]) }; }
 
@@ -68,11 +71,13 @@ export class Streets {
   }
   private layout(b: Lot, lots: readonly Lot[]): LotPlan {
     const near = SIDES.map((_, s) => this.beside(b, s, lots)), linked = near.map((l) => l.length > 0), ew = this.chain(b, 1, lots), ns = this.chain(b, 0, lots); let side = 0; const row = Math.max(ew.length, ns.length);
+    const road = roadSides(this.w, { cx: b.x - b.size / 2, cz: b.z - b.size / 2, size: b.size, owner: b.owner });
     if (row > 1) {
       // весь ряд смотрит в одну сторону: туда, где напротив есть здания, иначе к зрителю
-      const alongX = ew.length >= ns.length, line = alongX ? ew : ns, two = alongX ? [0, 2] : [1, 3]; const score = (s: number) => line.reduce((k, o) => k + (this.beside(o, s, lots).length ? -2 : this.across(o, s, lots) ? 3 : 0), 0);
+      const alongX = ew.length >= ns.length, line = alongX ? ew : ns, two = alongX ? [0, 2] : [1, 3]; const score = (s: number) => line.reduce((k, o) => k + (this.beside(o, s, lots).length ? -2 : this.across(o, s, lots) ? 3 : 0) + (roadSides(this.w, { cx: o.x - o.size / 2, cz: o.z - o.size / 2, size: o.size, owner: o.owner })[s] ? 4 : 0), 0);
       side = score(two[1]) > score(two[0]) ? two[1] : two[0]; if (linked[side]) side = [(side + 2) % 4, 0, 1, 2, 3].find((s) => !linked[s]) ?? side;
-    } else {
+    } else if (road.some((k) => k > 0)) side = road.indexOf(Math.max(...road)); // к дороге встают лицом
+    else {
       // одиночное здание поворачивается только к улице; дома встают лицом и друг к другу
       const rows = (s: number) => lots.filter((o) => o !== b && (this.beside(o, (s + 1) % 4, lots).length || this.beside(o, (s + 3) % 4, lots).length)); side = [0, 2, 1, 3].find((s) => this.across(b, s, b.type === 'house' && s % 2 === 0 ? lots.filter((o) => o.type === 'house') : rows(s))) ?? 0;
     }
@@ -86,13 +91,16 @@ export class Streets {
     const put = (x: number, z: number, v: number) => { x = Math.floor(x); z = Math.floor(z); if (x < 1 || z < 1 || x >= n - 1 || z >= n - 1) return; const c = z * n + x; if (w.map.terrain[c]) return; const o = w.building(w.occ[c]); if (o ? !lots.has(o.id) : w.occ[c]) return; pv.set(c, Math.max(v, pv.get(c) ?? 0)); };
     for (const b of this.lots) {
       const p = this.plans.get(b.id)!, h = b.size / 2, [dx, dz] = SIDES[p.side]; if (MONUMENT.has(b.type) && [0, 1, 2, 3].some((s) => this.beside(b, s, this.lots).length || this.across(b, s, this.lots))) for (let j = -h - 0.5; j <= h + 0.5; j++) for (let i = -h - 0.5; i <= h + 0.5; i++) put(b.x + i, b.z + j, 230);
-      const gap = p.front ? 0 : this.across(b, p.side, this.lots.filter((o) => this.plans.get(o.id)!.side === (p.side + 2) % 4)); if (p.front || (p.row < 2 && !gap)) continue; const wide = gap || 2;
+      const gap = p.front ? 0 : this.across(b, p.side, this.lots.filter((o) => this.plans.get(o.id)!.side === (p.side + 2) % 4)); const paved = roadSides(w, b)[p.side] > 0; if (b.cozy && cosy(b.cozy) && !p.front) { const [x, z] = [b.x + dx * (h + 0.1) + dz * (h - 0.25), b.z + dz * (h + 0.1) - dx * (h - 0.25)]; this.props.push({ x, z, r: hash2(b.cx, b.cz, 72) * 6.28, tree: true }); } if (paved || p.front || (p.row < 2 && !gap)) { if (paved && b.size > 2 && SOLID.has(b.type) && b.type !== 'manor') for (let j = 0; j < b.size; j++) for (let i = 0; i < b.size; i++) put(b.cx + i, b.cz + j, 230); continue; } const wide = gap || 2;
       // дорожка чуть длиннее ряда, чтобы у крайних зданий она не обрывалась у порога
       const spot = (u: number, v: number): [number, number] => [b.x + dx * v + dz * u, b.z + dz * v - dx * u]; for (let t = p.left ? 0 : -1; t < b.size + (p.right ? 0 : 1); t++) for (let k = -1; k < wide; k++) { const edge = t < 0 || t >= b.size; if (k < 0 && edge) continue; put(...spot(t + 0.5 - h, h + 0.5 + k), !gap && k === 1 ? 120 : edge ? 130 : 255); }
-      if (b.size > 2) for (let j = 0; j < b.size; j++) for (let i = 0; i < b.size; i++) put(b.cx + i, b.cz + j, 230);
+      if (b.size > 2 && b.type !== 'manor') for (let j = 0; j < b.size; j++) for (let i = 0; i < b.size; i++) put(b.cx + i, b.cz + j, 230);
       // фонари и кадки на стыках фасадов
       const [x, z] = spot(-h, h + 0.12), c = Math.floor(z) * n + Math.floor(x), k = hash2(b.cx, b.cz, 71); if (pv.has(c) && (b.size > 2 || k > 0.45)) this.props.push({ x, z, r: k * 6.28, tree: k > 0.72 });
     }
+    // дороги игрока: сплошная мостовая, по кромке фонари и деревца через равные промежутки
+    if (w.roadCount) for (let c = 0; c < w.roads.length; c++) { if (!w.roads[c]) continue; pv.set(c, 255); const x = c % n, z = (c / n) | 0;
+      for (const [ex, ez] of SIDES) { const e = c + ez * n + ex, along = ex ? z : x; if (w.roads[e] || w.occ[e] || w.map.terrain[e] || along % 4) continue; this.props.push({ x: x + 0.5 + ex * 0.62, z: z + 0.5 + ez * 0.62, r: hash2(x, z, 73) * 6.28, tree: along % 8 === 4 }); } }
     // углы и просветы между мостовыми закрываются сами: так получаются перекрёстки и площади
     for (let pass = 0; pass < 2; pass++) { const add: number[] = [], seen = new Set<number>(); for (const c of pv.keys()) for (const q of [c - 1, c + 1, c - n, c + n]) { if (seen.has(q) || pv.has(q)) continue; seen.add(q); if (!w.occ[q] && [q - 1, q + 1, q - n, q + n].filter((e) => (pv.get(e) ?? 0) > 125).length > 2) add.push(q); } for (const q of add) put(q % n, Math.floor(q / n), 200); }
   }
