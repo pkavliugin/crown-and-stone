@@ -11,7 +11,7 @@ import { ClockStart, FRIDAY, GameDate, MONTH, MONTH_DAYS, SATURDAY, clockStart, 
 import { CANNON, CAPTURE, CHALICE, FIRE, FindId, HEROES, HeroId, LORE, LORE_YIELD, Lore, LoreId, RELICS, RelicId, SEAL, SITES, SKILL, SiteId, isHero, isSite, loreFor, siteSpots } from './finds';
 import { BEASTS, BeastId, GIFT, LEASH, TAME, WILD_ATK, YARD, dens, isBeast, isScout } from './beasts';
 import { CALM, MONUMENTS, MOOD_STEP, TAX, TAXES, TAX_AGE, TAX_EVERY, clampMood, labour } from './mood';
-import { CHAMPS, Card, ChampId, ChampState, GROW, HERO, LESSON, SkillId, XP, addXp, isChamp, learnSkill, levelOf, newChamp, skillInfo, whyNotLearn } from './heroes';
+import { CHAMPS, Card, ChampId, ChampState, GROW, HERO, LESSON, Need, SkillId, XP, addXp, isChamp, learnSkill, levelOf, needsOf, newChamp, skillInfo, whyNotLearn } from './heroes';
 import { FLARE, Flare, GLOW, GLOW_LEVEL, FIRE_LEVEL, LANTERNS, Lamp, NIGHT_BLUR, WARM } from './light';
 import { Line, Mission, MissionStart, missionDef } from './campaign';
 
@@ -888,7 +888,16 @@ export class World {
     const c = this.champ(b.owner); if (!c || skillInfo(id).champ !== c.id) return 'Это навык другого героя'; if (c.skills.includes(id)) return 'Уже изучено'; if (this.lessons(b.owner).includes(id)) return 'Уже изучается'; const why = whyNotLearn(c, id), t = skillInfo(id).tier; if (why) return why;
     if (b.lvl <= t) return `Нужна школа уровня ${ROMAN[t + 1]}`; if (this.lessons(b.owner).length) return 'Герой уже учится: дождитесь конца урока'; return this.canAfford(b.owner, LESSON[t].cost) ? null : 'Не хватает ресурсов';
   }
-  private lessons(owner: number) { return this.buildings.flatMap((b) => (b.owner === owner ? b.queue.filter((q) => q.kind === 'skill').map((q) => q.id as SkillId) : [])); }
+  /** Все условия урока по порядку: по ним окно навыков объясняет, чего не хватает. */
+  lessonNeeds(owner: number, id: SkillId): Need[] {
+    const c = this.champ(owner); if (!c) return []; const out = needsOf(c, id), t = skillInfo(id).tier, l = LESSON[t], lvl = this.school(owner)?.lvl ?? 0; if (!out.length) return out;
+    if (!lvl && this.locked(owner, 'school')) return [...out, { ok: false, text: 'Навыкам учат на карте кампании, между миссиями', short: 'Между миссиями' }];
+    out.push({ ok: lvl > t, text: t ? `Школа уровня ${ROMAN[t + 1]}` : 'Построенная школа', short: lvl ? `Нужна школа ${ROMAN[t + 1]}` : 'Нужна школа' }, { ok: this.canAfford(owner, l.cost), text: `${l.cost.food} еды и ${l.cost.gold} золота`, short: 'Мало ресурсов' });
+    if (this.lessons(owner).length) out.push({ ok: false, text: 'Герой закончил прошлый урок', short: 'Идёт другой урок' }); return out;
+  }
+  /** Лучшая из построенных школ. */
+  school(owner: number): Building | undefined { return this.buildings.filter((b) => b.owner === owner && b.type === 'school' && b.done).sort((a, b) => b.lvl - a.lvl)[0]; }
+  lessons(owner: number) { return this.buildings.flatMap((b) => (b.owner === owner ? b.queue.filter((q) => q.kind === 'skill').map((q) => q.id as SkillId) : [])); }
   teach(b: Building, id: SkillId): boolean { if (!b.done || b.type !== 'school' || this.whyNotLesson(b, id)) return false; const l = LESSON[skillInfo(id).tier]; this.pay(b.owner, l.cost); b.queue.push({ kind: 'skill', id, t: 0, total: l.time, cost: l.cost }); return true; }
   private finishLesson(p: Player, id: SkillId) { if (p.champs[0] && learnSkill(p.champs[0], id)) this.events.push({ t: 'learned', owner: p.id, id }); }
 

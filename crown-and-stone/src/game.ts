@@ -12,7 +12,7 @@ import { MONTHS, SATURDAY } from './sim/calendar';
 import { BEASTS, YARD, isBeast, isScout } from './sim/beasts';
 import { LORE, SITE_INFO, isHero, isSite } from './sim/finds';
 import { CHAMPS, ChampId, LESSON, SkillId, pointsOf, skillInfo } from './sim/heroes';
-import { cardsHtml, heroSheet } from './ui/hero';
+import { aimSheet, cardsHtml, heroSheet } from './ui/hero';
 import { Hud } from './ui/hud';
 import { AUTHOR, Choice, el } from './ui/menu';
 import { Talk, forkHtml, starRow } from './ui/campaign';
@@ -243,11 +243,11 @@ export class Game {
   }
   private cards() { const d = this.window(cardsHtml(this.w.cards!, (k) => this.hud.img(k))); d.classList.add('wide'); this.sound.play('tech'); d.querySelectorAll<HTMLElement>('[data-i]').forEach((b) => (b.onclick = () => { const i = +b.dataset.i!, c = this.w.cards![i]; this.dlg?.remove(); this.dlg = null; this.sound.play('coin'); this.w.draw(i); this.view.focus(c.x, c.z); this.hud.ping(c.x, c.z); })); }
   /** Лист героя. Пока он открыт, игра стоит. */
-  openHero(id: ChampId) {
-    if (this.dlg && !this.sheet) return; const w = this.w, s = w.champ(0, id); if (!s) return; if (!this.paused) this.togglePause(); const school = () => w.buildings.filter((b) => b.owner === 0 && b.type === 'school' && b.done).sort((a, b) => b.lvl - a.lvl)[0], main = w.champ(0) === s;
-    const d = this.window(''); this.sheet = true; d.classList.add('wide'); const b = main ? school() : undefined, done = el('button', 'btn go', 'Продолжить'); done.onclick = () => this.closeMenu();
-    d.append(heroSheet(s, b ? { why: (k) => w.whyNotLesson(b, k), act: (k) => { this.teach(b, k); this.openHero(id); }, note: (k) => { const t = LESSON[skillInfo(k).tier]; return `Учить в школе: ${t.cost.food} еды, ${t.cost.gold} золота`; } } : undefined));
-    if (main && !b && !w.locked(0, 'school')) d.append(el('p', 'lead', 'Навыкам учат в школе. Она стоит во вкладке «Город» и открывается после первого дома.')); const r = el('div', 'btns'); r.append(done); d.append(r);
+  openHero(id: ChampId, on?: SkillId) {
+    if (this.dlg && !this.sheet) return; const w = this.w, s = w.champ(0, id); if (!s) return; if (!this.paused) this.togglePause(); if (on) aimSheet(on);
+    const d = this.window(''), main = w.champ(0) === s, b = w.school(0), done = el('button', 'btn go', 'Продолжить'), r = el('div', 'btns'), cost = (k: SkillId) => LESSON[skillInfo(k).tier]; this.sheet = true; d.classList.add('wide'); done.onclick = () => this.closeMenu();
+    d.append(heroSheet(s, main ? { needs: (k) => w.lessonNeeds(0, k), busy: w.lessons(0)[0], act: (k) => { if (b) this.teach(b, k); this.openHero(id); }, price: (k) => `очко, ${cost(k).cost.food} еды, ${cost(k).cost.gold} золота, ${Math.round(cost(k).time / (b ? w.pace(b) : 1))} секунд`,
+      tip: !pointsOf(s) || b ? undefined : w.locked(0, 'school') ? 'В этой миссии школы нет. Очки можно потратить на карте кампании.' : 'Навыкам учат в школе героя. Постройте её: вкладка «Город», открывается после первого дома.' } : undefined)); r.append(done); d.append(r);
   }
   private sheet = false;
   private closeMenu() { this.dlg?.remove(); this.dlg = null; this.sheet = false; if (this.paused) this.togglePause(); }
