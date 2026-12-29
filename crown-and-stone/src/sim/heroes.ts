@@ -72,7 +72,7 @@ export const HERO = {
   wait: 45, aura: 7, herbsAura: 9, heal: 2, herbs: 4, hands: 80, handsR: 8, gift: 15, giftFor: 120, fame: 8, bread: 1.15, faith: 2,
   saturday: 0.15, bath: 0.3, charm: 0.9, smoke: { r: 3.6, sec: 8, far: 5.2, long: 14, miss: 0.65, cover: 0.5 }, eyes: 5, lives: 20,
   mend: 0.004, bite: { r: 8, n: 4, dmg: 30, more: 8, hard: 60, stun: 3 }, aim: 0.9, tuned: 3, mates: 5, tune: { work: 1.5, yield: 1.25 }, gem: { work: 1.75, yield: 1.5 }, friend: 2, nose: 17,
-  cards: { r: 8, sec: 20, far: 12, long: 60, gold: 150, food: 150 }, flash: { r: 5, dmg: 40, far: 7 }, dawn: 3, sunny: 3,
+  cards: { r: 8, sec: 20, far: 12, long: 60, gold: 150, food: 150 }, flash: { r: 5, dmg: 40, far: 7 }, dawn: 3, /** Радиус её света ночью. */ shine: 7, sunny: 3,
 };
 
 // ---------- опыт и навыки ----------

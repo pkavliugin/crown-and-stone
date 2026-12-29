@@ -44,7 +44,7 @@ describe('пути развития', () => {
 
 describe('здания открываются постепенно', () => {
   it('в начале доступна только деревня', () => {
-    const w = make(1), open = (Object.keys(BUILDINGS) as BuildingId[]).filter((t) => t !== 'camp' && !w.whyNotBuild(0, t)); expect(open.sort()).toEqual(['farm', 'house', 'lumbermill', 'mine', 'windmill']);
+    const w = make(1), open = (Object.keys(BUILDINGS) as BuildingId[]).filter((t) => t !== 'camp' && !w.whyNotBuild(0, t)); expect(open.sort()).toEqual(['bonfire', 'farm', 'house', 'lumbermill', 'mine', 'windmill']);
     const s = spot(w, 'kennel'); expect(w.place(0, 'kennel', s.x, s.z, [])).toBeNull(); expect(w.whyNotBuild(0, 'kennel')).toContain('Город'); expect(w.whyNotBuild(0, 'barracks')).toContain('Дом');
   });
   it('каждую постройку можно открыть, и требования не ждут поздней эпохи', () => {

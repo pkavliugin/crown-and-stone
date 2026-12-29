@@ -61,5 +61,9 @@ describe('Ярослава', () => {
     const w = make('yaroslava'), h = hero(w); w.tick(); expect(w.monthly(h)).toBeNull(); const l = w.cards!; expect(l).toHaveLength(3); for (const q of l) expect(w.isExplored(q.x, q.z)).toBe(false); w.draw(1); expect(w.cards).toBeNull(); expect(w.isVisible(l[1].x, l[1].z)).toBe(true); expect(w.isExplored(l[0].x, l[0].z)).toBe(false); run(w, 25); expect(w.isVisible(l[1].x, l[1].z)).toBe(false); expect(w.isExplored(l[1].x, l[1].z)).toBe(true); expect(w.monthly(h)).toContain('новом месяце');
   });
   it('лишняя и счастливая карты', () => { const w = make('yaroslava', ['extra', 'far', 'luck']), h = hero(w); w.monthly(h); w.draw(0); expect(w.players[0].res.gold).toBe(9999 + 150); expect(w.monthly(h)).toBeNull(); w.draw(0); expect(w.monthly(h)).not.toBeNull(); });
+  it('«Ясный свет» освещает всё вокруг Ярославы только ночью', () => {
+    const lit = (skills: SkillId[], hour: number) => { const w = make('yaroslava', skills), h = hero(w); w.setClock({ hour, hold: true, nights: true }); run(w, 1); return w.lamps.some((l) => l.at === h && l.r === HERO.shine); };
+    expect(lit(['dawn'], 0)).toBe(true); expect(lit([], 0)).toBe(false); expect(lit(['dawn'], 12)).toBe(false);
+  });
   it('вспышка и солнечный круг', () => { const w = make('yaroslava', ['dawn', 'noon', 'sunny']), h = hero(w), a = w.addUnit('spearman', 0, h.x + 1, h.z), f = w.addUnit('swordsman', 1, h.x + 6, h.z); expect(w.skill(h)).toBeNull(); expect(f.hp).toBeLessThanOrEqual(f.maxHp - 80); run(w, 0.6); expect(w.atkOf(a)).toBe(12); });
 });
