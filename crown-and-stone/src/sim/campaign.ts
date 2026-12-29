@@ -12,7 +12,7 @@ import type { Building, Unit, World } from './world';
 import { BANDIT, NEUTRAL } from './world';
 
 export type HeroKey = 'vlada' | 'anton' | 'andrey' | 'yaroslava';
-export type Who = 'stefania' | 'ostromir' | 'rogvold' | 'zhdan' | 'elder' | HeroKey | 'morok' | 'gorazd' | 'monday' | 'clerk' | 'wedge' | 'seer';
+export type Who = 'stefania' | 'ostromir' | 'rogvold' | 'zhdan' | 'elder' | HeroKey | 'morok' | 'gorazd' | 'monday' | 'clerk' | 'wedge' | 'seer' | 'agafya' | 'luka' | 'elisey' | 'rzha';
 export interface Line { who: Who; text: string; at?: { x: number; z: number } }
 export interface Goal {
   id: string; text: string; touch?: string; optional?: boolean; state: 'open' | 'done' | 'fail';
@@ -34,6 +34,8 @@ export interface MissionDef {
   epilogue?: (f: Flags) => string;
   /** Что игроку разрешено строить, обучать и изучать. */
   allow: string[];
+  /** Большая карта: дорога вдвое длиннее. */
+  wide?: boolean;
   /** Миссия без своего замка. */
   camp?: boolean;
   /** Герой кампании: его выводит на карту сценарий. */
@@ -105,6 +107,8 @@ export class Mission {
   /** Отправить отряд на замок игрока, при желании через точку, или к другой цели. */
   raid(us: Unit[], via?: { x: number; z: number }, to?: { x: number; z: number }) { const c = to ?? (us[0] && this.prey(us[0].x, us[0].z)); if (!c) return; if (via) this.w.orderMove(us, via.x, via.z, true); this.w.orderMove(us, c.x, c.z + 4, true, !!via); for (const u of us) this.raiders.set(u.id, to); }
   raidersLeft() { return this.raiders.size; }
+  /** В походе нет замка: нападающие, которые дошли до места и никого не нашли, идут по следу героя. */
+  track() { const h = this.lead(); if (!h) return; for (const [id, to] of this.raiders) { const u = this.w.unit(id); if (u && to && !u.target && !u.hold && Math.hypot(u.x - to.x, u.z - to.z) < 14 && Math.hypot(u.x - h.x, u.z - h.z) > 12) { this.raiders.set(id, { x: h.x, z: h.z }); this.w.orderMove([u], h.x, h.z, true); } } }
   /** Нападающие, потерявшие цель, снова идут к замку. */
   private drive() { const lazy: Unit[] = []; for (const id of this.raiders.keys()) { const u = this.w.unit(id); if (!u) this.raiders.delete(id); else if (!u.order && !u.target) lazy.push(u); } for (const u of lazy) { const to = this.raiders.get(u.id), c = to ?? this.prey(u.x, u.z), k = to || this.w.castle(0) ? 7 : 1; if (c) this.w.orderMove([u], c.x + this.w.rng.range(-k, k), c.z + this.w.rng.range(-k, k), true); } }
   /** Броды: где русло на всю ширину проходимо посуху. */

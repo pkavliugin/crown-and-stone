@@ -93,3 +93,13 @@
 @media (min-width: 521px) and (max-height: 520px) { .tales .scene { background-position: 74% top; } .tales h2 { font-size: 28px; } .tales .scene::after { background: linear-gradient(90deg, #06121cc0, #06121c90 32%, #06121c00 55%); } .realm .stop:disabled > span { font-size: 12px; } }
 /* пустое место между столбцами текста не закрывает точки карты */
 @media (min-width: 821px) { .realm .brief { pointer-events: none; } .realm .brief > * > * { pointer-events: auto; } }
+/* главы: у выбранной точки с названиями, остальные миссии видны огоньками */
+.realm .acts { display: flex; flex-wrap: wrap; gap: 2px 22px; margin-top: 12px; pointer-events: auto; } .realm .acts button { font: 400 18px/1.2 var(--title); padding: 4px 0 6px; color: #f5eddbe0; text-shadow: 0 0 4px #07101a, 0 1px 8px #07101a; border-bottom: 1.5px solid #0000; white-space: nowrap; } .realm .acts button b { font-weight: 400; } .realm .acts button svg { display: inline-block; margin-left: 5px; font-size: 13px; vertical-align: -1px; }
+.realm .acts button:hover { color: #fff; } .realm .acts .on { color: var(--gold); border-bottom-color: var(--gold); } .realm .acts .far { opacity: 0.62; } .realm .thin { opacity: 0.38; }
+.realm .stop.dim { z-index: 0; } .realm .stop.dim > span, .realm .stop.dim em { display: none; } .realm .stop.dim i, .realm .stop.dim:disabled i { transform: scale(0.5); font-size: 0; } .realm .stop.dim i svg { display: none; } .realm .stop.dim:not(:disabled):hover i { transform: scale(0.8); }
+@media (min-width: 821px) and (max-height: 700px) { .realm .acts { margin-top: 6px; gap: 0 18px; } .realm .acts button { font-size: 16px; } }
+@media (max-width: 820px) { .realm .acts { position: absolute; left: 0; right: 0; top: calc(46vh - 48px); gap: 0 14px; margin: 0; flex-wrap: nowrap; overflow: auto hidden; scrollbar-width: none; } .realm .acts button { font-size: 16px; } }
+@media (min-width: 521px) and (max-height: 520px) { .realm .acts { position: fixed; left: 14px; right: 342px; top: auto; bottom: 6px; flex-wrap: nowrap; overflow: auto hidden; scrollbar-width: none; } .realm .acts button { font-size: 14.5px; } }
+.realm header { z-index: 3; } .realm .land { transition: translate 0.35s ease-out; } @media (prefers-reduced-motion: reduce) { .realm .land { transition: none; } }
+/* на телефоне точки близко: подписана только выбранная миссия */
+@media (max-width: 820px), (min-width: 521px) and (max-height: 520px) { .realm .stop:not(.on) > span { display: none; } }
