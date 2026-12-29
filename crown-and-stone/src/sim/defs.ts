@@ -5,12 +5,13 @@ export const RES_NAME: Record<Res, string> = { wood: 'Дерево', food: 'Ед
 export type Cost = Partial<Record<Res, number>>;
 
 export type UnitId = 'worker' | 'spearman' | 'swordsman' | 'archer' | 'cavalry' | 'catapult' | 'bandit' | 'horsearcher' | 'fishboat' | 'tradeship' | 'transport' | 'longship' | 'fireship' | 'cog' | 'bombard' | 'cart' | 'ratibor' | 'lada' | 'arina'
+  | 'vlada' | 'anton' | 'andrey' | 'yaroslava' | 'blackcat' | 'tort'
   | 'tamer' | 'cat' | 'fox' | 'wolf' | 'boar' | 'wolverine' | 'bear' | 'buffalo';
 export type BuildingId =
   | 'castle' | 'house' | 'lumbermill' | 'mine' | 'windmill' | 'farm' | 'barracks' | 'archery' | 'stables'
   | 'workshop' | 'blacksmith' | 'market' | 'church' | 'tavern' | 'tower' | 'wall' | 'gate' | 'camp'
   | 'granary' | 'port' | 'shipyard' | 'townhall' | 'academy' | 'outpost' | 'nomads' | 'kennel'
-  | 'fountain' | 'masters' | 'column';
+  | 'fountain' | 'masters' | 'column' | 'school';
 export type TechId =
   | 'age2' | 'age3' | 'saws' | 'picks' | 'plough' | 'blades1' | 'blades2' | 'armor1' | 'armor2' | 'arrows1' | 'arrows2' | 'masonry'
   | 'barrows' | 'maps' | 'march' | 'architect' | 'treasury' | 'militia1' | 'militia2' | 'slings'
@@ -20,7 +21,7 @@ export type UnitClass = 'worker' | 'infantry' | 'spear' | 'ranged' | 'cavalry' |
 export interface UnitDef {
   id: UnitId; name: string; desc: string; cls: UnitClass; hp: number; atk: number; armor: number; pierce: number; range: number;
   minRange?: number; speed: number; cooldown: number; sight: number; pop: number; cost: Cost; time: number; age: number; key: string;
-  radius: number; bonus?: Partial<Record<UnitClass | 'building', number>>; splash?: number; projectile?: 'arrow' | 'boulder';
+  radius: number; bonus?: Partial<Record<UnitClass | 'building', number>>; splash?: number; projectile?: 'arrow' | 'boulder' | 'light';
   /** Ходит по воде, а не по суше. */
   naval?: boolean;
   /** Сколько мест для войска на борту. */
@@ -29,6 +30,8 @@ export interface UnitDef {
   volley?: number;
   /** Единственный в своём роде: погибшего возвращают в замке. */
   hero?: boolean;
+  /** Герой, которого игрок выбрал сам: растёт в уровнях и учится навыкам. */
+  champ?: boolean;
 }
 const U = (d: UnitDef) => d;
 export const UNITS: Record<UnitId, UnitDef> = {
@@ -50,6 +53,12 @@ export const UNITS: Record<UnitId, UnitDef> = {
   ratibor: U({ id: 'ratibor', name: 'Воевода Ратибор', desc: 'Герой. Воины рядом с ним бьют сильнее: +3 к урону.', cls: 'infantry', hp: 420, atk: 24, armor: 5, pierce: 5, range: 0.6, speed: 2.8, cooldown: 1.2, sight: 11, pop: 0, cost: { food: 100, gold: 150 }, time: 45, age: 1, key: 'E', radius: 0.4, bonus: { building: 14 }, hero: true }),
   lada: U({ id: 'lada', name: 'Знахарка Лада', desc: 'Герой. Лечит всех ваших бойцов рядом с собой.', cls: 'ranged', hp: 260, atk: 14, armor: 2, pierce: 3, range: 8, speed: 2.9, cooldown: 1.6, sight: 12, pop: 0, cost: { food: 100, gold: 150 }, time: 45, age: 1, key: 'E', radius: 0.36, projectile: 'arrow', hero: true }),
   arina: U({ id: 'arina', name: 'Соколица Арина', desc: 'Герой. Видит дальше всех и быстро ездит.', cls: 'cavalry', hp: 300, atk: 16, armor: 2, pierce: 3, range: 6.5, speed: 4.9, cooldown: 1.5, sight: 17, pop: 0, cost: { food: 100, gold: 150 }, time: 45, age: 1, key: 'E', radius: 0.58, projectile: 'arrow', hero: true }),
+  vlada: U({ id: 'vlada', name: 'Влада Великодушная', desc: 'Лечит своих бойцов рядом с собой.', cls: 'ranged', hp: 260, atk: 12, armor: 2, pierce: 3, range: 6.5, speed: 2.9, cooldown: 1.6, sight: 12, pop: 0, cost: { food: 100, gold: 100 }, time: 40, age: 1, key: 'E', radius: 0.36, projectile: 'light', hero: true, champ: true }),
+  anton: U({ id: 'anton', name: 'Антон Красивый', desc: 'По субботам все работы и предприятия идут на 15% быстрее.', cls: 'infantry', hp: 340, atk: 18, armor: 3, pierce: 4, range: 0.6, speed: 3.1, cooldown: 1.1, sight: 12, pop: 0, cost: { food: 100, gold: 100 }, time: 40, age: 1, key: 'E', radius: 0.36, hero: true, champ: true }),
+  andrey: U({ id: 'andrey', name: 'Андрей Пряморукий', desc: 'Здания рядом с ним понемногу чинятся сами.', cls: 'infantry', hp: 380, atk: 20, armor: 4, pierce: 4, range: 0.6, speed: 2.8, cooldown: 1.3, sight: 11, pop: 0, cost: { food: 100, gold: 100 }, time: 40, age: 1, key: 'E', radius: 0.38, bonus: { building: 12 }, hero: true, champ: true }),
+  yaroslava: U({ id: 'yaroslava', name: 'Ярослава Солнцеликая', desc: 'Видит дальше всех героев.', cls: 'ranged', hp: 250, atk: 14, armor: 1, pierce: 3, range: 7.5, speed: 2.9, cooldown: 1.7, sight: 16, pop: 0, cost: { food: 100, gold: 100 }, time: 40, age: 1, key: 'E', radius: 0.36, projectile: 'light', hero: true, champ: true }),
+  blackcat: U({ id: 'blackcat', name: 'Чёрный кот', desc: 'Уголёк или Сажа. Кого из них вы видите, знает только Антон.', cls: 'beast', hp: 80, atk: 5, armor: 0, pierce: 1, range: 0.45, speed: 4.4, cooldown: 1.1, sight: 14, pop: 0, cost: {}, time: 1, age: 1, key: '', radius: 0.3 }),
+  tort: U({ id: 'tort', name: 'Торт', desc: 'Белый лохматый пёс Андрея. Очень добрый, пока не скомандуют «взять».', cls: 'beast', hp: 220, atk: 12, armor: 1, pierce: 2, range: 0.5, speed: 4.2, cooldown: 1.2, sight: 11, pop: 0, cost: {}, time: 1, age: 1, key: '', radius: 0.4 }),
   bandit: U({ id: 'bandit', name: 'Разбойник', desc: 'Охраняет награбленное.', cls: 'infantry', hp: 90, atk: 9, armor: 1, pierce: 0, range: 0.7, speed: 2.7, cooldown: 1.7, sight: 7, pop: 0, cost: {}, time: 1, age: 1, key: '', radius: 0.34 }),
   tamer: U({ id: 'tamer', name: 'Укротитель', desc: 'Приручает диких зверей: усмиряет всё логово и переманивает его к вам. Сам дерётся слабо, берегите его.', cls: 'infantry', hp: 90, atk: 7, armor: 1, pierce: 1, range: 0.7, speed: 3, cooldown: 1.4, sight: 11, pop: 1, cost: { food: 60, wood: 30 }, time: 16, age: 1, key: 'Q', radius: 0.32 }),
   cat: U({ id: 'cat', name: 'Дикий кот', desc: 'Быстрый и глазастый разведчик.', cls: 'beast', hp: 65, atk: 8, armor: 0, pierce: 1, range: 0.45, speed: 4.4, cooldown: 1.1, sight: 16, pop: 1, cost: {}, time: 1, age: 1, key: '', radius: 0.34, bonus: { ranged: 5 } }),
@@ -92,6 +101,7 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
   fountain: B({ id: 'fountain', name: 'Фонтан', desc: 'Памятник на радость людям: настроение +8, крестьяне работают быстрее. Нужен один.', size: 2, hp: 500, cost: { wood: 40, stone: 80 }, time: 20, age: 1, key: 'R', sight: 5, needs: ['house'], group: 'city', mood: 0.08 }),
   masters: B({ id: 'masters', name: 'Памятник мастерам', desc: 'Стройка и улучшение зданий идут на 15% быстрее, настроение +4. Нужен один.', size: 2, hp: 600, cost: { stone: 140, gold: 60 }, time: 28, age: 2, key: 'Z', sight: 5, needs: ['blacksmith'], group: 'city', mood: 0.04, craft: 0.15 }),
   column: B({ id: 'column', name: 'Колонна победы', desc: 'Воины обучаются на 15% быстрее, настроение +8. Нужна одна.', size: 2, hp: 800, cost: { stone: 260, gold: 150 }, time: 40, age: 3, key: 'X', sight: 7, needs: ['barracks'], group: 'city', mood: 0.08, drill: 0.15 }),
+  school: B({ id: 'school', name: 'Школа героя', desc: 'Здесь ваш герой учится навыкам своих веток. Очки навыков даёт опыт: герой получает его в боях рядом с собой, за стройку, науки и находки.', size: 3, hp: 900, cost: { wood: 120, stone: 60 }, time: 30, age: 1, key: 'C', sight: 7, needs: ['house'], group: 'city' }),
   barracks: B({ id: 'barracks', name: 'Казарма', desc: 'Обучает копейщиков и мечников.', size: 4, hp: 1200, cost: { wood: 150 }, time: 34, age: 1, key: 'Q', sight: 8, trains: ['spearman', 'swordsman'], needs: ['house'], group: 'war' }),
   archery: B({ id: 'archery', name: 'Стрельбище', desc: 'Обучает лучников.', size: 4, hp: 1000, cost: { wood: 150, stone: 30 }, time: 36, age: 1, key: 'W', sight: 8, trains: ['archer'], needs: ['barracks'], group: 'war' }),
   stables: B({ id: 'stables', name: 'Конюшня', desc: 'Обучает конных рыцарей.', size: 4, hp: 1000, cost: { wood: 180, stone: 60 }, time: 44, age: 2, key: 'E', sight: 8, trains: ['cavalry'], needs: ['barracks'], group: 'war' }),

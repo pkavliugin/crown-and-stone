@@ -12,14 +12,19 @@ let seed = 77; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; r
 const X0 = 56, X1 = 104, Z0 = 44, Z1 = 84, CX = 80, CZ = 57, SUN = new THREE.Vector3(-0.8, 0.36, -0.42).normalize();
 const riverX = (z) => 38 + Math.sin(z * 0.045 + 0.6) * 9 - sm(90, 150, z) * 14;
 
-function terrain(w) {
+/** Берега морских видов: сколько суши в точке, от 0 до 1. */
+const LANDS = {
+  coast: (x, z) => sm(-3, 3, Math.min(91 - z, x - 45 + sm(60, 20, z) * 22) + (fbm(x * 0.06, z * 0.06, 3, 70) - 0.5) * 15),
+  isles: (x, z) => { const q = (fbm(x * 0.07, z * 0.07, 3, 70) - 0.5) * 13, at = (a, b, r) => r - Math.hypot(x - a, z - b) + q; /* у края карты только вода: иначе берег тянется полосой до горизонта */ return sm(0, 5, Math.min(x, z, 160 - x, 160 - z)) * sm(-3, 3, Math.max(9 - Math.hypot(Math.max(0, 57 - x, x - 103), Math.max(0, 45 - z, z - 83)) + q * 0.8, at(24, 58, 11), at(33, 16, 13), at(140, 48, 15), at(122, 104, 8), at(98, 12, 11), at(8, 96, 9))); },
+};
+function terrain(w, sea) {
   const n = w.n, m = w.map, H = m.height, at = (x, z) => z * (n + 1) + x, rock = new Float32Array(H.length);
   for (let z = 0; z <= n; z++) for (let x = 0; x <= n; x++) {
     let h = 0.55 + fbm(x * 0.045, z * 0.045, 4, 5) * 1.5; const dx = Math.max(0, X0 - 3 - x, x - X1 - 3), dz = Math.max(0, Z0 - 3 - z, z - Z1 - 3), town = 1 - sm(0, 9, Math.hypot(dx, dz));
     h = mix(h, 2.3 + 4.6 * (1 - sm(5, 15, Math.hypot(x - CX, (z - CZ) * 1.15))), town);
     const field = (1 - sm(26, 40, Math.abs(x - 82))) * sm(86, 94, z) * (1 - sm(128, 140, z)); h = mix(h, 1 + fbm(x * 0.09, z * 0.09, 2, 9) * 0.5, field);
-    const r = 1 - sm(3.6, 8.5, Math.abs(x - riverX(z)) + (fbm(x * 0.08, z * 0.08, 2, 3) - 0.5) * 3); h = mix(h, -1.6, r);
-    const edge = Math.min(x + 4, z, n - x, n - z + 14), k = (1 - sm(5, 22, edge + (fbm(x * 0.06, z * 0.06, 3, 21) - 0.5) * 22)) * (1 - r); rock[at(x, z)] = k; H[at(x, z)] = h + k * (3 + 7 * fbm(x * 0.1, z * 0.1, 3, 22));
+    const r = sea ? 0 : 1 - sm(3.6, 8.5, Math.abs(x - riverX(z)) + (fbm(x * 0.08, z * 0.08, 2, 3) - 0.5) * 3); h = mix(h, -1.6, r);
+    const edge = Math.min(x + 4, z, n - x, n - z + 14), k = (1 - sm(5, 22, edge + (fbm(x * 0.06, z * 0.06, 3, 21) - 0.5) * 22)) * (1 - r); rock[at(x, z)] = k; H[at(x, z)] = h + k * (3 + 7 * fbm(x * 0.1, z * 0.1, 3, 22)); if (sea) { const l = LANDS[sea](x, z); rock[at(x, z)] *= l; H[at(x, z)] = mix(-2, H[at(x, z)], l); if (sea === 'isles') { const g = Math.hypot(Math.max(0, 54 - x, x - 107), Math.max(0, 42 - z, z - 87)); if (g > 3) { const p = fbm(x * 0.12, z * 0.12, 3, 90); H[at(x, z)] = mix(H[at(x, z)], l > 0.5 ? 0.9 + p * 4.5 : -2, sm(3, 7, g) * (l > 0.5 ? sm(0.5, 1, l) : 1)); rock[at(x, z)] = l * sm(0.5, 0.62, p); } else rock[at(x, z)] = 0; } }
   }
   for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) { const h = (H[at(x, z)] + H[at(x + 1, z + 1)]) / 2; m.terrain[z * n + x] = rock[at(x, z)] > 0.34 ? 2 : h < -0.22 ? 1 : 0; }
 }
@@ -61,11 +66,13 @@ vec3 sky(vec3 d, vec3 s, float T){
 float ridge(float a,float f,float s){ float p=a*f; return fbm(vec2(p,s))*.75+abs(fbm(vec2(p*2.3,s+7.))-.5)*.55; }`;
 
 /** o.map: край (valley, lakes, dunes, passes); o.sky: из SKIES; o.owner: чей город; o.sun: откуда светит; o.build(w): своя местность вместо города у реки; o.view(v): правки до первого кадра. */
+/** Местность за краем карты и тёмное дно под ней: у моря они не нужны. Куски самой карты знают свои границы заранее. */
+export const isRim = (q) => !!q.isMesh && !q.material.isShaderMaterial && !q.geometry.boundingBox;
 export async function stage(canvas, o = {}) {
   const K = SKIES[o.sky ?? 'dusk'], cols = {}; for (const k of ['lo0', 'lo1', 'mi0', 'mi1', 'top', 'cl0', 'cl1', 'glow', 'hz0', 'hz1']) cols[k] = { value: new THREE.Vector3(...K[k]) }; if (o.sun) SUN.set(...o.sun).normalize(); if (o.seed) seed = o.seed;
-  const w = new World({ map: o.map ?? 'valley', seed: 7, opponents: 1, difficulty: 'normal', big: true }); for (const p of w.players) p.ai = null;
+  const w = new World({ map: o.map ?? 'valley', seed: 7, opponents: 1, difficulty: 'normal', size: 'big' }); for (const p of w.players) p.ai = null;
   for (const q of [...w.nodes]) w.removeNode(q); w.sites.length = 0; for (const b of [...w.buildings]) w.removeBuilding(b); for (const u of [...w.units]) w.leave(u); w.map.camps.length = 0;
-  (o.build?.terrain ?? terrain)(w); w.occ.fill(0); for (let i = 0; i < w.pass.length; i++) { w.pass[i] = w.map.terrain[i] ? 0 : 1; w.sea[i] = w.map.terrain[i] === 1 ? 1 : 0; } w.groundVersion++; w.reveal = true; w.conclude = () => {};
+  (o.build?.terrain ?? terrain)(w, o.sea); w.occ.fill(0); for (let i = 0; i < w.pass.length; i++) { w.pass[i] = w.map.terrain[i] ? 0 : 1; w.sea[i] = w.map.terrain[i] === 1 ? 1 : 0; } w.groundVersion++; w.reveal = true; w.conclude = () => {};
   if (o.build) o.build.fill(w, (t, x, z, p = 0, lvl = 3) => { const b = w.addBuilding(t, p, x, z, true); while (b.lvl < lvl) { const l = b.lvl; w.raise(b, l + 1); if (b.lvl === l) break; } return b; }, rnd); else { town(w, o.owner ?? 0); woods(w, o.trees ?? 1); } w.recount?.(); w.events.length = 0;
   const v = new View(w, await Assets.load('/assets/'), canvas, 'high'); o.view?.(v, w); G.uSun.value.copy(SUN); G.uFowOn.value = 0;
   // небо, дальние горы и воздушная дымка
@@ -76,6 +83,8 @@ export async function stage(canvas, o = {}) {
   v.scene.traverse((o) => { if (o.isDirectionalLight && o.castShadow) { o.color.set(K.sunC); o.intensity = K.sunI; } else if (o.isHemisphereLight) { o.color.set(K.hemi); o.groundColor.set(0x8a6a50); o.intensity = 1.55; } });
   const m = v.post.mOut, u = m.uniforms; u.tD = { value: null }; u.uInvV = { value: new THREE.Matrix4() }; u.uCam = { value: new THREE.Vector3() }; u.sun = sun; u.hz0 = cols.hz0; u.hz1 = cols.hz1; u.uHaze = { value: o.haze ?? 1 }; u.uGrade.value.set(...K.grade); u.uSat.value = 1.12; u.uBloom.value = 0.2; u.uExp.value = o.exp ?? 0.6;
   m.fragmentShader = m.fragmentShader.replace('uniform vec3 uGrade;', 'uniform vec3 uGrade; uniform highp sampler2D tD; uniform mat4 uInvV; uniform vec3 uCam,sun,hz0,hz1; uniform float uHaze;').replace('c+=texture2D(tB', `{ float z=texture2D(tD,vUv).r; vec4 p=uInvV*vec4(vec3(vUv,z)*2.-1.,1.); vec3 q=p.xyz/p.w-uCam; float L=length(q); if(z<.99999){ vec3 r=q/L; float w=pow(max(0.,dot(normalize(r.xz),normalize(sun.xz)))*.5+.5,3.); float low=exp(-max(0.,uCam.y+q.y)*.10); float f=1.-exp(-L*uHaze*(.0016+.0042*low)); vec3 hz=mix(hz0,hz1,w); c=mix(c,hz,min(f,.93)); } }\n c+=texture2D(tB`); m.needsUpdate = true;
+  if (o.sea) for (const q of [...v.terrain.group.children]) if (q.isMesh && q.material.isShaderMaterial && q.renderOrder === 1) { const c = q.material.uniforms; c.cA.value.setRGB(...(o.sea === 'isles' ? [0.1, 0.5, 0.48] : [0.09, 0.4, 0.42])); c.cB.value.setRGB(...(o.sea === 'isles' ? [0.015, 0.16, 0.22] : [0.012, 0.1, 0.17])); q.material.fragmentShader = q.material.fragmentShader.replace('mix(.62,.94,', 'mix(.62,1.,'); q.material.depthWrite = true; q.geometry = new THREE.PlaneGeometry(4000, 4000).rotateX(-Math.PI / 2).translate(w.n / 2, 0, w.n / 2 + 900) /* шов двух треугольников уходит за камеру */; } else if (isRim(q)) q.removeFromParent();
+  if (o.sea) v.crags = v.crags.filter((c) => c.x > 1 && c.z > 1 && c.x < w.n - 1 && c.z < w.n - 1);
   v.overlays = () => {}; v.ringB.visible = v.barB.visible = false; v.cam.near = 0.6; v.cam.far = 700;
   let pose = null; const S = new THREE.Vector3(); v.updateCam = () => { const { p, l, fov = 34, R = 30 } = pose; v.cam.fov = fov; v.cam.position.set(...p); v.cam.lookAt(...l); v.cam.updateProjectionMatrix(); v.cam.updateMatrixWorld(); dome.position.copy(v.cam.position); dome.updateMatrixWorld(); u.tD.value = v.post.main.depthTexture; u.uCam.value.copy(v.cam.position); u.uInvV.value.multiplyMatrices(v.cam.matrixWorld, v.cam.projectionMatrixInverse); T.value = v.time;
     v.tx = l[0]; v.tz = l[2]; v.dist = Math.max(R, 24); const s = v.sun, c = s.shadow.camera; c.left = c.bottom = -R; c.right = c.top = R; c.near = 1; c.far = 240; c.updateProjectionMatrix(); const f = pose.f ?? l; S.set(f[0], 0, f[2]); const g = (2 * R) / 4096, rt = new THREE.Vector3(0, 1, 0).cross(SUN).normalize(), up = SUN.clone().cross(rt), a = S.dot(rt), e = S.dot(up); S.addScaledVector(rt, Math.round(a / g) * g - a).addScaledVector(up, Math.round(e / g) * g - e); s.target.position.copy(S); s.position.copy(S).addScaledVector(SUN, 120); s.target.updateMatrixWorld(); s.updateMatrixWorld(); };

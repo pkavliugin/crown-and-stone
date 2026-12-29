@@ -49,7 +49,12 @@ h1, h2, h3 { font-family: var(--title); font-weight: 400; color: var(--text); } 
 .res.pop { min-width: 88px; padding-left: 9px; gap: 7px; }
 .res.pop > svg { width: 20px; height: 20px; fill: var(--sky); }
 .res.low b { color: var(--red); }
-.clock { color: var(--dim); font-size: 15.5px; font-variant-numeric: lining-nums tabular-nums; min-width: 46px; text-align: center; }
+.clock { display: flex; align-items: center; gap: 8px; padding: 0 6px; font-size: 14.5px; line-height: 1.15; }
+.clock span { min-width: 78px; } .clock b, .clock small { display: block; } .clock b { font-size: 15px; } .clock small { font-size: 12.5px; color: var(--dim); } .clock.sat b { color: var(--gold2); }
+/* диск неба: солнце наверху в полдень, луна в полночь */
+.clock i { --a: 0deg; --n: 0; position: relative; flex: none; width: 30px; height: 30px; border-radius: 50%; overflow: hidden; border: 1px solid var(--line); background: linear-gradient(color-mix(in srgb, #0a1230 calc(var(--n) * 100%), #4f9ad6), color-mix(in srgb, #1c2a58 calc(var(--n) * 100%), #bfe0f2)); }
+.clock i::before { content: ''; position: absolute; inset: 0; transform: rotate(var(--a)); background: radial-gradient(circle at 50% 28%, #ffd85e 0 5.5px, #ffd85e55 6.5px 8px, transparent 9px), radial-gradient(circle at 57% 69%, #12203f 0 4.5px, transparent 5px), radial-gradient(circle at 50% 73%, #f2f0df 0 5px, transparent 5.6px); }
+.clock i::after { content: ''; position: absolute; left: -20%; right: -20%; top: 58%; height: 70%; border-radius: 50% 50% 0 0 / 30% 30% 0 0; background: linear-gradient(color-mix(in srgb, #16243a calc(var(--n) * 100%), #6f9a4a), #14222c); }
 /* герб с эпохой свисает с полосы */
 .crest { position: relative; width: 124px; height: 100%; }
 .crest .sh { position: absolute; left: 50%; top: -6px; transform: translateX(-50%); width: 66px; height: 74px; filter: drop-shadow(0 4px 5px #0008); }
@@ -273,7 +278,7 @@ h1, h2, h3 { font-family: var(--title); font-weight: 400; color: var(--text); } 
 
 /* ---------- экраны поменьше ---------- */
 @media (max-width: 1180px) {
-  .top { padding: 0 5px; } .top > div { gap: 3px; } .res { min-width: 84px; font-size: 15.5px; padding-right: 6px; } .res img { width: 32px; height: 32px; } .clock { display: none; } .crest { width: 112px; } .crest .age { font-size: 12.5px; padding: 1px 8px 3px; } .ib { width: 32px; }
+  .top { padding: 0 5px; } .top > div { gap: 3px; } .res { min-width: 84px; font-size: 15.5px; padding-right: 6px; } .res img { width: 32px; height: 32px; } .clock { gap: 5px; padding: 0 2px; } .clock span { min-width: 0; } .clock small { display: none; } .crest { width: 112px; } .crest .age { font-size: 12.5px; padding: 1px 8px 3px; } .ib { width: 32px; }
   .quest { top: 74px; }
   .info { width: calc(100vw - 236px - 310px); padding: 10px 12px; } .cmd, .tip { width: 290px; } .cmd .grid { gap: 5px; }
   .por { width: 72px; height: 82px; } .por img { width: 62px; height: 62px; left: 5px; top: 4px; }
@@ -285,6 +290,7 @@ h1, h2, h3 { font-family: var(--title); font-weight: 400; color: var(--text); } 
   .top { top: 4px; display: flex; height: 38px; max-width: calc(100vw - 6px); padding: 0 3px; gap: 2px; } .top > div { gap: 1px; } .top .crest { display: none; }
   .res { min-width: 0; font-size: 12.5px; height: 28px; padding: 0 4px 0 1px; gap: 1px; background: none; box-shadow: none; } .res img { width: 22px; height: 22px; } .res small { display: none; } .res.pop { min-width: 0; padding-left: 3px; gap: 2px; } .res.pop > svg { width: 14px; height: 14px; }
   .moodc { min-width: 0; padding: 0 3px; } .moodc svg { width: 17px; height: 17px; } .moodp { right: 5px; top: 48px; z-index: 4; font-size: 13.5px; padding: 10px 14px 12px; max-height: calc(100vh - 56px); overflow: auto; } .moodp h3 { font-size: 17px; } .moodp .note { font-size: 12.5px; }
+  .clock { font-size: 12.5px; gap: 3px; } .clock b { font-size: 12.5px; } .clock i { width: 22px; height: 22px; } .clock i::before { inset: -4px; scale: 0.73; }
   .ib { width: 28px; height: 30px; } .ib svg { width: 18px; height: 18px; }
   .mini { padding: 3px; left: 5px; bottom: 5px; } .mini canvas { width: 116px; height: 116px; }
   .info { min-height: 0; padding: 8px 11px; width: auto; } .info .por, .info p:not(.beast) { display: none; } .info p.beast { font-size: 12px; max-width: 34ch; margin-top: 3px; } .info h3 { font-size: 16px; } .stats { font-size: 12.5px; }
@@ -304,7 +310,7 @@ h1, h2, h3 { font-family: var(--title); font-weight: 400; color: var(--text); } 
   .seg button { padding: 7px 9px; }
   .dlg { padding: 18px 18px 20px; } .dlg .btns.fork { grid-template-columns: 1fr; } .keys { gap: 5px 10px; font-size: 13.5px; } .keys b { white-space: normal; } .dlg td, .dlg th { padding: 6px 4px; font-size: 12.5px; }
 }
-@media (max-width: 480px) { .moodc { min-width: 0; padding: 0 2px; } .moodc b, .res.pop > svg { display: none; } .res.pop { padding: 0 2px; } .res { font-size: 11.5px; letter-spacing: -0.4px; } .res img { width: 18px; height: 18px; } .top .ib { width: 21px; } }
+@media (max-width: 480px) { .clock { padding: 0; } .clock span { display: none; } .clock i { width: 20px; height: 20px; } .moodc { min-width: 0; padding: 0 2px; } .moodc b, .res.pop > svg { display: none; } .res.pop { padding: 0 2px; } .res { font-size: 11.5px; letter-spacing: -0.4px; } .res img { width: 18px; height: 18px; } .top .ib { width: 21px; } }
 @media (max-height: 520px) {
   .info { left: 136px; bottom: 5px; max-width: calc(100vw - 136px - 240px); } .squad { max-height: 54px; }
   .quest { max-height: calc(100vh - 190px); overflow: auto; }
