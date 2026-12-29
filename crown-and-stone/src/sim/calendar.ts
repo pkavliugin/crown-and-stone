@@ -1,10 +1,10 @@
 // Календарь: сутки, дни недели, месяцы. Все сроки правятся здесь.
 import type { Biome } from './maps';
 
-/** Сколько секунд игры длятся сутки. */
-export const DAY = 75;
-/** Дней в месяце. Месяц короткий, чтобы за партию успело смениться два-три: двенадцать с половиной минут. */
-export const MONTH_DAYS = 10;
+/** Сколько секунд игры длятся сутки: три минуты, из них полторы светло. */
+export const DAY = 180;
+/** Дней в месяце. Месяц равен неделе, поэтому в каждом ровно одна суббота, а умения «раз в месяц» успевают вернуться за партию: 21 минута. */
+export const MONTH_DAYS = 7;
 /** Секунд игры в месяце. */
 export const MONTH = DAY * MONTH_DAYS;
 export const WEEKDAYS = ['Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота', 'Воскресенье'];
@@ -21,8 +21,8 @@ export interface GameDate {
   /** Число месяца, с 1. */ day: number; /** 0 январь. */ month: number; /** 0 понедельник. */ weekday: number; /** Час с дробной частью, 0..24. */ hour: number;
   /** Сколько полуночей и сколько первых чисел прошло с начала партии. Умения «раз в месяц» сравнивают months. */ days: number; months: number;
 }
-/** Четверг, утро: до первой субботы две минуты. */
-export const clockStart = (b: Biome): ClockStart => ({ month: FIRST_MONTH[b], day: 1, weekday: THURSDAY, hour: 8, nights: true });
+/** Четверг, утро, 4-е число: первая суббота через пять минут, новый месяц через одиннадцать. */
+export const clockStart = (b: Biome): ClockStart => ({ month: FIRST_MONTH[b], day: 4, weekday: THURSDAY, hour: 8, nights: true });
 export function dateAt(time: number, s: ClockStart): GameDate {
   const t = time / DAY + s.hour / 24 + 1e-9, days = Math.floor(t), d = s.day - 1 + days, months = Math.floor(d / MONTH_DAYS);
   return { day: (d % MONTH_DAYS) + 1, month: (s.month + months) % 12, weekday: (s.weekday + days) % 7, hour: (t - days) * 24, days, months };

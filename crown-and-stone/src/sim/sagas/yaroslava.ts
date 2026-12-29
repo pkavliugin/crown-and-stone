@@ -1,6 +1,7 @@
 // Ярослава Солнцеликая: «Карты и туман».
 import type { Mission, MissionDef, Script, Spot } from '../campaign';
 import type { Building, Unit } from '../world';
+import { DAY } from '../calendar';
 import { isCivil } from '../defs';
 import { HUNT, REALM, SANDS, many } from '../saga-kit';
 
@@ -101,7 +102,7 @@ function dawn(m: Mission): Script {
   return {
     update() {
       const t = w.time; g.left = Math.max(0, DAWN - t); if (t0.dead) { m.lose('Храм пал до рассвета. Слушайте, откуда Ярослава ждёт врага, и ставьте башни с той стороны.'); return; } if (t0.hp < t0.maxHp * 0.5) m.fail('whole'); if (g.left <= 0) { m.done('dawn'); m.win(); return; }
-      if (!sun && g.left <= 24) { sun = true; w.setClock({ hold: false }); m.say('yaroslava', 'Смотрите на восток! Небо светлеет.', t0); } if (!told && t >= next - early) { told = true; way = w.rng.int(0, 2); m.say('yaroslava', `${['Карта упала', 'Вижу', 'Туман шепчет'][i % 3]}: враг придёт со стороны, где ${side(m, ways[way])}.`, ways[way]); }
+      if (!sun && g.left <= 24) { sun = true; /* к концу отсчёта должно рассвести */ w.setClock({ hour: 6.9 - (g.left / DAY) * 24, hold: false }); m.say('yaroslava', 'Смотрите на восток! Небо светлеет.', t0); } if (!told && t >= next - early) { told = true; way = w.rng.int(0, 2); m.say('yaroslava', `${['Карта упала', 'Вижу', 'Туман шепчет'][i % 3]}: враг придёт со стороны, где ${side(m, ways[way])}.`, ways[way]); }
       if (t >= next && t < DAWN - 20) { next = t + Math.max(62, 95 - i * 4); told = false; const n = Math.min(12, 4 + i++); wave.push(...m.strike([...many('spearman', n * 0.4 * k), ...many('swordsman', (n - 4) * 0.35 * k), ...many('archer', n * 0.35 * k), ...many('wolf', i % 2 ? 2 * k : 0), ...many('catapult', i === 5 ? k : 0)], t0, undefined, 'yaroslava', ways[way])); }
       if (!help && t >= 330) { help = true; const list: Parameters<Mission['squad']>[1] = [...(m.flags.mirror === false ? [...many('swordsman', 4), ...many('archer', 4)] : []), ...(m.flags['won:y-sun'] ? many('spearman', 7) : []), ...(m.flags['won:y-moon'] ? many('cavalry', 4) : [])]; if (list.length) { m.squad(0, list, t0.x, t0.z + 5); w.recount(); } if (m.flags.mirror === false) m.say('seer', 'Осколки проснулись, деточка. Все, кого держало зеркало, пришли к храму.', t0); if (m.flags['won:y-sun']) m.say('elder', 'Паломники взяли колья и идут к вам. С песней и с петухом.', t0); if (m.flags['won:y-moon']) m.say('elder', 'Всадники, что водили вас краем тумана, снова здесь.', t0); }
       if (!boss && t >= DAWN - 130) { boss = true; const p = ways[1], b = m.boss('cavalry', 'Всадник без лица', 'Гонец Морока, которого никто не может догнать.', p.x, p.z, 800, 28); m.raid([b], undefined, t0); m.say('morok', 'Последняя карта моя. Всадник, погаси им утро.', p); }
