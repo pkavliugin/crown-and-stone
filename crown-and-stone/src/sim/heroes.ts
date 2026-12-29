@@ -1,0 +1,118 @@
+// Четыре героя королевства: кто они, что умеют, как растут. Все числа героев правятся здесь.
+// Не путать с героями из лесной темницы (finds.ts): те присоединяются в пути, а этого игрок выбирает сам.
+import type { Cost } from './defs';
+
+export type ChampId = 'vlada' | 'anton' | 'andrey' | 'yaroslava';
+export type SkillId =
+  | 'herbs' | 'hope' | 'heart' | 'fame' | 'bread' | 'faith'
+  | 'friday' | 'charm' | 'bath' | 'eyes' | 'rings' | 'lives'
+  | 'aim' | 'mates' | 'gem' | 'nose' | 'friend' | 'storm'
+  | 'extra' | 'far' | 'luck' | 'dawn' | 'noon' | 'sunny';
+/** Всё, что герой уносит с собой из партии в партию. bonus: очки навыков, подаренные за звёзды миссий. */
+export interface ChampState { id: ChampId; xp: number; bonus: number; skills: SkillId[] }
+
+export interface Skill { id: SkillId; name: string; desc: string }
+export interface SkillBranch { name: string; skills: [Skill, Skill, Skill] }
+export interface Champ {
+  name: string; title: string; /** «Влады», «Антона»: чей. */ of: string; motto: string; story: string; /** Действует всегда, пока герой жив. */ gift: string;
+  /** Главное умение, клавиша Q. */ act: { name: string; desc: string; svg: 'heart' | 'smoke' | 'paw' | 'sun' };
+  /** Умение раз в месяц, клавиша E. */ month: { name: string; desc: string; svg: 'gift' | 'pipe' | 'hammer' | 'cards' };
+  branches: [SkillBranch, SkillBranch];
+}
+const K = (id: SkillId, name: string, desc: string): Skill => ({ id, name, desc });
+
+export const CHAMPS: Record<ChampId, Champ> = {
+  vlada: {
+    name: 'Влада', title: 'Великодушная', of: 'Влады', motto: 'Никого не бросать.', story: 'Лечит бойцов и заботится о людях. С ней войско живёт дольше, а город счастливее.',
+    gift: 'Лечит своих бойцов рядом с собой.',
+    act: { name: 'Тёплые руки', desc: 'Сразу возвращает 80 здоровья каждому своему бойцу рядом.', svg: 'heart' },
+    month: { name: 'Щедрый дар', desc: 'Раздаёт людям хлеб и монеты: настроение +15 на две минуты.', svg: 'gift' },
+    branches: [
+      { name: 'Милосердие', skills: [K('herbs', 'Целебные травы', 'Лечит рядом с собой вдвое быстрее и дальше на 2 клетки.'), K('hope', 'Последняя надежда', 'Боец рядом с ней один раз переживёт смертельный удар и останется с третью здоровья.'), K('heart', 'Большое сердце', '«Тёплые руки» лечат всё войско, где бы оно ни было.')] },
+      { name: 'Щедрость', skills: [K('fame', 'Добрая слава', 'Настроение жителей всегда выше на 8.'), K('bread', 'Хлеб для всех', 'Еда добывается на 15% быстрее.'), K('faith', 'За ней идут люди', 'В начале каждого месяца к замку бесплатно приходят два крестьянина.')] },
+    ],
+  },
+  anton: {
+    name: 'Антон', title: 'Красивый', of: 'Антона', motto: 'В субботу всё получается само.', story: 'Ходит с трубкой и двумя чёрными котами, Угольком и Сажей. Любит субботы, и субботы любят его.',
+    gift: 'По субботам все работы и предприятия идут на 15% быстрее.',
+    act: { name: 'Дымовая завеса', desc: 'Закуривает трубку: 8 секунд враги в дыму чаще всего промахиваются, а стрелы реже находят ваших.', svg: 'smoke' },
+    month: { name: 'Внеочередная суббота', desc: 'Объявляет сегодняшний день субботой, что бы ни говорил календарь.', svg: 'pipe' },
+    branches: [
+      { name: 'Субботы', skills: [K('friday', 'Вечер пятницы', 'Субботняя работа начинается уже в пятницу.'), K('charm', 'Обаяние', 'Перед ним трудно устоять: воины и крестьяне обходятся на 10% дешевле.'), K('bath', 'Банный день', 'В субботу работы идут быстрее на 30% вместо 15%.')] },
+      { name: 'Коты и трубка', skills: [K('eyes', 'Кошачий глаз', 'Уголёк и Сажа смотрят по сторонам: Антон видит дальше на 5 клеток.'), K('rings', 'Кольца дыма', 'Завеса шире и держится 14 секунд.'), K('lives', 'Семь жизней', 'Погибнув, Антон через 20 секунд сам возвращается в замок, бесплатно.')] },
+    ],
+  },
+  andrey: {
+    name: 'Андрей', title: 'Пряморукий', of: 'Андрея', motto: 'Сделано на совесть.', story: 'Мастер ремёсел. За ним всюду ходит Торт, белый и очень лохматый пёс.',
+    gift: 'Здания рядом с ним понемногу чинятся сами.',
+    act: { name: 'Торт, взять!', desc: 'Пёс бросается на врагов рядом: четверо получают по 30 урона и сбиты с толку на 3 секунды.', svg: 'paw' },
+    month: { name: 'Золотые руки', desc: 'Настраивает три здания на выбор: месяц они работают в полтора раза быстрее и дают на четверть больше.', svg: 'hammer' },
+    branches: [
+      { name: 'Ремесло', skills: [K('aim', 'Меткий глаз', 'Новые здания обходятся на 10% дешевле.'), K('mates', 'Подмастерья', '«Золотых рук» хватает на пять зданий в месяц.'), K('gem', 'Шедевр', 'Настроенные здания работают быстрее на 75% и дают в полтора раза больше.')] },
+      { name: 'Торт', skills: [K('nose', 'Нюх Торта', 'Пёс чует сквозь туман сундуки, находки и лагеря.'), K('friend', 'Верный друг', 'Рядом с ним спокойнее: у бойцов поблизости +2 к броне.'), K('storm', 'Гроза врагов', 'По команде «взять» Торт треплет восьмерых, каждого на 60 урона.')] },
+    ],
+  },
+  yaroslava: {
+    name: 'Ярослава', title: 'Солнцеликая', of: 'Ярославы', motto: 'Карты не врут, если светло.', story: 'Раскладывает карты и видит то, что скрыто туманом. Там, где она, светлее.',
+    gift: 'Видит дальше всех героев.',
+    act: { name: 'Солнечная вспышка', desc: 'Обжигает светом всех врагов рядом: 40 урона, ночью вдвое больше.', svg: 'sun' },
+    month: { name: 'Расклад карт', desc: 'Открывает три карты. Выберите одну, и место из неё станет видно сквозь туман.', svg: 'cards' },
+    branches: [
+      { name: 'Карты', skills: [K('extra', 'Лишняя карта', 'Раскладывать карты можно дважды в месяц.'), K('far', 'Дальний взор', 'Карта открывает больше земли, и вы видите там всё целую минуту.'), K('luck', 'Счастливая карта', 'Каждый расклад приносит ещё 150 золота и 150 еды.')] },
+      { name: 'Солнце', skills: [K('dawn', 'Ясный свет', 'Ночью она светится, а видит дальше на 3 клетки.'), K('noon', 'Полуденный жар', 'Вспышка жжёт вдвое сильнее и достаёт дальше.'), K('sunny', 'Солнечный круг', 'Бойцы рядом с ней бьют сильнее: +3 к урону.')] },
+    ],
+  },
+};
+export const CHAMP_IDS = Object.keys(CHAMPS) as ChampId[];
+export const isChamp = (t: string): t is ChampId => t in CHAMPS;
+export const fullName = (id: ChampId) => `${CHAMPS[id].name} ${CHAMPS[id].title}`;
+
+/** Расстояния, сроки и сила умений. */
+export const HERO = {
+  wait: 45, aura: 7, herbsAura: 9, heal: 2, herbs: 4, hands: 80, handsR: 8, gift: 15, giftFor: 120, fame: 8, bread: 1.15, faith: 2,
+  saturday: 0.15, bath: 0.3, charm: 0.9, smoke: { r: 3.6, sec: 8, far: 5.2, long: 14, miss: 0.65, cover: 0.5 }, eyes: 5, lives: 20,
+  mend: 0.004, bite: { r: 8, n: 4, dmg: 30, more: 8, hard: 60, stun: 3 }, aim: 0.9, tuned: 3, mates: 5, tune: { work: 1.5, yield: 1.25 }, gem: { work: 1.75, yield: 1.5 }, friend: 2, nose: 17,
+  cards: { r: 8, sec: 20, far: 12, long: 60, gold: 150, food: 150 }, flash: { r: 5, dmg: 40, far: 7 }, dawn: 3, /** Радиус её света ночью. */ shine: 7, sunny: 3,
+};
+
+// ---------- опыт и навыки ----------
+/** Сколько всего опыта нужно к каждому уровню. */
+export const LEVEL_XP = [0, 60, 150, 270, 420, 600, 820];
+export const MAX_HERO = LEVEL_XP.length;
+/** За что герой получает опыт. foe умножается на цену врага в населении. */
+export const XP = { foe: 5, built: 6, upgrade: 8, tech: 10, site: 30, month: 20, near: 14 };
+/** С каждым уровнем герой крепче и бьёт сильнее. */
+export const GROW = { hp: 0.08, atk: 1 };
+/** Обучение в школе: цена, время и нужный уровень школы растут вместе со ступенью навыка. */
+export const LESSON: { cost: Cost; time: number }[] = [{ cost: { food: 80, gold: 60 }, time: 20 }, { cost: { food: 120, gold: 120 }, time: 30 }, { cost: { food: 200, gold: 200 }, time: 40 }];
+
+export const newChamp = (id: ChampId): ChampState => ({ id, xp: 0, bonus: 0, skills: [] });
+export const levelOf = (s: ChampState) => { let l = 1; while (l < MAX_HERO && s.xp >= LEVEL_XP[l]) l++; return l; };
+/** Доля пути к следующему уровню; на последнем уровне 1. */
+export const levelPart = (s: ChampState) => { const l = levelOf(s); return l >= MAX_HERO ? 1 : (s.xp - LEVEL_XP[l - 1]) / (LEVEL_XP[l] - LEVEL_XP[l - 1]); };
+/** Свободные очки: по одному за каждый уровень после первого и подаренные за звёзды. */
+export const pointsOf = (s: ChampState) => Math.max(0, levelOf(s) - 1 + s.bonus - s.skills.length);
+/** @returns сколько новых уровней принёс опыт. */
+export function addXp(s: ChampState, n: number): number { const was = levelOf(s); s.xp = Math.min(LEVEL_XP[MAX_HERO - 1], s.xp + n); return levelOf(s) - was; }
+
+const home = new Map<SkillId, { champ: ChampId; branch: number; tier: number; skill: Skill }>();
+for (const c of CHAMP_IDS) CHAMPS[c].branches.forEach((b, i) => b.skills.forEach((q, j) => home.set(q.id, { champ: c, branch: i, tier: j, skill: q })));
+/** Чей это навык, в какой он ветке и на какой ступени (0..2). */
+export const skillInfo = (id: SkillId) => home.get(id)!;
+export const isSkill = (id: string): id is SkillId => home.has(id as SkillId);
+/** Почему навык пока нельзя изучить. */
+export function whyNotLearn(s: ChampState, id: SkillId): string | null {
+  const q = home.get(id); if (!q || q.champ !== s.id) return 'Это навык другого героя'; if (s.skills.includes(id)) return 'Уже изучено';
+  if (q.tier) { const need = CHAMPS[s.id].branches[q.branch].skills[q.tier - 1]; if (!s.skills.includes(need.id)) return `Сначала: ${need.name}`; }
+  return pointsOf(s) ? null : 'Нет свободных очков навыков';
+}
+export const canLearn = (s: ChampState, id: SkillId) => !whyNotLearn(s, id);
+export function learnSkill(s: ChampState, id: SkillId): boolean { if (!canLearn(s, id)) return false; s.skills.push(id); return true; }
+/** Прочитать состояние, сохранённое в браузере: чужие и повторные навыки отбрасываются. */
+export function readChamp(id: ChampId, raw: unknown): ChampState {
+  const r = (raw ?? {}) as Partial<ChampState>, num = (v: unknown) => (typeof v === 'number' && isFinite(v) && v > 0 ? Math.floor(v) : 0), s: ChampState = { id, xp: Math.min(LEVEL_XP[MAX_HERO - 1], num(r.xp)), bonus: num(r.bonus), skills: [] };
+  if (Array.isArray(r.skills)) for (const b of CHAMPS[id].branches) for (const q of b.skills) if (r.skills.includes(q.id)) learnSkill(s, q.id); return s;
+}
+
+/** Карта из расклада Ярославы: что за место и где оно. */
+export interface Card { name: string; desc: string; img: string; x: number; z: number }

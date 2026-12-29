@@ -38,13 +38,15 @@ async function atlas(file) {
   }
   return atlasCache.get(file);
 }
-function sample(a, u, v) {
+/** dye: ячейка атласа → [верх, низ] нового градиента или 'team'. Так одна модель становится разными героями. */
+function sample(a, u, v, dye) {
   u -= Math.floor(u); v -= Math.floor(v);
   const x = Math.min(a.w - 1, (u * a.w) | 0), y = Math.min(a.h - 1, (v * a.h) | 0);
   const o = (y * a.w + x) * 3;
   const c = [a.data[o] / 255, a.data[o + 1] / 255, a.data[o + 2] / 255, 0];
   const cell = ((v * 4) | 0) * 8 + ((u * 8) | 0);
-  if (TEAM_CELLS[a.key]?.includes(cell)) {
+  const d = dye?.[cell]; if (Array.isArray(d)) { const f = (v * 4) % 1; return [...d[0].map((q, i) => q + (d[1][i] - q) * f), 0]; }
+  if (d === 'team' || (!dye && TEAM_CELLS[a.key]?.includes(cell))) {
     const f = (v * 4) % 1; // 0 = светлый верх градиента
     const b = 1.0 - 0.62 * f;
     return [b, b, b, 1];
@@ -54,7 +56,7 @@ function sample(a, u, v) {
 
 // ---------- чтение геометрии ----------
 /** @returns список частей {name, pivot, pos[], nor[], col[], idx[], joints, weights} */
-async function readModel(rel) {
+async function readModel(rel, dye) {
   const file = path.join(SRC, rel);
   const doc = await io.read(file);
   const root = doc.getRoot();
@@ -75,7 +77,7 @@ async function readModel(rel) {
       for (let i = 0; i < P.getCount(); i++) {
         part.pos.push(...P.getElement(i, e).slice(0, 3));
         part.nor.push(...N.getElement(i, e).slice(0, 3));
-        const uv = T.getElement(i, e); part.col.push(...sample(a, uv[0], uv[1]));
+        const uv = T.getElement(i, e); part.col.push(...sample(a, uv[0], uv[1], dye));
         if (J) {
           const names = skin.listJoints().map((j) => j.getName());
           part.joints.push(...J.getElement(i, e).slice(0, 4).map((k) => names[k]));
@@ -288,8 +290,8 @@ function emitUnit(name, geo, boneNames, clipDefs, sampleFrame) {
 }
 const c = (clip, o = {}) => ({ clip, loop: true, dur: (o.to ?? clips[clip].duration) - (o.from ?? 0), from: 0, ...o });
 
-async function humanoid(name, file, { drop = [], ratio = 0.33, items = [], anims, paint }) {
-  const bs = await bones(file); let parts = (await readModel(file)).filter((p) => !drop.some((d) => p.name.includes(d)));
+async function humanoid(name, file, { drop = [], ratio = 0.33, items = [], anims, paint, dye }) {
+  const bs = await bones(file); let parts = (await readModel(file, dye)).filter((p) => !drop.some((d) => p.name.includes(d)));
   parts = parts.map((p) => ({ ...p, tool: undefined })); if (paint) parts.forEach(paint);
   const body = optimize(merge(parts), ratio, 0.03);
   const geo = merge([body, ...items]); // tool-id из items
@@ -433,6 +435,32 @@ function vessel(name, hull, cargo, scale, sway) {
     const at = (i, r) => root.clone().multiply(M4(...piv[i], r));
     return [at(0, 0), at(1, arm), at(2, w), at(3, w)];
   });
+}
+// ---------- четыре героя ----------
+{
+  const hue = (...c) => c.map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255));
+  const made = (g, c, team = 0) => handMade(g, hue(c)[0], team), on = (p, m = M4(0, 0, 0)) => rigid(p, 'head', 0, m), GOLD = '#f2bd45';
+  // добрый взгляд: брови, маленькие отдельные куски на лице, перестают хмуриться
+  const kind = (p) => {
+    const n = p.pos.length / 3, up = [...Array(n).keys()], find = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }, at = new Map(); for (let i = 0; i < n; i++) { const k = p.pos.slice(i * 3, i * 3 + 3).map((v) => v.toFixed(4)).join(); if (at.has(k)) up[find(i)] = find(at.get(k)); else at.set(k, i); }
+    for (let i = 0; i < p.idx.length; i += 3) { up[find(p.idx[i])] = find(p.idx[i + 1]); up[find(p.idx[i + 1])] = find(p.idx[i + 2]); } const by = new Map(); for (let i = 0; i < n; i++) { const r = find(i); by.set(r, [...(by.get(r) ?? []), i]); }
+    for (const l of by.values()) { const g = (o) => l.map((i) => p.pos[i * 3 + o]), x = g(0), y = g(1), z = g(2), w = Math.max(...x) - Math.min(...x), h = Math.max(...y) - Math.min(...y), mx = (Math.max(...x) + Math.min(...x)) / 2; if (w > 0.12 && w < 0.32 && h < 0.2 && Math.abs(mx) > 0.1 && Math.abs(mx) < 0.3 && Math.min(...y) > 1.6 && Math.max(...z) > 0.35) for (const i of l) p.pos[i * 3 + 1] += 0.035 - 0.3 * (Math.abs(p.pos[i * 3]) - Math.abs(mx)); }
+  };
+  // Влада: светлое платье, медовая коса, посох с живым огоньком, венок
+  const wreath = []; for (let i = 0; i < 14; i++) { const a = (i / 14) * 6.283, x = Math.sin(a) * 0.5, z = Math.cos(a) * 0.5; wreath.push(on(made(new THREE.IcosahedronGeometry(i % 3 ? 0.07 : 0.095, 0).translate(x, 2.02 - 0.1 * Math.cos(a), z), i % 3 ? '#5f9a43' : i % 2 ? '#fff3d6' : '#ef7f8e'))); }
+  await humanoid('vlada', K + 'rogue.glb', { paint: kind, ratio: 0.55, dye: { 1: hue('#e3a24c', '#a45f24'), 8: hue('#fff6e4', '#cfb694'), 9: 'team', 17: 'team', 18: hue('#ffe39a', '#c98b2e'), 24: hue('#ffe39a', '#c98b2e') }, items: [rigid(await weapon(W + 'staff-c', 0.7), 'R', 0, M4(0, 0, 0, 0, 0, 0, 0.95)), ...wreath], anims: {
+    idle: c('Idle_A'), walk: c('Running_A'), attack: c('Ranged_Magic_Shoot', { hit: 0.5 }), death: c('Death_A', { loop: false }) } });
+  // Антон: чёрные волосы, винный камзол, шпага и трубка
+  const pipe = [made(T(new THREE.CylinderGeometry(0.022, 0.03, 0.36, 6), 0.09, 1.3, 0.62, Math.PI / 2 + 0.25), '#2a1a12'), made(new THREE.CylinderGeometry(0.085, 0.06, 0.17, 9).translate(0.09, 1.31, 0.82), '#7a3f1e'), made(new THREE.CylinderGeometry(0.062, 0.062, 0.02, 9).translate(0.09, 1.395, 0.82), '#ff8a3a')];
+  await humanoid('anton', K + 'ranger.glb', { drop: ['Quiver'], ratio: 0.55, dye: { 1: hue('#3b2c2a', '#140e10'), 5: hue('#a3364a', '#4c1226'), 6: hue('#a3364a', '#4c1226'), 10: hue('#ffffff', '#d5cdc4'), 18: hue('#a3364a', '#4c1226'), 8: 'team', 17: 'team' }, items: [rigid(await weapon(W + 'sword-a', 0.7), 'R', 0, M4(0, 0, 0, 0, 0, 0, 0.95)), ...pipe.map((q) => on(q))], anims: {
+    idle: c('Idle_B'), walk: c('Running_A'), attack: c('Melee_1H_Attack_Slice_Diagonal', { hit: 0.45 }), death: c('Death_B', { loop: false, to: 1.6 }) } });
+  // Андрей: русая борода, кожаный фартук, киянка мастера
+  await humanoid('andrey', K + 'engineer.glb', { ratio: 0.55, dye: { 1: hue('#d59a55', '#8a5423'), 9: 'team', 18: 'team', 27: 'team', 26: hue('#d59a55', '#8a5423') }, items: [rigid(await weapon(W + 'hammer-a', 0.8), 'R', 0, M4(0, 0, 0, 0, 0, 0, 1.25))], anims: {
+    idle: c('Idle_A'), walk: c('Running_A'), attack: c('Melee_1H_Attack_Chop', { hit: 0.45 }), death: c('Death_A', { loop: false }) } });
+  // Ярослава: золотые волосы, венец из лучей, посох-солнце
+  const rays = [on(made(new THREE.TorusGeometry(0.62, 0.035, 6, 28).translate(0, 1.72, -0.42), GOLD))]; for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.283, L = i % 2 ? 0.2 : 0.34; rays.push(on(made(new THREE.ConeGeometry(0.055, L, 4).translate(0, 0.66 + L / 2, 0).rotateZ(a).translate(0, 1.72, -0.42), i % 2 ? '#ffdf86' : GOLD))); }
+  await humanoid('yaroslava', K + 'mage.glb', { paint: kind, drop: ['Hat'], ratio: 0.6, dye: { 1: hue('#ffd673', '#cf8a2b'), 8: hue('#fff4d2', '#e0b45c'), 9: hue('#fff4d2', '#e0b45c'), 15: hue('#f6c65c', '#b97a25'), 10: 'team', 17: 'team', 18: hue('#ffe39a', '#c98b2e'), 22: hue('#ffe39a', '#c98b2e') }, items: [rigid(await weapon(W + 'staff-d', 0.8), 'R', 0, M4(0, 0, 0, 0, 0, 0, 1)), ...rays], anims: {
+    idle: c('Idle_A'), walk: c('Running_A'), attack: c('Ranged_Magic_Shoot', { hit: 0.5 }), death: c('Death_A', { loop: false }) } });
 }
 fs.mkdirSync(OUT, { recursive: true });
 fs.writeFileSync(path.join(OUT, 'pack.bin'), Buffer.concat(chunks));

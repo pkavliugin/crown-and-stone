@@ -16,6 +16,7 @@ export const BLOOK: Partial<Record<BuildingId, Look>> = {
   townhall: { model: 'townhall', s: 2.25, extra: [['cart', 1.65, 1.5, 0.7, 1.7]] }, outpost: { model: 'watchtower', s: 1.75 },
   nomads: { model: 'tent', s: 1.6, extra: [['tent', 1.25, -1.15, 0.8, 1.05], ['horse', -1.35, 1.35, 2.1, 1.9], ['horse', 1.35, 1.25, -0.5, 1.8], ['trough', 0.1, 1.65, 0, 1.7], ['haybale', -1.6, 0.35, 0.4, 1.3]] },
   kennel: { model: '', s: 1, geo: kennelGeo, extra: [['trough', -1.25, 0.95, 1.57, 1.5], ['barrel', 1.45, 0.45, 0, 1.5]] },
+  school: { model: '', s: 1, geo: schoolGeo, extra: [['target', 1.12, 1.12, -0.35, 1.7], ['weaponrack', -1.12, 1.15, 0.5, 1.5]] },
   fountain: { model: '', s: 1, geo: fountainGeo }, masters: { model: '', s: 1, geo: mastersGeo }, column: { model: '', s: 1, geo: columnGeo },
   bonfire: { model: '', s: 1, geo: bonfireGeo },
   workshop: { model: 'workshop', s: 2.2 }, tower: { model: 'towerA', s: 1.7 }, camp: { model: 'tent', s: 1.75, extra: [['crate', 1.3, 1.1, 0.4, 1.6], ['barrel', 1.45, 0.4, 0, 1.6], ['banner', -1.2, 1.1, 0, 3.4]] },
@@ -53,6 +54,19 @@ function academyGeo(): THREE.BufferGeometry {
   L.push(box(0.5, 0.85, 0.05, 0, 0.75, 0.71, TIMBER), box(1.5, 0.1, 0.35, 0, 0.2, 1.62, STONE), cyl(0.17, 0.17, 0.05, 0, 0, 0, GOLD, 12).rotateX(Math.PI / 2).translate(0, 1.95, 1.46));
   L.push(cyl(0.62, 0.68, 0.75, 0, 2.3, -0.55, PLASTER, 12), cyl(0.7, 0.7, 0.1, 0, 2.7, -0.55, PALE, 12), paint(new THREE.SphereGeometry(0.62, 12, 5, 0, 6.2832, 0, Math.PI / 2).translate(0, 2.74, -0.55), WHITE, 1), cyl(0.05, 0.08, 0.3, 0, 3.45, -0.55, GOLD, 6), paint(new THREE.IcosahedronGeometry(0.09, 0).translate(0, 3.65, -0.55), GOLD));
   for (let i = 0; i < 6; i++) { const a = i * 1.0472; L.push(paint(new THREE.BoxGeometry(0.18, 0.34, 0.05).translate(0, 2.42, 0.63).rotateY(a).translate(0, 0, -0.55), GLASS)); } return mergeGeos(L);
+}
+/** Школа героя: светлый класс под черепицей, башенка с колоколом, над дверью раскрытая книга, во дворе мишень. */
+function schoolGeo(): THREE.BufferGeometry {
+  const BRICK: C3 = [0.72, 0.42, 0.32], PALE: C3 = [0.78, 0.78, 0.78], L = [box(2.75, 0.24, 1.75, 0, 0.08, -0.5, STONE), box(2.5, 1.0, 1.45, 0, 0.66, -0.55, PLASTER), box(2.56, 0.3, 1.51, 0, 0.33, -0.55, BRICK)];
+  L.push(mergeGeos([prism([[-0.73, 0], [0.73, 0], [0, 0.72]], 2.5, 0, PLASTER), slab([0.9, -0.14], [0, 0.76], 2.76), slab([-0.9, -0.14], [0, 0.76], 2.76)]).rotateY(Math.PI / 2).translate(0, 1.16, -0.55), box(2.8, 0.07, 0.12, 0, 1.96, -0.55, PALE));
+  for (const x of [-1.22, -0.42, 0.42, 1.22]) for (const z of [-1.29, 0.19]) L.push(box(0.08, 1.0, 0.08, x, 0.66, z, TIMBER)); for (const z of [-1.29, 0.19]) L.push(box(2.5, 0.08, 0.07, 0, 1.13, z, TIMBER));
+  for (const x of [-0.82, 0.82]) { L.push(box(0.46, 0.5, 0.05, x, 0.76, 0.19, TIMBER), box(0.38, 0.42, 0.07, x, 0.76, 0.19, GLASS), box(0.03, 0.42, 0.09, x, 0.76, 0.19, TIMBER), box(0.52, 0.1, 0.14, x, 0.47, 0.25, BRICK)); } for (const s of [-1, 1]) L.push(box(0.05, 0.42, 0.42, s * 1.26, 0.76, -0.55, GLASS));
+  // крыльцо с фронтоном и книгой
+  L.push(box(0.9, 0.14, 0.62, 0, 0.09, 0.5, PALE), box(0.6, 0.1, 0.3, 0, 0.04, 0.88, STONE), box(0.46, 0.76, 0.06, 0, 0.56, 0.2, DARK)); for (const s of [-1, 1]) L.push(paint(new THREE.CylinderGeometry(0.055, 0.065, 0.98, 8).translate(s * 0.36, 0.62, 0.7), WHITE)); L.push(prism([[-0.46, 1.12], [0.46, 1.12], [0, 1.52]], 0.62, 0.46, PLASTER), slab([0.56, 1.06], [0, 1.54], 0.72).translate(0, 0, 0.46), slab([-0.56, 1.06], [0, 1.54], 0.72).translate(0, 0, 0.46));
+  for (const s of [-1, 1]) L.push(paint(new THREE.BoxGeometry(0.2, 0.17, 0.03).translate(s * 0.1, 0, 0).rotateY(-s * 0.35).translate(0, 1.27, 0.8), WHITE)); L.push(box(0.035, 0.19, 0.04, 0, 1.27, 0.8, GOLD));
+  // колокольня
+  L.push(box(0.6, 0.62, 0.6, -0.72, 1.95, -0.55, PLASTER), box(0.7, 0.08, 0.7, -0.72, 2.28, -0.55, PALE)); for (const x of [-1, 1]) for (const z of [-1, 1]) L.push(box(0.08, 0.5, 0.08, -0.72 + x * 0.25, 2.55, -0.55 + z * 0.25, TIMBER)); L.push(paint(new THREE.CylinderGeometry(0.07, 0.17, 0.27, 10).translate(-0.72, 2.56, -0.55), GOLD), paint(new THREE.IcosahedronGeometry(0.05, 0).translate(-0.72, 2.41, -0.55), DARK), paint(new THREE.CylinderGeometry(0.01, 0.56, 0.62, 4).rotateY(Math.PI / 4).translate(-0.72, 3.1, -0.55), WHITE, 1), paint(new THREE.IcosahedronGeometry(0.07, 1).translate(-0.72, 3.44, -0.55), GOLD));
+  return mergeGeos(L);
 }
 /** Порт: верфь на помосте у берега и причал в сторону воды (+x). */
 export function portGeo(a: Assets): THREE.BufferGeometry {
