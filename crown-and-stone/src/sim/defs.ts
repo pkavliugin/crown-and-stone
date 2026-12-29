@@ -168,13 +168,14 @@ export const MILITIA = { atk: [0, 0, 3, 6], hp: [0, 0, 20, 45], wall: { near: 2.
 export const AGE_NAME = ['', 'Деревня', 'Город', 'Королевство'];
 
 export type NodeId = 'tree' | 'berries' | 'stone' | 'gold' | 'chest' | 'fish' | 'merchant' | 'altar' | 'library' | 'prison';
+/** Обычный запас. На картах он у каждого места свой, см. stock.ts. */
 export const NODES: Record<NodeId, { name: string; res: Res; amount: number; size: number; sea?: boolean }> = {
-  tree: { name: 'Дерево', res: 'wood', amount: 90, size: 1 },
-  berries: { name: 'Ягодный куст', res: 'food', amount: 220, size: 1 },
-  stone: { name: 'Залежи камня', res: 'stone', amount: 900, size: 2 },
-  gold: { name: 'Золотая жила', res: 'gold', amount: 900, size: 2 },
+  tree: { name: 'Дерево', res: 'wood', amount: 130, size: 1 },
+  berries: { name: 'Ягодный куст', res: 'food', amount: 300, size: 1 },
+  stone: { name: 'Залежи камня', res: 'stone', amount: 1500, size: 2 },
+  gold: { name: 'Золотая жила', res: 'gold', amount: 1500, size: 2 },
   chest: { name: 'Сундук с сокровищами', res: 'gold', amount: 1, size: 1 },
-  fish: { name: 'Косяк рыбы', res: 'food', amount: 300, size: 1, sea: true },
+  fish: { name: 'Косяк рыбы', res: 'food', amount: 400, size: 1, sea: true },
   merchant: { name: 'Заморский купец', res: 'gold', amount: 1, size: 2, sea: true },
   altar: { name: 'Забытый алтарь', res: 'gold', amount: 1, size: 1 },
   library: { name: 'Древняя библиотека', res: 'gold', amount: 1, size: 3 },

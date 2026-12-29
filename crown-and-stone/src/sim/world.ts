@@ -116,7 +116,7 @@ export class World {
     this.map = generateMap(opt.map, opt.seed, opt.mission ? 'small' : opt.size); this.n = this.map.n; this.rng = new Rng(opt.seed ^ 0x51ab); const m = this.n * this.n; this.lit = new Uint8Array(m); this.clock = { ...clockStart(this.map.info.biome), nights: !opt.mission }; this.day = dateAt(0, this.clock);
     this.pf = new PathFinder(this.n); this.occ = new Int32Array(m); this.pass = new Uint8Array(m); this.explored = new Uint8Array(m); this.visible = new Uint8Array(m); this.sea = new Uint8Array(m); const wb = waterBodies(this.map.terrain, this.n); this.body = wb.id; this.bodySize = wb.size; this.land = regions(this.map.terrain, this.n, 0).id;
     for (let i = 0; i < m; i++) { this.pass[i] = this.map.terrain[i] ? 0 : 1; this.sea[i] = this.map.terrain[i] === 1 ? 1 : 0; }
-    for (const q of this.map.nodes) this.addNode(q.type, q.x, q.z, q.v);
+    for (const q of this.map.nodes) this.addNode(q.type, q.x, q.z, q.v, q.amount);
     const count = Math.min(this.map.info.maxPlayers, 1 + opt.opponents); const diff = DIFF[opt.difficulty];
     for (let p = 0; p < count; p++) {
       const isAi = p > 0 || !!opt.humanAi;
@@ -131,8 +131,8 @@ export class World {
   }
 
   // ---------- создание и удаление ----------
-  addNode(type: NodeId, cx: number, cz: number, v: number): ResNode {
-    const d = NODES[type]; const q: ResNode = { kind: 'node', id: this.nextId++, type, cx, cz, size: d.size, x: cx + d.size / 2, z: cz + d.size / 2, amount: d.amount, max: d.amount, v, dead: false, hitAt: -9, seen: false, held: 0 };
+  addNode(type: NodeId, cx: number, cz: number, v: number, amount = NODES[type].amount): ResNode {
+    const d = NODES[type]; const q: ResNode = { kind: 'node', id: this.nextId++, type, cx, cz, size: d.size, x: cx + d.size / 2, z: cz + d.size / 2, amount, max: amount, v, dead: false, hitAt: -9, seen: false, held: 0 };
     this.nodes.push(q); this.byId.set(q.id, q); this.mark(cx, cz, d.size, q.id, type === 'chest' ? 1 : 0); return q;
   }
   addUnit(type: UnitId, owner: number, x: number, z: number, def = UNITS[type]): Unit {
