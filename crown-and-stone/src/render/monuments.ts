@@ -12,12 +12,12 @@ const ball = (r: number, x: number, y: number, z: number, c: C3, sx = 1, sy = 1,
 /** Тело вращения по точкам профиля [радиус, высота]. */
 const lathe = (pts: [number, number][], c: C3, n = 20) => paint(new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), n), c);
 /** Сужающийся стержень от точки к точке: руки, ноги, рукояти. */
-function limb(a: P3, b: P3, r0: number, r1: number, c: C3, n = 8) {
+export function limb(a: P3, b: P3, r0: number, r1: number, c: C3, n = 8) {
   const A = new THREE.Vector3(...a), d = new THREE.Vector3(...b).sub(A), g = new THREE.CylinderGeometry(r1, r0, d.length(), n); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize())); const m = A.addScaledVector(d, 0.5); return paint(g.translate(m.x, m.y, m.z), c);
 }
 const at = (g: THREE.BufferGeometry, x: number, y: number, z: number, s = 1, r = 0) => g.rotateY(r).scale(s, s, s).translate(x, y, z);
 /** Туловище с головой и ногами, рост 1. Руки у каждой статуи свои. */
-function body(c: C3, trim: C3) {
+export function body(c: C3, trim: C3) {
   return [limb([-0.08, 0, 0.02], [-0.07, 0.46, 0], 0.062, 0.078, c), limb([0.1, 0, -0.04], [0.07, 0.46, 0], 0.062, 0.078, c), box(0.1, 0.06, 0.18, -0.08, 0.03, 0.05, c), box(0.1, 0.06, 0.18, 0.1, 0.03, -0.01, c),
     lathe([[0, 0.34], [0.2, 0.34], [0.15, 0.52], [0.14, 0.56], [0.19, 0.76], [0.13, 0.82], [0, 0.84]], c, 10).scale(1, 1, 0.72), cyl(0.155, 0.16, 0.045, 0, 0.545, 0, trim, 10).scale(1, 1, 0.76), limb([0, 0.8, 0], [0, 0.88, 0], 0.055, 0.05, c), ball(0.095, 0, 0.94, 0.01, c, 0.92, 1.1, 1)];
 }

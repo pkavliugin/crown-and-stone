@@ -1,4 +1,4 @@
-import { AGES, AGE_MOOD, AGE_NAME,
+import { isPeaceful, AGES, AGE_MOOD, AGE_NAME,
   BUILDINGS, BuildingDef, BuildingId, CARRY, CARRY_BARROW, CRAFT, Cost, DIFF, Difficulty, FISH, FLEET, GATHER, GRANARY, MEND, MILITIA, SEA_MIN, VAST, TRADE, isCivil, isCrop, isPlot, isOre, isShore, NODES, NodeId, POP_MAX, RES, Res, SCI, START_RES, TECHS, TechId, UNITS, UnitDef, UnitId,
 } from './defs';
 import { LevelUp, PRICE, ROMAN, UPGRADE, levelAge, nextLevel, toughness } from './levels';
@@ -93,7 +93,7 @@ export type GameEvent =
   | { t: 'levelup'; owner: number; id: ChampId; lvl: number } | { t: 'learned'; owner: number; id: SkillId } | { t: 'month'; u: Unit } | { t: 'saved'; u: Unit } | { t: 'bite'; from: Unit; to: Unit } | { t: 'tuned'; b: Building }
   /** Огненная стрела полетела освещать место. */ | { t: 'flare'; b: Building; f: Flare }
   /** Наступили новые сутки; month: вместе с ними новый месяц. */ | { t: 'day'; date: GameDate; month: boolean }
-  /** Новости вольных городов в мирной игре. */ | { t: 'town'; id: number; k: 'met' | 'ask' | 'late' | 'thanks' | 'ready' | 'pact' | 'union' | 'fair' | 'dry'; text: string }
+  /** Новости вольных городов в мирной игре. */ | { t: 'town'; id: number; k: 'met' | 'ask' | 'late' | 'thanks' | 'ready' | 'pact' | 'union' | 'fair' | 'dry'; text: string } /** Дела своего города: мастерские, ярмарка, путешествия. */ | { t: 'craft'; k: 'feast' | 'end' | 'back' | 'full'; text: string; b?: Building }
   | { t: 'talk'; line: Line } | { t: 'goal'; text: string; ok: boolean };
 
 export interface GameOptions { map: string; seed: number; opponents: number; difficulty: Difficulty; humanAi?: boolean; mission?: MissionStart; /** Размер карты; размер в миссии задаёт её описание (wide). */ size?: MapSize; /** Мирная игра: сколько на карте вольных городов. Соперников, разбойников и сражений нет. */ peace?: number; /** Главный герой игрока. В миссии его выводит сам сценарий через addHero. */ champ?: ChampState }
@@ -248,7 +248,7 @@ export class World {
   /** Из чего складывается настроение. Одинаковые здания не суммируются, в счёт идёт лучшее. */
   moodParts(owner: number): { name: string; n: number }[] {
     const best = new Map<BuildingId, BuildingDef>(); for (const b of this.buildings) if (b.owner === owner && b.done && b.def.mood && (best.get(b.type)?.mood ?? 0) < b.def.mood) best.set(b.type, b.def);
-    const out = [{ name: 'Обычная жизнь', n: CALM }]; const era = this.players[owner].age; if (AGE_MOOD[era]) out.push({ name: `Эпоха «${AGE_NAME[era]}»`, n: AGE_MOOD[era] }); const snug = this.buildings.reduce((k, b) => k + (b.owner === owner && b.cozy && cosy(b.cozy) ? 1 : 0), 0); if (snug) out.push({ name: `Уютные дома: ${snug}`, n: Math.min(COZY.mood, snug) }); for (const t of ['tavern', ...MONUMENTS] as BuildingId[]) { const d = best.get(t); if (d) out.push({ name: d.name, n: Math.round(d.mood! * 100) }); } if (this.knows(owner, 'fame')) out.push({ name: 'Добрая слава Влады', n: HERO.fame }); if (this.players[owner].giftUntil > this.time) out.push({ name: 'Щедрый дар Влады', n: HERO.gift }); const folk = this.peace?.mood(owner); if (folk) out.push({ name: 'Колокола Звонницы', n: folk }); const k = this.players[owner].tax; if (k) out.push({ name: `${TAXES[k].name} налог`, n: TAXES[k].mood }); return out;
+    const out = [{ name: 'Обычная жизнь', n: CALM }]; const era = this.players[owner].age; if (AGE_MOOD[era]) out.push({ name: `Эпоха «${AGE_NAME[era]}»`, n: AGE_MOOD[era] }); const snug = this.buildings.reduce((k, b) => k + (b.owner === owner && b.cozy && cosy(b.cozy) ? 1 : 0), 0); if (snug) out.push({ name: `Уютные дома: ${snug}`, n: Math.min(COZY.mood, snug) }); for (const t of ['tavern', ...MONUMENTS] as BuildingId[]) { const d = best.get(t); if (d) out.push({ name: d.name, n: Math.round(d.mood! * 100) }); } if (this.knows(owner, 'fame')) out.push({ name: 'Добрая слава Влады', n: HERO.fame }); if (this.players[owner].giftUntil > this.time) out.push({ name: 'Щедрый дар Влады', n: HERO.gift }); if (this.peace) out.push(...this.peace.cheer(owner)); const k = this.players[owner].tax; if (k) out.push({ name: `${TAXES[k].name} налог`, n: TAXES[k].mood }); return out;
   }
   /** Сколько золота даёт налог за один сбор. */
   taxYield(owner: number, k = this.players[owner].tax) { let n = 0; for (const u of this.units) if (u.owner === owner && u.type === 'worker') n++; return n * TAXES[k].gold; }
@@ -344,7 +344,7 @@ export class World {
   /** Цена постройки с учётом меткого глаза Андрея. */
   buildCost(owner: number, id: BuildingId): Cost { return this.cut(BUILDINGS[id].cost, this.knows(owner, 'aim') ? HERO.aim : 1, this.studied(owner, 'carpentry') ? { wood: CRAFT.carpentry } : undefined); }
   /** Закрыто ли это игроку до следующих миссий кампании. Школа без героя не нужна. */
-  locked(owner: number, id: string) { return (id === 'school' && !this.players[owner]?.champs.length) || (id === 'cart' && !this.peace) || !!this.peace?.closed(id) || !!this.mission && owner !== BANDIT && !this.mission.allowed(id); }
+  locked(owner: number, id: string) { return (id === 'school' && !this.players[owner]?.champs.length) || (id === 'cart' && !this.peace) || (!this.peace && isPeaceful(id)) || !!this.peace?.closed(id) || !!this.mission && owner !== BANDIT && !this.mission.allowed(id); }
   /** Чего ещё не хватает городу, чтобы открылась эта постройка. Закрытое сюжетом кампании в счёт не идёт. */
   missing(owner: number, id: BuildingId): BuildingId[] { const p = this.players[owner]; return (BUILDINGS[id].needs ?? []).filter((k) => !p.built.has(k) && !this.locked(owner, k)); }
   /** Есть ли на карте большая вода, где развернётся флот. */
@@ -923,7 +923,7 @@ export class World {
   }
   /** Настройка Андрея у здания. */
   tuning(b: Building, k: 'work' | 'yield') { return b.tuned > this.time ? (this.knows(b.owner, 'gem') ? HERO.gem : HERO.tune)[k] : 1; }
-  private brisk(b: Building) { return this.holiday(b.owner) * this.tuning(b, 'work'); }
+  brisk(b: Building) { return this.holiday(b.owner) * this.tuning(b, 'work'); }
   /** Стоит ли точка в дыму: в чужом бьют мимо, в своём прячутся от стрел. */
   private smoked(x: number, z: number, owner: number, own: boolean) { return this.clouds.some((c) => (own ? this.friends(c.owner, owner) : this.hostile(c.owner, owner)) && Math.hypot(c.x - x, c.z - z) < c.r); }
   private lost(u: Unit) { return this.clouds.length > 0 && this.smoked(u.x, u.z, u.owner, false) && this.rng.next() < HERO.smoke.miss; }

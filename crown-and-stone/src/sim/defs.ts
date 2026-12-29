@@ -13,7 +13,12 @@ export type BuildingId =
   | 'granary' | 'port' | 'shipyard' | 'townhall' | 'academy' | 'outpost' | 'nomads' | 'kennel'
   | 'fountain' | 'masters' | 'column' | 'school' | 'bonfire'
   | 'patch' | 'orchard' | 'pigsty' | 'sheepfold'
-  | 'manor' | 'shop' | 'park' | 'well';
+  | 'manor' | 'shop' | 'park' | 'well' | PeaceId;
+/** Здания, которые есть только в мирной игре. */
+export const PEACE_IDS = ['gingerbread', 'joiner', 'pottery', 'weavery', 'smokehouse', 'cidery', 'jeweller', 'guestyard', 'fairground', 'embassy', 'bathhouse', 'theatre', 'ploughman', 'wayfarer', 'obelisk', 'clocktower', 'glasshouse'] as const;
+export type PeaceId = (typeof PEACE_IDS)[number];
+const peaceful = new Set<string>(PEACE_IDS);
+export const isPeaceful = (id: string): id is PeaceId => peaceful.has(id);
 export type TechId =
   | 'age2' | 'age3' | 'age4' | 'age5' | 'blades3' | 'armor3' | 'arrows3' | 'fairs' | 'guilds' | 'veterans' | 'plenty' | 'eternal' | 'legend' | 'saws' | 'picks' | 'plough' | 'blades1' | 'blades2' | 'armor1' | 'armor2' | 'arrows1' | 'arrows2' | 'masonry'
   | 'barrows' | 'maps' | 'march' | 'architect' | 'treasury' | 'militia1' | 'militia2' | 'slings'
@@ -77,14 +82,15 @@ export const UNITS: Record<UnitId, UnitDef> = {
 };
 
 /** Вкладки стройки. */
-export type Group = 'eco' | 'city' | 'home' | 'war';
-export const GROUPS: [Group, string][] = [['eco', 'Хозяйство'], ['city', 'Город'], ['home', 'Улицы'], ['war', 'Война']];
+export type Group = 'eco' | 'city' | 'home' | 'craft' | 'art' | 'war';
+export const GROUPS: [Group, string][] = [['eco', 'Хозяйство'], ['city', 'Город'], ['home', 'Улицы'], ['craft', 'Мастерские'], ['art', 'Памятники'], ['war', 'Война']];
 export interface BuildingDef {
   id: BuildingId; name: string; desc: string; size: number; hp: number; cost: Cost; time: number; age: number; key: string; sight: number;
   pop?: number; drop?: Res[]; trains?: UnitId[]; techs?: TechId[]; atk?: number; range?: number; arrows?: number; cooldown?: number; group: Group;
   /** Меняются с уровнем здания: скорость обучения и наук, доля сданного, налог, лечение и его радиус, прибавка к труду. */
   work?: number; yield?: number; tax?: number; heal?: number; aura?: number; mood?: number; /** Памятники: прибавка к скорости стройки и к скорости обучения воинов. */ craft?: number; drill?: number; /** Звериный двор: сколько зверей живёт и прибавка к урону всех приручённых. */ beds?: number; fang?: number;
   /** Золото и еда раз в 10 секунд, золото за каждую ношу, урон шипов нападающему, скидка на обучение, насколько дальше помогает амбар. */ coin?: number; meal?: number; load?: number; spikes?: number; cut?: number; reach?: number;
+  /** Мирная игра: сила памятника или двора, у каждого своя (см. Peace). */ boost?: number;
   /** Что нужно построить раньше. */ needs?: BuildingId[];
   /** Хозяйство с одним работником: что он собирает и сколько в секунду. */ plot?: { res: Res; rate: number };
   /** Соседи, от которых хозяйство даёт больше: прибавка за каждого и сколько их идёт в счёт. */ aid?: { from: BuildingId[]; range: number; per: number; max: number; word: string };
@@ -131,6 +137,24 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
   wall: B({ id: 'wall', name: 'Каменная стена', desc: 'Тяните мышью, чтобы построить линию.', size: 2, hp: 1300, cost: { stone: 12 }, time: 7, age: 1, key: 'Z', sight: 3, needs: ['barracks'], group: 'war' }),
   gate: B({ id: 'gate', name: 'Ворота', desc: 'Пропускают только своих. Можно ставить поверх стены.', size: 2, hp: 1100, cost: { stone: 40, wood: 30 }, time: 12, age: 1, key: 'X', sight: 5, needs: ['barracks'], group: 'war' }),
   camp: B({ id: 'camp', name: 'Лагерь разбойников', desc: 'Разрушьте его, чтобы забрать награбленное.', size: 3, hp: 500, cost: {}, time: 1, age: 1, key: '', sight: 7, group: 'war' }),
+  // ---------- мирная игра: мастерские, гости и памятники ----------
+  gingerbread: B({ id: 'gingerbread', name: 'Пряничная', desc: 'Печёт пряники: 3 еды на штуку. Рядом с мельницей работает на 25% быстрее. Изделия покупают жители и вольные города.', size: 3, hp: 600, cost: { wood: 90, stone: 40 }, time: 24, age: 1, key: 'Q', sight: 6, needs: ['market'], group: 'craft' }),
+  joiner: B({ id: 'joiner', name: 'Столярная мастерская', desc: 'Делает мебель: 4 дерева на штуку. Рядом с лесопилкой работает на 25% быстрее.', size: 3, hp: 600, cost: { wood: 120 }, time: 24, age: 1, key: 'W', sight: 6, needs: ['market', 'lumbermill'], group: 'craft' }),
+  pottery: B({ id: 'pottery', name: 'Гончарная', desc: 'Лепит и обжигает посуду: 3 камня на штуку. Рядом с рудником работает на 25% быстрее.', size: 3, hp: 600, cost: { wood: 80, stone: 60 }, time: 26, age: 2, key: 'E', sight: 6, needs: ['market', 'mine'], group: 'craft' }),
+  weavery: B({ id: 'weavery', name: 'Ткацкая', desc: 'Ткёт сукно из шерсти. Нужна овчарня в 12 клетках, каждая следующая до трёх ускоряет работу. Другого сырья не просит.', size: 3, hp: 600, cost: { wood: 130, stone: 40 }, time: 28, age: 2, key: 'A', sight: 6, needs: ['sheepfold'], group: 'craft' }),
+  smokehouse: B({ id: 'smokehouse', name: 'Коптильня', desc: 'Коптит окорока: 3 еды на штуку. Нужна свиноферма в 12 клетках, каждая следующая до трёх ускоряет работу.', size: 3, hp: 650, cost: { wood: 100, stone: 80 }, time: 28, age: 2, key: 'S', sight: 6, needs: ['pigsty'], group: 'craft' }),
+  cidery: B({ id: 'cidery', name: 'Сидроварня', desc: 'Давит яблоки на сидр. Нужен выросший сад в 12 клетках, каждый следующий до трёх ускоряет работу. Другого сырья не просит.', size: 3, hp: 600, cost: { wood: 140, stone: 30 }, time: 26, age: 2, key: 'D', sight: 6, needs: ['orchard'], group: 'craft' }),
+  jeweller: B({ id: 'jeweller', name: 'Ювелирная', desc: 'Самые дорогие изделия: украшения. На штуку идут 6 золота и 2 камня. Рядом с гостиным двором работает на 25% быстрее.', size: 3, hp: 700, cost: { wood: 120, stone: 150, gold: 120 }, time: 36, age: 3, key: 'Z', sight: 6, needs: ['guestyard'], group: 'craft' }),
+  guestyard: B({ id: 'guestyard', name: 'Гостиный двор', desc: 'Место ещё для двух караванов, склад изделий больше на 40, а проезжие гости платят 6 золота каждые 10 секунд.', size: 4, hp: 900, cost: { wood: 180, stone: 90 }, time: 36, age: 2, key: 'R', sight: 8, needs: ['market'], group: 'craft', coin: 6, boost: 2 }),
+  fairground: B({ id: 'fairground', name: 'Ярмарочная площадь', desc: 'Здесь устраивают ярмарки. Нужны три вида изделий по 10 штук: их продадут в полтора раза дороже, настроение вырастет на 15, а соседи станут дружелюбнее.', size: 4, hp: 500, cost: { wood: 140, stone: 60 }, time: 28, age: 2, key: 'F', sight: 8, needs: ['gingerbread'], group: 'craft', boost: 0 }),
+  embassy: B({ id: 'embassy', name: 'Посольский двор', desc: 'Послы улучшают отношения со всеми найденными городами: +1 в минуту, до 70. Отсюда уходят путешественники за товарами и диковинами.', size: 4, hp: 1000, cost: { wood: 160, stone: 160, gold: 80 }, time: 44, age: 2, key: 'X', sight: 9, needs: ['guestyard'], group: 'craft', boost: 1 }),
+  bathhouse: B({ id: 'bathhouse', name: 'Баня', desc: 'Чистые и довольные жители: настроение +5. Нужна одна.', size: 3, hp: 600, cost: { wood: 90, stone: 50 }, time: 24, age: 1, key: 'R', sight: 5, needs: ['well'], group: 'home', mood: 0.05 }),
+  theatre: B({ id: 'theatre', name: 'Театр', desc: 'Представления под открытым небом: настроение +10, а зрители платят 8 золота каждые 10 секунд. Настроение поднимает один театр.', size: 4, hp: 900, cost: { wood: 220, stone: 160, gold: 80 }, time: 46, age: 3, key: 'Z', sight: 7, needs: ['tavern'], group: 'home', mood: 0.1, coin: 8 }),
+  ploughman: B({ id: 'ploughman', name: 'Памятник пахарю', desc: 'Еда добывается на 10% быстрее, настроение +3. Нужен один.', size: 2, hp: 600, cost: { stone: 110, food: 100 }, time: 24, age: 1, key: 'Q', sight: 5, needs: ['granary'], group: 'art', mood: 0.03, boost: 0.1 }),
+  wayfarer: B({ id: 'wayfarer', name: 'Памятник путнику', desc: 'Караваны ходят на 15% быстрее, настроение +3. Нужен один.', size: 2, hp: 600, cost: { stone: 150, gold: 60 }, time: 28, age: 2, key: 'W', sight: 5, needs: ['guestyard'], group: 'art', mood: 0.03, boost: 0.15 }),
+  obelisk: B({ id: 'obelisk', name: 'Обелиск дружбы', desc: 'Отношения с городами растут на 25% быстрее, настроение +4. Нужен один.', size: 2, hp: 800, cost: { stone: 220, gold: 120 }, time: 34, age: 2, key: 'E', sight: 6, needs: ['embassy'], group: 'art', mood: 0.04, boost: 0.25 }),
+  clocktower: B({ id: 'clocktower', name: 'Часовая башня', desc: 'Мастерские работают на 20% быстрее, настроение +5. Нужна одна.', size: 2, hp: 900, cost: { wood: 100, stone: 260, gold: 140 }, time: 44, age: 3, key: 'R', sight: 11, needs: ['joiner', 'academy'], group: 'art', mood: 0.05, boost: 0.2 }),
+  glasshouse: B({ id: 'glasshouse', name: 'Хрустальный сад', desc: 'Чудо света: пальмы и цветы под стеклянным куполом. Изделия продаются на 20% дороже, настроение +15. Нужен один.', size: 4, hp: 1200, cost: { wood: 500, stone: 700, gold: 700 }, time: 110, age: 4, key: 'A', sight: 9, needs: ['clocktower', 'jeweller'], group: 'art', mood: 0.15, boost: 0.2 }),
 };
 
 /** Разделы академии. */
