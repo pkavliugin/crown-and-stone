@@ -117,7 +117,7 @@ export class World {
     this.pf = new PathFinder(this.n); this.occ = new Int32Array(m); this.pass = new Uint8Array(m); this.explored = new Uint8Array(m); this.visible = new Uint8Array(m); this.sea = new Uint8Array(m); const wb = waterBodies(this.map.terrain, this.n); this.body = wb.id; this.bodySize = wb.size; this.land = regions(this.map.terrain, this.n, 0).id;
     for (let i = 0; i < m; i++) { this.pass[i] = this.map.terrain[i] ? 0 : 1; this.sea[i] = this.map.terrain[i] === 1 ? 1 : 0; }
     for (const q of this.map.nodes) this.addNode(q.type, q.x, q.z, q.v);
-    const count = Math.min(this.map.info.maxPlayers, 1 + opt.opponents); const diff = DIFF[opt.difficulty];
+    const count = opt.mission ? 1 + opt.opponents : Math.min(this.map.info.maxPlayers, 1 + opt.opponents); const diff = DIFF[opt.difficulty];
     for (let p = 0; p < count; p++) {
       const isAi = p > 0 || !!opt.humanAi;
       this.players.push({ id: p, res: { ...START_RES }, pop: 0, popCap: 0, age: 1, techs: new Set(), defeated: false, ai: null, gatherMul: isAi && p > 0 ? diff.gather : 1, mood: CALM, moodGoal: CALM, tax: 0, purse: 0, craft: 0, drill: 0, earned: 0, fang: 0, paths: new Set(), built: new Set(), finds: new Set(), hero: null, champs: [], alive: new Set(), pets: true, spent: new Map(), giftUntil: 0, dayOff: -1, backAt: 0, stats: { gathered: 0, killed: 0, lost: 0, built: 0, razed: 0, trained: 0 } });
