@@ -1,7 +1,9 @@
 // Мирная игра: вольные города, караваны, просьбы и союзы. Врагов нет, числа правятся здесь.
 import { BUILDINGS, BuildingId, Cost, Res, TECHS, UNITS, UnitDef, VAST } from './defs';
 import { XP } from './heroes';
+import { labour } from './mood';
 import { Rng } from './rng';
+import { Boon, CRAFTING, CRATE, CURIOS, FEAST, LOCALS, RECIPES, Recipe, TRIP, TripKind, WARES, WARE_IDS, Ware } from './wares';
 import { Building, NEUTRAL, Unit, World } from './world';
 
 export type Good = Exclude<Res, 'gold'>;
@@ -23,29 +25,33 @@ const FAIR = { every: [100, 180], time: 110, k: 1.5 };
 /** Дар союзника: работа идёт быстрее во столько раз; настроение выше на столько пунктов; за товар платят больше. */
 export const BOON = { work: 1.15, mood: 10, trade: 1.15 };
 
-interface Folk { name: string; /** О ком, о чём; у кого, у чего. */ of: string; who: string; makes: Good | null; needs: Good; boon: string; built: BuildingId[] }
+interface Folk { name: string; /** О ком, о чём; у кого, у чего. */ of: string; who: string; makes: Good | null; needs: Good; boon: string; built: BuildingId[]; /** Какие изделия здесь покупают. */ likes: Ware[] }
 export const FOLK: Folk[] = [
-  { name: 'Липовец', of: 'Липовца', who: 'Город лесорубов и плотников', makes: 'wood', needs: 'food', boon: 'ваши крестьяне рубят лес на 15% быстрее', built: ['lumbermill', 'market', 'tavern'] },
-  { name: 'Хлебодар', of: 'Хлебодара', who: 'Город пахарей и мельников', makes: 'food', needs: 'stone', boon: 'ваши крестьяне собирают еду на 15% быстрее', built: ['windmill', 'market', 'granary', 'farm'] },
-  { name: 'Каменка', of: 'Каменки', who: 'Город каменотёсов', makes: 'stone', needs: 'wood', boon: 'ваши крестьяне добывают камень и золото на 15% быстрее', built: ['mine', 'market', 'masters'] },
-  { name: 'Златогорье', of: 'Златогорья', who: 'Город ювелиров и менял', makes: null, needs: 'stone', boon: 'все города платят за ваши товары на 15% больше', built: ['market', 'tavern', 'fountain'] },
-  { name: 'Звонница', of: 'Звонницы', who: 'Город книжников и звонарей', makes: null, needs: 'food', boon: 'настроение ваших жителей выше на 10', built: ['church', 'academy', 'market'] },
+  { name: 'Липовец', of: 'Липовца', who: 'Город лесорубов и плотников', makes: 'wood', needs: 'food', boon: 'ваши крестьяне рубят лес на 15% быстрее', built: ['lumbermill', 'market', 'tavern'], likes: ['pots', 'cloth', 'ham'] },
+  { name: 'Хлебодар', of: 'Хлебодара', who: 'Город пахарей и мельников', makes: 'food', needs: 'stone', boon: 'ваши крестьяне собирают еду на 15% быстрее', built: ['windmill', 'market', 'granary', 'farm'], likes: ['furniture', 'pots', 'jewels'] },
+  { name: 'Каменка', of: 'Каменки', who: 'Город каменотёсов', makes: 'stone', needs: 'wood', boon: 'ваши крестьяне добывают камень и золото на 15% быстрее', built: ['mine', 'market', 'masters'], likes: ['sweets', 'cider', 'ham'] },
+  { name: 'Златогорье', of: 'Златогорья', who: 'Город ювелиров и менял', makes: null, needs: 'stone', boon: 'все города платят за ваши товары на 15% больше', built: ['market', 'tavern', 'fountain'], likes: ['jewels', 'cloth', 'furniture'] },
+  { name: 'Звонница', of: 'Звонницы', who: 'Город книжников и звонарей', makes: null, needs: 'food', boon: 'настроение ваших жителей выше на 10', built: ['church', 'academy', 'market'], likes: ['sweets', 'cider', 'furniture'] },
 ];
 
-export interface Ask { res: Good; n: number; pay: number; until: number; /** Груз уже собран и едет: срок больше не важен. */ sent: boolean }
+export interface Ask { res: Good; /** Просят не сырьё, а изделие; res тогда не важен. */ ware?: Ware; n: number; pay: number; until: number; /** Груз уже собран и едет: срок больше не важен. */ sent: boolean }
 export interface Town {
   id: number; folk: Folk; x: number; z: number; hall: Building; pier: Building | null; houses: number; met: boolean; rel: number; pact: boolean; union: boolean;
   /** Что возим сюда и что закупаем здесь. */ sell: Good | null; buy: Good | null; /** Насколько сдвинуты цены: ниже нуля товара в избытке. */ flow: Record<Good, number>;
   ask: Ask | null; askAt: number; gifts: number; giftAt: number; /** Недород или праздник: за что и до какого времени платят больше. */ fair: { res: Good; until: number } | null; trips: number; earned: number;
 }
 /** Караван: куда ходит и что везёт. town: −1, если дороги не назначено. */
-export interface Van { town: number; leg: 'home' | 'out' | 'back'; sell: Good; n: number; buy: Good; m: number; purse: number; errand: { town: number; ask: Ask; loaded: boolean } | null; wait: number; lost: number; dry: boolean }
+export interface Van { town: number; leg: 'home' | 'out' | 'back'; sell: Good; n: number; buy: Good; m: number; purse: number; /** Изделия сверх обычного груза. */ crate: { ware: Ware; n: number } | null; errand: { town: number; ask: Ask; loaded: boolean } | null; wait: number; lost: number; dry: boolean }
 
+/** Чего просят: «дерева», «посуды». */
+export const askOf = (a: Ask) => (a.ware ? WARES[a.ware].of : OF[a.res]);
 export const CARAVAN: UnitDef = { ...UNITS.cart, name: 'Караван', desc: 'Возит товары в вольные города и обратно. Нажмите на город правой кнопкой, и караван будет ходить туда сам.', speed: 2.7, sight: 9, cost: { wood: 80, gold: 30 }, time: 16, key: 'C' };
 const CLOSED = new Set<string>(['barracks', 'archery', 'stables', 'nomads', 'blacksmith', 'workshop', 'shipyard', 'column', 'bastions', 'provisions', ...Object.values(TECHS).filter((t) => t.branch === 'army').map((t) => t.id)]);
 
 export class Peace {
-  readonly towns: Town[] = []; readonly vans = new Map<number, Van>(); /** Золотой век наступил, но город можно растить дальше. */ golden = false; /** Сколько просьб выполнено. */ helped = 0;
+  private cart: UnitDef = CARAVAN; readonly towns: Town[] = []; readonly vans = new Map<number, Van>(); /** Золотой век наступил, но город можно растить дальше. */ golden = false; /** Сколько просьб выполнено. */ helped = 0;
+  /** Склад изделий и мастерские, которые вы остановили. */ readonly wares: Record<Ware, number> = { sweets: 0, furniture: 0, pots: 0, cloth: 0, ham: 0, cider: 0, jewels: 0 }; readonly idleShops = new Set<number>();
+  /** Работа мастерских в секундах; ярмарка; путешествие; сколько диковин собрано; что жители купили в последний раз. */ private made = new Map<number, number>(); feast = { until: 0, next: 0, pay: 0, payAt: 0, b: 0 }; trip: { kind: TripKind; until: number } | null = null; curios = 0; private joy = 0; private shopAt = 0; private full = new Set<Ware>();
   private rng: Rng; private fairAt: number; private told = false;
   constructor(private w: World, n: number) {
     this.rng = new Rng((w.opt.seed * 7919) ^ 0x7ead); this.fairAt = this.rng.range(150, 240); const folk = [...FOLK]; for (let i = folk.length - 1; i > 0; i--) { const j = this.rng.int(0, i); [folk[i], folk[j]] = [folk[j], folk[i]]; }
@@ -108,14 +114,70 @@ export class Peace {
   /** Доплата за дальнюю дорогу на 100 единиц товара. */
   toll(t: Town) { const m = this.home(t); return m ? Math.round(Math.hypot(m.x - t.x, m.z - t.z) * DEAL.road) : 0; }
   /** Во сколько раз быстрее работают крестьяне благодаря союзникам. */
-  help(owner: number, r: Res) { return owner === 0 && this.towns.some((t) => t.union && (t.folk.makes === r || (r === 'gold' && t.folk.makes === 'stone'))) ? BOON.work : 1; }
-  mood(owner: number) { return owner === 0 && this.allied('Звонница') ? BOON.mood : 0; }
+  help(owner: number, r: Res) { return (owner === 0 && this.towns.some((t) => t.union && (t.folk.makes === r || (r === 'gold' && t.folk.makes === 'stone'))) ? BOON.work : 1) * (owner === 0 && r === 'food' ? 1 + this.power('ploughman') + this.boon('field') : 1); }
+  /** Что в мирной игре поднимает настроение. */
+  cheer(owner: number): { name: string; n: number }[] {
+    if (owner !== 0) return []; const out: { name: string; n: number }[] = []; if (this.allied('Звонница')) out.push({ name: 'Колокола Звонницы', n: BOON.mood }); if (this.joy) out.push({ name: 'Изделия мастерских', n: this.joy * LOCALS.joy }); if (this.feasting) out.push({ name: 'Ярмарка', n: FEAST.mood }); const c = this.boon('mood'); if (c) out.push({ name: 'Диковины', n: c }); return out;
+  }
+
+  // ---------- мастерские ----------
+  /** Сила лучшего здания этого вида: одинаковые не складываются. */
+  power(t: BuildingId) { let k = 0; for (const b of this.w.buildings) if (b.owner === 0 && b.type === t && b.done) k = Math.max(k, b.def.boost ?? 0); return k; }
+  /** Прибавка от собранных диковин. */
+  boon(k: keyof Boon) { let n = 0; for (let i = 0; i < this.curios; i++) n += CURIOS[i].add[k] ?? 0; return n; }
+  recipe(b: Building): Recipe | undefined { return RECIPES[b.type]; }
+  /** Сколько соседей помогает мастерской. Сад считается, когда вырос. */
+  helpers(b: Building) { const r = RECIPES[b.type]; if (!r) return 0; let n = 0; for (const q of this.w.buildings) if (q.owner === 0 && q.done && q.type === r.near.from && (!q.def.ripen || q.ripe >= 1) && Math.hypot(q.x - b.x, q.z - b.z) <= CRAFTING.range) n++; return Math.min(r.near.max, n); }
+  /** Скорость мастерской: 1 это batch штук за time секунд. */
+  speed(b: Building) { const r = RECIPES[b.type]!, n = this.helpers(b); return (r.near.must && !n ? 0 : 1 + r.near.per * (r.near.must ? n - 1 : n)) * (b.def.work ?? 1) * (1 + this.power('clocktower') + this.boon('craft')) * this.w.brisk(b) * (1 + labour(this.w.players[0].mood)); }
+  /** Сколько штук каждого изделия вмещает склад. */
+  get store() { let n = CRAFTING.room; for (const b of this.w.buildings) if (b.owner === 0 && b.type === 'guestyard' && b.done) n += CRAFTING.more * b.lvl; return n; }
+  /** Почему мастерская стоит. */
+  whyIdle(b: Building): string | null {
+    const r = RECIPES[b.type]; if (!r) return null; if (this.idleShops.has(b.id)) return 'Остановлена'; if (r.near.must && !this.helpers(b)) return `Нужна работающая постройка рядом: ${r.near.word}`; if (this.wares[r.ware] >= this.store) return 'Склад полон';
+    for (const [q, n] of Object.entries(r.use) as [Res, number][]) if (this.w.players[0].res[q] < n * CRAFTING.batch + CRAFTING.keep + (q === 'gold' ? 0 : this.kept(q))) return `Не хватает ${OF[q]}: на складе всегда остаётся запас`; return null;
+  }
+  toggle(b: Building) { if (!this.idleShops.delete(b.id)) this.idleShops.add(b.id); }
+  /** Цена одного изделия в этом городе; без города цена для жителей. */
+  warePrice(g: Ware, t?: Town) { const k = WARES[g].price * (1 + this.power('glasshouse') + this.boon('price')); return t ? k * (1 + t.rel / 500) * (t.pact ? 1.05 : 1) * (this.allied('Златогорье') ? BOON.trade : 1) : k * LOCALS.pay; }
+  private craft() {
+    const w = this.w, p = w.players[0]; let homes = 0;
+    for (const b of w.buildings) {
+      if (b.owner !== 0 || !b.done) continue; if (b.type === 'house' || b.type === 'manor') homes += b.type === 'manor' ? 3 : 1; const r = RECIPES[b.type]; if (!r || this.whyIdle(b)) continue;
+      const t = (this.made.get(b.id) ?? 0) + this.speed(b); if (t < CRAFTING.time) { this.made.set(b.id, t); continue; } this.made.set(b.id, t - CRAFTING.time);
+      for (const [q, n] of Object.entries(r.use) as [Res, number][]) p.res[q] -= n * CRAFTING.batch; this.wares[r.ware] = Math.min(this.store, this.wares[r.ware] + CRAFTING.batch);
+      if (this.wares[r.ware] >= this.store) { if (!this.full.has(r.ware)) { this.full.add(r.ware); w.events.push({ t: 'craft', k: 'full', b, text: `${WARES[r.ware].name}: склад полон. Отправьте караван туда, где их любят` }); } } else this.full.delete(r.ware);
+    }
+    if (w.time < this.shopAt) return; this.shopAt = w.time + LOCALS.every; let gold = 0; this.joy = 0; if (!homes) return;
+    for (const g of WARE_IDS) { const n = Math.min(this.wares[g], Math.ceil(homes / LOCALS.homes)); if (n < 1) continue; this.wares[g] -= n; this.joy++; gold += n * this.warePrice(g); }
+    p.res.gold += Math.round(gold); p.earned += Math.round(gold); w.recount();
+  }
+
+  // ---------- ярмарка и путешествия ----------
+  get feasting() { return this.feast.until > this.w.time; }
+  /** Какие изделия пойдут на ярмарку. */
+  feastWares() { return WARE_IDS.filter((g) => this.wares[g] >= FEAST.n); }
+  feastGold(b: Building) { return Math.round(this.feastWares().reduce((s, g) => s + (this.warePrice(g) / LOCALS.pay) * FEAST.n, 0) * FEAST.premium * (1 + (b.def.boost ?? 0))); }
+  whyNotFeast(): string | null { const f = this.feast, now = this.w.time, n = this.feastWares().length; return this.feasting ? `Ярмарка идёт, ещё ${Math.ceil(f.until - now)} с` : f.next > now ? `Следующая ярмарка через ${Math.ceil(f.next - now)} с` : n < FEAST.kinds ? `Нужно ${FEAST.kinds} вида изделий по ${FEAST.n} штук, готово: ${n}` : this.w.canAfford(0, FEAST.cost) ? null : 'Не хватает ресурсов'; }
+  holdFeast(b: Building): string | null {
+    const why = this.whyNotFeast(); if (why) return why; const w = this.w, l = this.feastWares(), gold = this.feastGold(b), n = FEAST.time / FEAST.pay; w.spendOn(0, FEAST.cost); for (const g of l) this.wares[g] -= FEAST.n;
+    this.feast = { until: w.time + FEAST.time, next: w.time + FEAST.wait, pay: Math.round(gold / n), payAt: w.time + FEAST.pay, b: b.id }; for (const t of this.towns) if (t.met) this.bond(t, FEAST.bond, 100); w.recount(); w.gainXp(0, XP.site); w.events.push({ t: 'craft', k: 'feast', b, text: `Ярмарка открыта! Торгуют: ${l.map((g) => WARES[g].name.toLowerCase()).join(', ')}` }); return null;
+  }
+  tripCost(k: TripKind): Cost { return k === 'goods' ? TRIP.goods : { ...TRIP.curio, gold: TRIP.curio.gold! + TRIP.more * this.curios }; }
+  whyNotTrip(k: TripKind): string | null { return this.trip ? `Путешественники вернутся через ${Math.ceil(this.trip.until - this.w.time)} с` : k === 'curio' && this.curios >= CURIOS.length ? 'Все диковины уже у вас' : this.w.canAfford(0, this.tripCost(k)) ? null : 'Не хватает ресурсов'; }
+  explore(k: TripKind): string | null { const why = this.whyNotTrip(k); if (why) return why; this.w.spendOn(0, this.tripCost(k)); this.trip = { kind: k, until: this.w.time + TRIP.time }; return null; }
+  private abroad() {
+    const w = this.w, p = w.players[0], f = this.feast, now = w.time; if (f.pay && now >= f.payAt) { p.res.gold += f.pay; p.earned += f.pay; const b = w.building(f.b); if (b) w.events.push({ t: 'deposit', x: b.x, z: b.z, owner: 0, res: 'gold', n: f.pay }); f.payAt += FEAST.pay; if (f.payAt > f.until + 0.5) { f.pay = 0; w.recount(); w.events.push({ t: 'craft', k: 'end', b, text: 'Ярмарка закончилась, гости разъехались довольные' }); } }
+    if (!this.trip || this.trip.until > now) return; const k = this.trip.kind; this.trip = null; const b = w.buildings.find((q) => q.owner === 0 && q.type === 'embassy'); w.gainXp(0, XP.site); const hid = this.towns.find((t) => !t.met); if (hid) this.rumour(w.map.starts[0]);
+    if (k === 'curio') { const c = CURIOS[this.curios++]; w.recount(); w.events.push({ t: 'craft', k: 'back', b, text: `Диковина: ${c.name}. ${c.tale} Теперь ${c.gain}` }); return; }
+    const gold = Math.round(this.rng.range(TRIP.gold[0], TRIP.gold[1])), g = this.rng.pick(WARE_IDS); p.res.gold += gold; p.earned += gold; this.wares[g] = Math.min(this.store, this.wares[g] + TRIP.wares); w.events.push({ t: 'craft', k: 'back', b, text: `Путешественники вернулись: ${gold} золота и ${WARES[g].name.toLowerCase()}, ${TRIP.wares} штук` });
+  }
 
   // ---------- караваны ----------
   private isVan(u: Unit) { return u.owner === 0 && (u.type === 'cart' || u.type === 'tradeship'); }
   carts() { let n = 0; for (const u of this.w.units) if (u.owner === 0 && u.type === 'cart') n++; for (const b of this.w.buildings) if (b.owner === 0) for (const q of b.queue) if (q.id === 'cart') n++; return n; }
-  room() { return this.w.buildings.reduce((s, b) => s + (b.owner === 0 && b.type === 'market' && b.done ? DEAL.carts + DEAL.more * (b.lvl - 1) : 0), 0); }
-  whyNotCart(): string | null { return this.carts() >= this.room() ? 'Больше караванов рынок не вместит: улучшите его или постройте второй' : null; }
+  room() { let s = 0; for (const b of this.w.buildings) if (b.owner === 0 && b.done) s += b.type === 'market' ? DEAL.carts + DEAL.more * (b.lvl - 1) : b.type === 'guestyard' ? b.def.boost ?? 0 : 0; return s; }
+  whyNotCart(): string | null { return this.carts() >= this.room() ? 'Больше караванов не вместить: улучшите рынок или постройте гостиный двор' : null; }
   /** Есть ли туда дорога: повозке по суше, кораблю к причалу. */
   reaches(u: Unit, t: Town) { const w = this.w; return u.def.naval ? !!t.pier && t.pier.body === w.body[w.cell(u.x, u.z)] : w.landAt(t.x, t.z) === w.landAt(u.x, u.z); }
   /** Где караван грузится: ближайший к городу рынок, у корабля порт на том же море. */
@@ -136,15 +198,17 @@ export class Peace {
     const v = this.van(u); v.town = t.id; v.lost = 0; v.dry = false; this.w.give(u, { t: 'haul' }); return null;
   }
   recall(t: Town): string | null { const l = this.on(t), u = l.find((q) => this.vans.get(q.id)!.leg === 'home') ?? l[l.length - 1]; if (!u) return 'Сюда караваны не ходят'; const v = this.vans.get(u.id)!; v.town = -1; if (v.leg === 'out' && !v.errand?.loaded) v.leg = 'back'; return null; }
-  private van(u: Unit): Van { let v = this.vans.get(u.id); if (!v) this.vans.set(u.id, (v = { town: -1, leg: 'home', sell: 'wood', n: 0, buy: 'wood', m: 0, purse: 0, errand: null, wait: 0, lost: 0, dry: false })); return v; }
+  private van(u: Unit): Van { let v = this.vans.get(u.id); if (!v) this.vans.set(u.id, (v = { town: -1, leg: 'home', sell: 'wood', n: 0, buy: 'wood', m: 0, purse: 0, crate: null, errand: null, wait: 0, lost: 0, dry: false })); return v; }
+  /** Изделия, которые караван может взять: обещанное в просьбе остаётся дома. */
+  spare(g: Ware): number { return this.wares[g] - Math.max(0, ...this.towns.map((t) => (t.met && t.ask && !t.ask.sent && t.ask.ware === g ? t.ask.n : 0))); }
   /** Сколько товара торговые караваны не трогают: его просит город, и просьба ещё ждёт ответа. */
-  kept(r: Good): number { return Math.max(0, ...this.towns.map((t) => (t.met && t.ask && !t.ask.sent && t.ask.res === r ? t.ask.n : 0))); }
+  kept(r: Good): number { return Math.max(0, ...this.towns.map((t) => (t.met && t.ask && !t.ask.sent && !t.ask.ware && t.ask.res === r ? t.ask.n : 0))); }
   /** Чем караван занят, одной строкой. */
   doing(u: Unit): string {
-    const v = this.vans.get(u.id); if (!v || (u.order?.t !== 'haul' && !v.n && !v.m && !v.purse)) return u.order ? 'В пути' : 'Стоит без дела. Нажмите на вольный город правой кнопкой, и караван будет ходить туда.';
-    const t = this.towns[v.errand?.loaded ? v.errand.town : v.town] as Town | undefined, load = [v.n ? `${v.n} ${OF[v.sell]}` : '', v.m ? `${v.m} ${OF[v.buy]}` : '', v.purse ? `${v.purse} золота` : ''].filter(Boolean).join(', ');
+    const v = this.vans.get(u.id); if (!v || (u.order?.t !== 'haul' && !v.n && !v.m && !v.purse && !v.crate)) return u.order ? 'В пути' : 'Стоит без дела. Нажмите на вольный город правой кнопкой, и караван будет ходить туда.';
+    const t = this.towns[v.errand?.loaded ? v.errand.town : v.town] as Town | undefined, load = [v.n ? `${v.n} ${OF[v.sell]}` : '', v.crate ? `${v.crate.n} ${WARES[v.crate.ware].of}` : '', v.m ? `${v.m} ${OF[v.buy]}` : '', v.purse ? `${v.purse} золота` : ''].filter(Boolean).join(', ');
     if (u.order?.t !== 'haul') return `Остановлен с грузом: ${load}. Нажмите на город правой кнопкой.`; if (v.leg === 'home' && v.dry) return t?.sell ? `Ждёт у ворот: на складе меньше ${this.size(u) + this.kept(t.sell)} ${OF[t.sell]}${this.kept(t.sell) ? ', а часть нужна соседям, они просили' : ''}.` : 'Ждёт: этому городу не назначены товары.';
-    if (v.errand?.loaded && v.leg === 'out') return `Везёт в ${t!.folk.name} то, что просили: ${v.errand.ask.n} ${OF[v.errand.ask.res]}.`;
+    if (v.errand?.loaded && v.leg === 'out') return `Везёт в ${t!.folk.name} то, что просили: ${v.errand.ask.n} ${askOf(v.errand.ask)}.`;
     return v.leg === 'out' ? `Едет в ${t?.folk.name ?? 'город'}${load ? `, везёт ${load}` : ' за покупками'}.` : v.leg === 'back' ? `Возвращается${load ? `, везёт ${load}` : ''}.` : 'Идёт за грузом.';
   }
   private size(u: Unit) { return u.def.naval ? DEAL.ship : DEAL.cart; }
@@ -158,13 +222,14 @@ export class Peace {
     if (going) { this.arrive(u, v, t!); return; }
     // дома: сдать выручку и покупки, потом загрузиться снова
     if (v.leg === 'back') {
-      v.leg = 'home'; v.wait = w.time + DEAL.wait; for (const [r, n] of [[v.sell, v.n], [v.buy, v.m], ['gold', v.purse]] as [Res, number][]) if (n) { p.res[r] += n; if (r === 'gold') p.earned += n; w.events.push({ t: 'deposit', x: u.x + (r === 'gold' ? 0.8 : 0), z: u.z, owner: 0, res: r, n }); } v.n = v.m = v.purse = 0; u.carry = 0; u.carryRes = null; return;
+      v.leg = 'home'; v.wait = w.time + DEAL.wait; for (const [r, n] of [[v.sell, v.n], [v.buy, v.m], ['gold', v.purse]] as [Res, number][]) if (n) { p.res[r] += n; if (r === 'gold') p.earned += n; w.events.push({ t: 'deposit', x: u.x + (r === 'gold' ? 0.8 : 0), z: u.z, owner: 0, res: r, n }); } if (v.crate) { this.wares[v.crate.ware] = Math.min(this.store, this.wares[v.crate.ware] + v.crate.n); v.crate = null; } v.n = v.m = v.purse = 0; u.carry = 0; u.carryRes = null; return;
     }
-    const e = v.errand; if (e && !e.loaded) { e.loaded = true; v.sell = e.ask.res; u.carry = e.ask.n; u.carryRes = e.ask.res; v.leg = 'out'; v.wait = w.time + DEAL.wait; return; }
+    const e = v.errand; if (e && !e.loaded) { e.loaded = true; v.sell = e.ask.res; u.carry = e.ask.n; u.carryRes = e.ask.ware ? null : e.ask.res; v.leg = 'out'; v.wait = w.time + DEAL.wait; return; }
     if (!t) { this.vans.delete(u.id); w.give(u, null); return; }
     const n = this.size(u); if (!v.n && t.sell && p.res[t.sell] >= n + this.kept(t.sell)) { p.res[t.sell] -= n; v.sell = t.sell; v.n = n; }
+    if (!v.crate) { const g = t.folk.likes.filter((q) => this.spare(q) >= 5).sort((a, b) => this.spare(b) * WARES[b].price - this.spare(a) * WARES[a].price)[0]; if (g) { const k = Math.min(CRATE.load, this.spare(g)); this.wares[g] -= k; v.crate = { ware: g, n: k }; } }
     // пустым идёт только за покупками, на которые есть деньги
-    if (v.n || (!t.sell && t.buy && p.res.gold >= this.price(t, t.buy, true) * n / 100)) { v.dry = false; v.leg = 'out'; u.carry = v.n; u.carryRes = v.n ? v.sell : null; v.wait = w.time + DEAL.wait; } else { if (!v.dry) { v.dry = true; if (t.sell) w.events.push({ t: 'town', id: t.id, k: 'dry', text: this.kept(t.sell) ? `Караван в ${t.folk.name} ждёт: ${this.kept(t.sell)} ${OF[t.sell]} бережём для просьбы` : `Караван в ${t.folk.name} ждёт: на складе не хватает ${OF[t.sell]}` }); } v.wait = w.time + 1; }
+    if (v.n || v.crate || (!t.sell && t.buy && p.res.gold >= this.price(t, t.buy, true) * n / 100)) { v.dry = false; v.leg = 'out'; u.carry = v.n; u.carryRes = v.n ? v.sell : null; v.wait = w.time + DEAL.wait; } else { if (!v.dry) { v.dry = true; if (t.sell) w.events.push({ t: 'town', id: t.id, k: 'dry', text: this.kept(t.sell) ? `Караван в ${t.folk.name} ждёт: ${this.kept(t.sell)} ${OF[t.sell]} бережём для просьбы` : `Караван в ${t.folk.name} ждёт: на складе не хватает ${OF[t.sell]}` }); } v.wait = w.time + 1; }
   }
   private walk(u: Unit, dest: Building, v: Van): boolean {
     const w = this.w, near = () => w.rectDist(u.x, u.z, dest) <= 1.3; if (near()) { u.path = null; u.pathKey = ''; return true; }
@@ -178,6 +243,7 @@ export class Peace {
       w.events.push({ t: 'town', id: t.id, k: 'thanks', text: `${t.folk.name} благодарит за помощь: ${got} золота, отношения +${BOND.ask}` });
     } else {
       if (v.n) { got = Math.round((this.price(t, v.sell, false) + this.toll(t)) * v.n / 100); v.purse += got; t.flow[v.sell] = Math.max(-DEAL.most, t.flow[v.sell] - DEAL.push * v.n / 100); this.bond(t, t.folk.needs === v.sell ? BOND.need : BOND.deal, BOND.trust); v.n = 0; }
+      if (v.crate) { const g = v.crate, sum = Math.round(this.warePrice(g.ware, t) * g.n); got += sum; v.purse += sum; v.crate = null; this.bond(t, BOND.deal, BOND.trust); }
       if (t.buy) { const n = this.size(u), cost = Math.round(this.price(t, t.buy, true) * n / 100); if (v.purse + p.res.gold >= cost) { v.purse -= cost; if (v.purse < 0) { p.res.gold += v.purse; v.purse = 0; } v.buy = t.buy; v.m = n; t.flow[t.buy] = Math.min(DEAL.most, t.flow[t.buy] + DEAL.push * n / 100); this.bond(t, 1, BOND.trust); } }
     }
     t.earned += got; u.carry = v.m; u.carryRes = v.m ? v.buy : v.purse ? 'gold' : null; if (got) w.events.push({ t: 'deposit', x: u.x, z: u.z, owner: 0, res: 'gold', n: got });
@@ -191,16 +257,16 @@ export class Peace {
   }
 
   // ---------- отношения ----------
-  private bond(t: Town, n: number, cap: number) { const was = t.rel; if (was < cap) t.rel = Math.min(cap, was + n); const w = this.w; for (const [lim, text] of [[BOND.pact, 'готов подписать договор о торговле'], [BOND.union, 'готов заключить с вами союз']] as const) if (was < lim && t.rel >= lim) w.events.push({ t: 'town', id: t.id, k: 'ready', text: `${t.folk.name}: город ${text}` }); }
+  private bond(t: Town, n: number, cap: number) { n *= 1 + this.power('obelisk') + this.boon('bond'); const was = t.rel; if (was < cap) t.rel = Math.min(cap, was + n); const w = this.w; for (const [lim, text] of [[BOND.pact, 'готов подписать договор о торговле'], [BOND.union, 'готов заключить с вами союз']] as const) if (was < lim && t.rel >= lim) w.events.push({ t: 'town', id: t.id, k: 'ready', text: `${t.folk.name}: город ${text}` }); }
   /** Что возить в город или закупать в нём; тот же товар ещё раз снимает выбор. */
   setGood(t: Town, r: Good, buy: boolean) { const a = buy ? 'buy' : 'sell', b = buy ? 'sell' : 'buy'; t[a] = t[a] === r ? null : r; if (t[a] && t[b] === r) t[b] = null; for (const v of this.vans.values()) if (v.town === t.id) v.wait = Math.min(v.wait, this.w.time + 0.5); }
   giftCost(t: Town): Cost { return { gold: BOND.giftCost + BOND.giftMore * t.gifts }; }
   whyNotGift(t: Town): string | null { return !t.met ? 'Этот город ещё не найден' : t.rel >= 100 ? 'Отношения уже лучше некуда' : t.giftAt > this.w.time ? `Новый подарок через ${Math.ceil(t.giftAt - this.w.time)} с` : this.w.canAfford(0, this.giftCost(t)) ? null : 'Не хватает ресурсов'; }
   gift(t: Town): string | null { const why = this.whyNotGift(t); if (why) return why; this.w.spendOn(0, this.giftCost(t)); t.gifts++; t.giftAt = this.w.time + BOND.giftWait; this.bond(t, BOND.gift, 100); return null; }
-  whyNotAsk(t: Town): string | null { const a = t.ask; return !a ? 'Город ни о чём не просит' : a.sent ? 'Груз уже в пути' : !this.w.canAfford(0, { [a.res]: a.n }) ? `Нужно ${a.n} ${OF[a.res]}` : this.porter(t) ? null : this.noVan(t); }
+  whyNotAsk(t: Town): string | null { const a = t.ask; return !a ? 'Город ни о чём не просит' : a.sent ? 'Груз уже в пути' : (a.ware ? this.wares[a.ware] < a.n : !this.w.canAfford(0, { [a.res]: a.n })) ? `Нужно ${a.n} ${askOf(a)}` : this.porter(t) ? null : this.noVan(t); }
   /** Кто повезёт помощь: свободный караван, а если таких нет, тот, что раньше вернётся домой. */
   private porter(t: Town) { const rank = (u: Unit) => (this.idle(u) ? 0 : { home: 1, back: 2, out: 3 }[this.vans.get(u.id)?.leg ?? 'home']); return this.w.units.filter((u) => this.isVan(u) && !this.vans.get(u.id)?.errand && this.reaches(u, t) && this.home(t, u) && (this.idle(u) || u.order!.t === 'haul')).sort((a, b) => rank(a) - rank(b))[0]; }
-  answer(t: Town): string | null { const why = this.whyNotAsk(t); if (why) return why; const a = t.ask!, u = this.porter(t)!; this.w.spendOn(0, { [a.res]: a.n }); a.sent = true; this.van(u).errand = { town: t.id, ask: a, loaded: false }; if (u.order?.t !== 'haul') this.w.give(u, { t: 'haul' }); return null; }
+  answer(t: Town): string | null { const why = this.whyNotAsk(t); if (why) return why; const a = t.ask!, u = this.porter(t)!; if (a.ware) this.wares[a.ware] -= a.n; else this.w.spendOn(0, { [a.res]: a.n }); a.sent = true; this.van(u).errand = { town: t.id, ask: a, loaded: false }; if (u.order?.t !== 'haul') this.w.give(u, { t: 'haul' }); return null; }
   /** Следующая ступень дружбы: договор, потом союз. */
   step(t: Town): { k: 'pact' | 'union'; cost: Cost; need: number } | null { return t.union ? null : t.pact ? { k: 'union', cost: BOND.unionCost, need: BOND.union } : { k: 'pact', cost: BOND.pactCost, need: BOND.pact }; }
   whyNotStep(t: Town): string | null { const s = this.step(t); return !t.met ? 'Этот город ещё не найден' : !s ? 'Вы уже союзники' : t.rel < s.need ? `Нужны отношения ${s.need}, сейчас ${Math.floor(t.rel)}` : this.w.canAfford(0, s.cost) ? null : 'Не хватает ресурсов'; }
@@ -216,8 +282,8 @@ export class Peace {
 
   /** Раз в секунду. */
   update() {
-    const w = this.w, now = w.time, p = w.players[0];
-    for (const u of w.units) { if (u.owner === 0 && u.type === 'cart' && u.def.id === 'cart' && u.def.name !== CARAVAN.name) u.def = CARAVAN; const v = this.vans.get(u.id); if (v?.errand && u.owner === 0 && !u.order) w.give(u, { t: 'haul' }); }
+    const w = this.w, now = w.time, p = w.players[0]; this.craft(); this.abroad(); const go = 1 + this.power('wayfarer') + this.boon('pace'), post = this.power('embassy') / 60; if (Math.abs(this.cart.speed - CARAVAN.speed * go) > 1e-6) this.cart = { ...CARAVAN, speed: CARAVAN.speed * go }; if (post) for (const t of this.towns) if (t.met) this.bond(t, post, BOND.trust);
+    for (const u of w.units) { if (u.owner === 0 && u.type === 'cart' && u.def !== this.cart) u.def = this.cart; const v = this.vans.get(u.id); if (v?.errand && u.owner === 0 && !u.order) w.give(u, { t: 'haul' }); }
     // рынок снаряжает караваны; если его точка сбора на городе, новый караван сразу идёт туда
     for (const b of w.buildings) if (b.owner === 0 && b.type === 'market' && b.done) { if (!b.def.trains) b.def = { ...b.def, trains: ['cart'], desc: 'Обмен ресурсов и караваны в вольные города.' }; const t = this.town(b.rally?.id ? w.building(b.rally.id) : null); if (t?.met) for (const u of w.units) if (u.owner === 0 && u.type === 'cart' && !this.vans.has(u.id) && u.order?.t !== 'haul') this.send(t, u); }
     for (const id of this.vans.keys()) if (!w.unit(id)) this.vans.delete(id);
@@ -227,7 +293,7 @@ export class Peace {
       if (!t.met) { if (!t.hall.seen) continue; t.met = true; w.glimpses.push({ x: t.x, z: t.z, r: 10, until: 1e9 }); t.askAt = now + ASK.first + this.rng.range(0, 40); w.events.push({ t: 'town', id: t.id, k: 'met', text: `Найден вольный город ${t.folk.name}` }); }
       if (t.ask && !t.ask.sent && t.ask.until < now) { t.ask = null; t.askAt = now + this.rng.range(ASK.every[0], ASK.every[1]); w.events.push({ t: 'town', id: t.id, k: 'late', text: `${t.folk.name} не дождался помощи и справился сам` }); }
       // просят то, чего не делают сами, и только когда у вас есть на чём везти
-      if (!t.ask && t.askAt < now && this.room() + w.units.filter((u) => u.owner === 0 && u.type === 'tradeship').length > 0 && this.towns.filter((q) => q.ask).length < ASK.most) { const res = this.rng.next() < 0.5 ? t.folk.needs : this.rng.pick(GOODS.filter((r) => r !== t.folk.makes)), n = 50 * (this.rng.int(3, 5) + (Math.min(p.age, 3) - 1) * 2); t.ask = { res, n, pay: Math.round(n * ASK.pay / 10) * 10, until: now + ASK.time, sent: false }; w.events.push({ t: 'town', id: t.id, k: 'ask', text: `${t.folk.name} просит помощи: ${n} ${OF[res]}` }); }
+      if (!t.ask && t.askAt < now && this.room() + w.units.filter((u) => u.owner === 0 && u.type === 'tradeship').length > 0 && this.towns.filter((q) => q.ask).length < ASK.most) { const l = t.folk.likes.filter((g) => w.buildings.some((b) => b.owner === 0 && b.done && b.type === WARES[g].from)); if (l.length && this.rng.next() < 0.45) { const g = this.rng.pick(l), n = 10 * this.rng.int(2, 3 + Math.min(2, p.age - 1)); t.ask = { res: 'wood', ware: g, n, pay: Math.round((n * WARES[g].price * CRATE.ask) / 10) * 10, until: now + ASK.time, sent: false }; w.events.push({ t: 'town', id: t.id, k: 'ask', text: `${t.folk.name} просит ${WARES[g].what}: ${n} штук` }); continue; } const res = this.rng.next() < 0.5 ? t.folk.needs : this.rng.pick(GOODS.filter((r) => r !== t.folk.makes)), n = 50 * (this.rng.int(3, 5) + (Math.min(p.age, 3) - 1) * 2); t.ask = { res, n, pay: Math.round(n * ASK.pay / 10) * 10, until: now + ASK.time, sent: false }; w.events.push({ t: 'town', id: t.id, k: 'ask', text: `${t.folk.name} просит помощи: ${n} ${OF[res]}` }); }
     }
     if (now > this.fairAt) { this.fairAt = now + this.rng.range(FAIR.every[0], FAIR.every[1]); const l = this.towns.filter((t) => t.met && !t.fair); if (l.length) { const t = this.rng.pick(l), res = this.rng.pick(GOODS.filter((r) => r !== t.folk.makes)); t.fair = { res, until: now + FAIR.time }; w.events.push({ t: 'town', id: t.id, k: 'fair', text: `${t.folk.name}: ${{ wood: 'город строится, за дерево', food: 'неурожай, за еду', stone: 'чинят мостовые, за камень' }[res]} платят в полтора раза больше` }); } }
     // горожане гуляют по своему городу

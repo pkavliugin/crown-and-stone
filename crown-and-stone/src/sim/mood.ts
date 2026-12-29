@@ -17,7 +17,7 @@ export const TAXES = [
   { name: 'Средний', gold: 1.25, mood: -20 },
   { name: 'Большой', gold: 1.7, mood: -35 },
 ];
-export const MONUMENTS: BuildingId[] = ['fountain', 'masters', 'column'];
+export const MONUMENTS: BuildingId[] = ['fountain', 'masters', 'column', 'bathhouse', 'theatre', 'ploughman', 'wayfarer', 'obelisk', 'clocktower', 'glasshouse'];
 export const moodName = (m: number) => (m >= 80 ? 'Ликуют' : m >= 60 ? 'Довольны' : m >= 40 ? 'Спокойны' : m >= 25 ? 'Недовольны' : 'Ропщут');
 /** Прибавка к скорости труда, в долях: 0.15 это на 15% быстрее. */
 export const labour = (mood: number) => (mood - CALM) / 100;

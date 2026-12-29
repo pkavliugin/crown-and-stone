@@ -7,19 +7,19 @@ import { LAND } from './land';
 import { STONE } from './models';
 
 /** Золотая глава на барабане с окнами. y это низ барабана. */
-function crown(k: Kit, x: number, z: number, y: number, r: number, h = r * 1.1) {
+export function crown(k: Kit, x: number, z: number, y: number, r: number, h = r * 1.1) {
   const t = LAND.id === 'lakes' ? PALE : PLASTER; k.cyl(r * 1.16, r * 1.2, 0.09, x, y + 0.04, z, PALE, 12).cyl(r, r, h, x, y + h / 2, z, t, 12); for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.283; k.arch(x + Math.sin(a) * r * 0.99, y + h * 0.2, z + Math.cos(a) * r * 0.99, r * 0.36, h * 0.62, a, GLASS); }
   if (LAND.id === 'lakes') return k.cyl(r * 1.14, r * 1.06, 0.07, x, y + h, z, AU, 12).onion(x, y + h, z, r * 0.95, AU, 0); if (LAND.id === 'passes') return k.cyl(r * 1.16, r * 1.06, 0.08, x, y + h, z, AU, 12).tent(x, y + h + 0.03, z, r * 1.2, r * 2.6, 8, AU, 0).tip(x, y + h + r * 2.6, z, 0.9);
   return k.cyl(r * 1.14, r * 1.06, 0.07, x, y + h, z, AU, 12).dome(x, y + h, z, r * 0.98, AU, 0);
 }
 /** Золотая статуя: витязь с поднятым мечом или мастер со свитком. */
-function statue(k: Kit, x: number, z: number, y: number, s: number, sword = true) {
+export function statue(k: Kit, x: number, z: number, y: number, s: number, sword = true) {
   k.lathe([[0.15, 0], [0.13, 0.12], [0.085, 0.34], [0.12, 0.52], [0.1, 0.6], [0.035, 0.64]].map(([a, b]) => [a * s, b * s] as [number, number]), x, y, z, AU, 0, 10).ball(0.075 * s, x, y + 0.71 * s, z, AU);
   if (sword) k.beam([x + 0.09 * s, y + 0.55 * s, z], [x + 0.2 * s, y + 0.72 * s, z + 0.03 * s], 0.05 * s, AU).beam([x + 0.2 * s, y + 0.68 * s, z + 0.03 * s], [x + 0.17 * s, y + 1.16 * s, z + 0.02 * s], 0.032 * s, AU).box(0.12 * s, 0.03 * s, 0.03 * s, x + 0.195 * s, y + 0.77 * s, z + 0.03 * s, AU); else k.beam([x + 0.08 * s, y + 0.5 * s, z], [x + 0.13 * s, y + 0.42 * s, z + 0.14 * s], 0.05 * s, AU).box(0.12 * s, 0.03 * s, 0.1 * s, x + 0.08 * s, y + 0.42 * s, z + 0.17 * s, PAPER);
   return k.beam([x - 0.09 * s, y + 0.55 * s, z], [x - 0.14 * s, y + 0.34 * s, z + 0.05 * s], 0.05 * s, AU);
 }
 /** Основание: на четвёртом уровне фонари по углам, на пятом золотая ограда с трёх сторон и статуи у входа. */
-function court(k: Kit, l: number, h: number) {
+export function court(k: Kit, l: number, h: number) {
   const q = h - 0.13; if (l < 5) { for (const s of [-1, 1]) k.lantern(s * q, q, 0.85); return; }
   const rail = (x0: number, z0: number, x1: number, z1: number) => { const n = Math.round(Math.hypot(x1 - x0, z1 - z0) / 0.24); k.beam([x0, 0.36, z0], [x1, 0.36, z1], 0.045, AU).beam([x0, 0.12, z0], [x1, 0.12, z1], 0.05, PALE); for (let i = 1; i < n; i++) k.cyl(0.016, 0.022, 0.24, x0 + ((x1 - x0) * i) / n, 0.24, z0 + ((z1 - z0) * i) / n, AU, 5); };
   rail(-q, -q, q, -q); rail(-q, -q, -q, q); rail(q, -q, q, q); for (const s of [-1, 1]) { k.box(0.26, 0.42, 0.26, s * q, 0.2, q, PALE).box(0.31, 0.05, 0.31, s * q, 0.42, q, STONE); statue(k, s * q, q, 0.44, 0.62); }

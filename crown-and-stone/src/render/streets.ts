@@ -1,4 +1,4 @@
-import { BUILDINGS, BuildingId } from '../sim/defs';
+import { BUILDINGS, BuildingId, PEACE_IDS } from '../sim/defs';
 import { hash2 } from '../sim/rng';
 import { HOMES, cosy, roadSides } from '../sim/roads';
 import type { Building, World } from '../sim/world';
@@ -9,8 +9,8 @@ export const FORMS = 8, WALLS = 7;
 /** Здания, которые срастаются с соседом стена к стене. */
 const SOLID = new Set<BuildingId>(['house', 'manor', 'shop', 'market', 'tavern', 'church', 'granary', 'blacksmith', 'barracks', 'archery', 'workshop', 'academy', 'school', 'townhall', 'lumbermill', 'windmill']);
 /** Дворы, памятники и вышки: стоят в ряду и смотрят на улицу, но общей стены у них нет. */
-const YARD = new Set<BuildingId>(['mine', 'stables', 'kennel', 'nomads', 'outpost', 'fountain', 'masters', 'column', 'park', 'well']);
-const MONUMENT = new Set<BuildingId>(['fountain', 'masters', 'column']);
+const YARD = new Set<BuildingId>(['mine', 'stables', 'kennel', 'nomads', 'outpost', 'fountain', 'masters', 'column', 'park', 'well', ...PEACE_IDS]);
+const MONUMENT = new Set<BuildingId>(['fountain', 'masters', 'column', 'ploughman', 'wayfarer', 'obelisk', 'clocktower', 'glasshouse', 'fairground']);
 /** Постройки с жилым фасадом: у каждой своя форма и свой цвет стен. */
 export const FACED = (t: BuildingId) => HOMES.has(t) || t === 'shop';
 /** Может ли здание стоять в улице. Замок, порт, поля и укрепления остаются сами по себе. */

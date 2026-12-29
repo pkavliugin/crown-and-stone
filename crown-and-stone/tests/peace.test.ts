@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { MAPS, MapSize } from '../src/sim/maps';
 import { BOND, DEAL, Peace, Town } from '../src/sim/peace';
-import { BuildingId } from '../src/sim/defs';
+import { BUILDINGS, BuildingId, PEACE_IDS, isPeaceful } from '../src/sim/defs';
+import { CRAFTING, CRATE, CURIOS, FEAST, RECIPES, TRIP, WARES, WARE_IDS } from '../src/sim/wares';
 import { Building, World } from '../src/sim/world';
 
 const run = (w: World, sec: number, each?: () => void) => { for (let i = 0; i < sec * 20 && !w.over; i++) { w.tick(); if (i % 20 === 0) each?.(); w.events.length = 0; } };
@@ -58,5 +59,43 @@ describe('караваны', () => {
   });
   it('на архипелаге торгуют кораблями', () => {
     const w = calm('isles', 3), port = put(w, 'port'); rich(w); meet(w); const p = w.peace!; expect(w.train(port, 'tradeship')).toBe(true); run(w, 28); const u = w.units.find((q) => q.type === 'tradeship')!; w.give(u, null); const t = p.towns.find((q) => p.reaches(u, q))!; expect(t).toBeTruthy(); expect(p.send(t, u)).toBe(null); expect(trip(w, p, t, 500)).toBe(true);
+  });
+});
+
+describe('мастерские, ярмарки и путешествия', () => {
+  const town = () => { const w = calm(), p = w.peace!; rich(w); for (const q of [...w.nodes]) if (q.type === 'tree') w.removeNode(q); meet(w); for (const t of p.towns) t.askAt = 1e9; return { w, p }; };
+  /** Поставить рядом с другим зданием, не дальше шести клеток. */
+  const by = (w: World, t: BuildingId, a: Building): Building => { for (let r = 2; r < 9; r++) for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) { if (w.canPlace(t, a.cx + i, a.cz + j, 0, 0)) return w.addBuilding(t, 0, a.cx + i, a.cz + j, true); } throw new Error('нет места: ' + t); };
+  it('новые постройки есть только в мирной игре и открываются по мере роста города', () => {
+    const w = calm(), P = w.players[0], left = new Set<BuildingId>(PEACE_IDS); expect(PEACE_IDS.length).toBe(17); rich(w); expect(PEACE_IDS.some((t) => !w.whyNotBuild(0, t))).toBe(false); const by: number[] = [];
+    for (const age of [1, 2, 3, 4]) { P.age = age; for (const t of Object.keys(BUILDINGS) as BuildingId[]) if (!isPeaceful(t) && BUILDINGS[t].age <= age) P.built.add(t); for (let k = 0; k < 6; k++) for (const t of [...left]) if (!w.whyNotBuild(0, t)) { left.delete(t); P.built.add(t); } by.push(left.size); }
+    expect(left.size).toBe(0); for (let i = 1; i < 4; i++) expect(by[i]).toBeLessThan(by[i - 1]);
+    for (const o of [{ opponents: 1 }, { opponents: 2, mission: { id: 'thirst', stars: 0, flags: {} } }]) { const war = new World({ map: 'dunes', seed: 1, difficulty: 'easy', ...o } as ConstructorParameters<typeof World>[0]); expect(PEACE_IDS.every((t) => war.locked(0, t))).toBe(true); }
+  });
+  it('мастерская тратит сырьё и делает изделия, сосед её ускоряет', () => {
+    const { w, p } = town(), b = put(w, 'gingerbread'), food = w.players[0].res.food; expect(p.helpers(b)).toBe(0); const slow = p.speed(b); run(w, 41); expect(p.wares.sweets).toBeGreaterThanOrEqual(CRAFTING.batch * 2 - 1); expect(w.players[0].res.food).toBeLessThan(food); by(w, 'windmill', b); expect(p.helpers(b)).toBe(1); expect(p.speed(b)).toBeGreaterThan(slow * 1.2);
+    p.toggle(b); const n = p.wares.sweets; run(w, 60); expect(p.wares.sweets).toBeLessThanOrEqual(n); expect(p.whyIdle(b)).toContain('Остановлена'); p.toggle(b); w.players[0].res.food = 40; expect(p.whyIdle(b)).toContain('Не хватает'); w.players[0].res.food = 5000; p.wares.sweets = p.store; expect(p.whyIdle(b)).toContain('полон'); put(w, 'guestyard'); expect(p.whyIdle(b)).toBe(null);
+  });
+  it('сукну нужна овчарня, сидру сад, окорокам свиноферма', () => {
+    const { w, p } = town(); for (const [t, from] of [['weavery', 'sheepfold'], ['cidery', 'orchard'], ['smokehouse', 'pigsty']] as const) { const b = put(w, t), g = RECIPES[t]!.ware; expect(p.whyIdle(b)).toContain('рядом'); run(w, 25); expect(p.wares[g]).toBe(0); const q = by(w, from, b); if (q.def.ripen) { q.ripe = 0; expect(p.helpers(b)).toBe(0); q.ripe = 1; } expect(p.whyIdle(b)).toBe(null); run(w, 26); expect(p.wares[g]).toBeGreaterThan(0); }
+  });
+  it('жители покупают изделия и радуются', () => { const { w, p } = town(); put(w, 'house'); p.wares.pots = 20; p.wares.cloth = 20; const mood = w.moodParts(0).reduce((s, q) => s + q.n, 0), gold = w.players[0].earned; run(w, 45); expect(p.wares.pots).toBeLessThan(20); expect(w.players[0].earned).toBeGreaterThan(gold); expect(w.moodParts(0).reduce((s, q) => s + q.n, 0)).toBeGreaterThan(mood); });
+  it('караван берёт изделия, которые в городе любят, и продаёт их сверх товара', () => {
+    const { w, p } = town(), t = p.towns[0], c = w.castle(0)!, g = t.folk.likes[0]; put(w, 'market'); const u = w.addUnit('cart', 0, c.x, c.z + 5); p.wares[g] = 50; expect(p.send(t)).toBe(null); for (let i = 0; i < 40 && !p.vans.get(u.id)!.crate; i++) run(w, 1); expect(p.vans.get(u.id)!.crate).toEqual({ ware: g, n: CRATE.load }); expect(p.wares[g]).toBe(50 - CRATE.load); const n = t.trips; for (let i = 0; i < 400 && t.trips === n; i++) run(w, 1); expect(p.vans.get(u.id)!.crate).toBe(null); expect(p.vans.get(u.id)!.purse).toBeGreaterThan(CRATE.load * WARES[g].price);
+  });
+  it('просьбу об изделиях выполняют со склада', () => {
+    const { w, p } = town(), t = p.towns[0], c = w.castle(0)!; put(w, 'market'); w.addUnit('cart', 0, c.x, c.z + 5); run(w, 1); t.ask = { res: 'wood', ware: 'pots', n: 12, pay: 118, until: w.time + 200, sent: false }; expect(p.answer(t)).toContain('посуды'); p.wares.pots = 15; expect(p.spare('pots')).toBe(3); expect(p.answer(t)).toBe(null); expect(p.wares.pots).toBe(3); const rel = t.rel; run(w, 350); expect(t.ask === null || !t.ask.sent).toBe(true); expect(t.rel).toBeGreaterThanOrEqual(rel + BOND.ask);
+  });
+  it('ярмарка продаёт изделия дороже, радует жителей и соседей, а потом нужен перерыв', () => {
+    const { w, p } = town(), b = put(w, 'fairground'); expect(p.holdFeast(b)).toContain('вида изделий'); for (const g of WARE_IDS.slice(0, FEAST.kinds)) p.wares[g] = FEAST.n; const gold = p.feastGold(b), had = w.players[0].earned, rel = p.towns[0].rel; expect(p.holdFeast(b)).toBe(null); expect(p.feasting).toBe(true); expect(p.towns[0].rel).toBeGreaterThan(rel); expect(w.moodParts(0).some((q) => q.name === 'Ярмарка')).toBe(true);
+    run(w, FEAST.time + 2); expect(p.feasting).toBe(false); expect(Math.abs(w.players[0].earned - had - gold)).toBeLessThan(10); expect(p.holdFeast(b)).toContain('Следующая');
+  });
+  it('путешественники привозят товары и все диковины по одной', () => {
+    const { w, p } = town(); put(w, 'embassy'); const gold = w.players[0].earned; expect(p.explore('goods')).toBe(null); expect(p.explore('curio')).toBeTruthy(); run(w, TRIP.time + 1); expect(w.players[0].earned).toBeGreaterThanOrEqual(gold + TRIP.gold[0]);
+    for (let i = 0; i < CURIOS.length; i++) { expect(p.curios).toBe(i); rich(w); expect(p.explore('curio')).toBe(null); run(w, TRIP.time + 1); } expect(p.curios).toBe(CURIOS.length); expect(p.whyNotTrip('curio')).toContain('уже у вас'); expect(p.boon('mood')).toBeGreaterThan(0);
+  });
+  it('у каждого памятника своя сила', () => {
+    const { w, p } = town(), shop = put(w, 'joiner'), v = p.speed(shop), food = p.help(0, 'food'), price = p.warePrice('pots', p.towns[0]); put(w, 'ploughman'); expect(p.help(0, 'food')).toBeGreaterThan(food); put(w, 'clocktower'); expect(p.speed(shop)).toBeGreaterThan(v); put(w, 'glasshouse'); expect(p.warePrice('pots', p.towns[0])).toBeGreaterThan(price);
+    const cart = () => w.addUnit('cart', 0, w.castle(0)!.x, w.castle(0)!.z + 5); const a = cart(); run(w, 1); const s = a.def.speed; put(w, 'wayfarer'); run(w, 1); const b = cart(); run(w, 1); expect(b.def.speed).toBeGreaterThan(s); const room = p.room(); put(w, 'guestyard'); expect(p.room()).toBeGreaterThan(room); expect(p.power('obelisk')).toBe(0); put(w, 'obelisk'); expect(p.power('obelisk')).toBeGreaterThan(0);
   });
 });

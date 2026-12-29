@@ -12,7 +12,7 @@ export const COZY = { near: 9, across: 4, pop: 2, mood: 10 };
 export const SHOP = { near: 9, homes: 2, max: 4 };
 
 export const HOMES = new Set<BuildingId>(['house', 'manor']);
-const GREEN = new Set<BuildingId>(['park', 'orchard', 'fountain', 'masters', 'column']), LIFE = new Set<BuildingId>(['well', 'market', 'tavern', 'church', 'shop']);
+const GREEN = new Set<BuildingId>(['park', 'orchard', 'fountain', 'masters', 'column', 'ploughman', 'wayfarer', 'obelisk', 'glasshouse']), LIFE = new Set<BuildingId>(['well', 'market', 'tavern', 'church', 'shop', 'bathhouse', 'theatre']);
 export interface Comfort { street: boolean; green: boolean; life: boolean }
 export const cosy = (c: Comfort) => c.street && c.green && c.life;
 
