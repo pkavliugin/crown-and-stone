@@ -6,6 +6,7 @@ import { Assets, mergeGeos, paint } from './assets';
 import { AU, BLOOM, DARK, EMBER, GLASS, IRON, Kit, LEAF, LOG, PALE, PAPER, PLASTER, STRAW, THATCH, TIMBER, WATER, WHITE } from './kit';
 import { LAND } from './land';
 import { C3, STONE, prism, slab } from './models';
+import { splendor } from './splendor';
 import type { LotPlan } from './streets';
 
 type Extra = [string, number, number, number, number];
@@ -80,15 +81,21 @@ export interface Growth { geo: THREE.BufferGeometry | null; /** На сколь�
 /** Всё, что вырастает вокруг исходной модели. */
 export function growth(a: Assets, type: BuildingId, lvl: number, paths: readonly PathId[], plan: LotPlan | undefined, extra: Extra[], h: number, cannon: boolean): Growth {
   const s = S[type]; if (!s) return { geo: null, lift: 0, extra }; const k = new Kit(a, lvl), open = type === 'mine' || type === 'stables' || type === 'kennel' || type === 'nomads'; let rest = extra;
-  if (lvl > 1) { if (!open && !isShore(type) && h > 1) k.terrace(h); s.grow(k, lvl, cannon); }
-  paths.forEach((id, i) => { const [x, z] = s.slots[i % 2], t = new Kit(a, lvl); SIGNS[id](t); if (h < 1.2) for (const q of t.L) q.scale(0.62, 0.62, 0.62); k.add(t, x, z, type === 'castle' || h < 1.2 ? 0 : i ? -0.25 : 0.25, isShore(type) ? 0.16 : type === 'tower' && lvl > 1 ? s.lift![lvl] + 0.04 : h > 1 && !open ? 0.05 : 0); });
+  if (lvl > 1) { if (!open && !isShore(type) && h > 1) k.terrace(h); s.grow(k, lvl, cannon); splendor(k, type, lvl, h, open, cannon); }
+  paths.forEach((id, i) => { const [x, z] = s.slots[i % 2], t = new Kit(a, lvl); SIGNS[id](t); if (h < 1.2) for (const q of t.L) q.scale(0.62, 0.62, 0.62); k.add(t, x, z, type === 'castle' || h < 1.2 ? 0 : i ? -0.25 : 0.25, isShore(type) ? 0.16 : type === 'tower' && lvl > 1 ? s.lift![Math.min(lvl, 3)] + 0.04 : h > 1 && !open ? 0.05 : 0); });
   // мелочи, на месте которых теперь стоит что-то другое, убираем
   if (lvl > 1) rest = extra.filter(([, x, z]) => !paths.some((_, i) => Math.hypot(s.slots[i % 2][0] - x, s.slots[i % 2][1] - z) < 0.8) && !(type === 'market' || type === 'windmill' || type === 'stables'));
   // крылья к соседям: от стены здания до границы участка
   if (plan) for (const [on, side, at] of [[plan.left, -1, plan.leftAt], [plan.right, 1, plan.rightAt]] as const) if (on) { const w = s.wall[side > 0 ? 1 : 0], mid = Math.max(s.z[0] + 0.45, Math.min(s.z[1] - 0.45, at)), z0 = Math.max(s.z[0], mid - 0.75), z1 = Math.min(s.z[1], mid + 0.75), H = s.h + (lvl - 1) * 0.15; k.wing(side > 0 ? w - 0.12 : -h, side > 0 ? h : w + 0.12, z0, z1, H, (z1 - z0) * 0.38, s.stone); rest = rest.filter(([, x, z]) => !(x * side > h - 0.6 && z > z0 - 0.3 && z < z1 + 0.2)); }
-  return { geo: k.L.length ? mergeGeos(k.L) : null, lift: s.lift?.[lvl] ?? 0, extra: rest };
+  return { geo: k.L.length ? mergeGeos(k.L) : null, lift: s.lift?.[Math.min(lvl, 3)] ?? 0, extra: rest };
 }
 
+/** Стена уровней IV и V: полотнища, затем золотой пояс и острия на зубцах, а у крытых стен золотой конёк. */
+function gild(k: Kit, lvl: number, x0: number, x1: number, half: number, roofed: boolean) {
+  if (!half) for (const s of [-1, 1]) for (const x of [-0.6, 0.6]) { const t = new Kit(null as unknown as Assets, lvl).pennant(0, 0, 0, 0.9); k.add(t, x, s * 0.56, s > 0 ? 0 : Math.PI, 1.12); }
+  if (lvl > 4) for (const s of [-1, 1]) { k.box(x1 - x0, 0.055, 0.05, (x0 + x1) / 2, 1.2, s * 0.53, AU); if (!roofed) for (let x = x0 + 0.25; x < x1; x += 0.5) k.cyl(0.01, 0.1, 0.16, x, s > 0 ? 1.82 : 1.7, s > 0 ? 0.42 : -0.38, AU, 4); }
+  if (lvl > 4 && roofed) k.box(x1 - x0, 0.07, 0.1, (x0 + x1) / 2, 2.14, 0, AU);
+}
 const walls = new Map<string, THREE.BufferGeometry>();
 /** Развитие стены: на втором уровне зубчатый гребень и щиты, на третьем ещё и железные шипы. Кусок вдоль оси x, длина 2. */
 export function wallTrim(lvl: number, half: number): THREE.BufferGeometry {
@@ -96,10 +103,10 @@ export function wallTrim(lvl: number, half: number): THREE.BufferGeometry {
   if (LAND.id === 'lakes' || LAND.id === 'isles') { // боевой ход под крышей
     const thatch = LAND.id === 'isles'; for (let x = x0 + 0.2; x < x1; x += 0.8) for (const s of [-1, 1]) k.box(0.07, 0.6, 0.07, x, 1.4, s * 0.3, TIMBER); k.gable(x1 - x0, 0.72, (x0 + x1) / 2, 1.68, 0, 0.36, TIMBER, true, 0, thatch ? THATCH : WHITE, thatch ? 0 : 1); if (thatch) k.box(x1 - x0, 0.06, 0.14, (x0 + x1) / 2, 2.1, 0, WHITE, 1);
     if (!half) for (const s of [-1, 1]) { k.L.push(paint(new THREE.CylinderGeometry(0.21, 0.21, 0.07, 12).rotateX(Math.PI / 2).translate(0, 0.78, s * 0.46), WHITE, 1)); k.ball(0.07, 0, 0.78, s * 0.5, lvl > 2 ? AU : PALE); } if (lvl > 2) for (let x = x0 + 0.25; x < x1; x += 0.5) k.beam([x, 0.7, 0.4], [x, 0.95, 0.85], 0.065, IRON);
-    const g = mergeGeos(k.L); walls.set(key, g); return g;
+    if (lvl > 3) gild(k, lvl, x0, x1, half, true); const g = mergeGeos(k.L); walls.set(key, g); return g;
   }
   for (const s of [-1, 1]) { for (let x = x0 + 0.25; x < x1; x += 0.5) { k.box(0.24, 0.24, 0.16, x, s > 0 ? 1.62 : 1.5, s * (s > 0 ? 0.42 : 0.38), PALE); if (lvl > 2) k.beam([x, 1.18, s * 0.45], [x, 1.02, s * 0.88], 0.065, IRON); } if (s > 0) k.box(x1 - x0, 0.1, 0.12, (x0 + x1) / 2, 1.3, 0.46, PALE); else k.box(x1 - x0, 0.6, 0.16, (x0 + x1) / 2, 1.1, -0.38, STONE).box(x1 - x0, 0.06, 0.22, (x0 + x1) / 2, 1.4, -0.38, PALE); if (!half) { k.L.push(paint(new THREE.CylinderGeometry(0.21, 0.21, 0.07, 12).rotateX(Math.PI / 2).translate(0, 0.78, s * 0.52), WHITE, 1)); k.ball(0.07, 0, 0.78, s * 0.55, lvl > 2 ? AU : PALE); } }
-  const g = mergeGeos(k.L); walls.set(key, g); return g;
+  if (lvl > 3) gild(k, lvl, x0, x1, half, false); const g = mergeGeos(k.L); walls.set(key, g); return g;
 }
 /** Фонарь и деревце в кадке для улиц. */
 export function streetProps(a: Assets): { lamp: THREE.BufferGeometry; tub: THREE.BufferGeometry } {

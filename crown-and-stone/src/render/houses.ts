@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { hash2 } from '../sim/rng';
-import { mergeGeos, paint } from './assets';
+import { Assets, mergeGeos, paint } from './assets';
 import { C3, STONE, box, prism, slab } from './models';
 import { hutGeo } from './huts';
 import { LAND } from './land';
+import { Kit } from './kit';
+import { homeTop } from './splendor';
 import type { HousePlan } from './streets';
 
 const TIMBER: C3 = [0.44, 0.29, 0.19], DARK: C3 = [0.29, 0.2, 0.14], GLASS: C3 = [0.27, 0.38, 0.5], CAP: C3 = [0.62, 0.63, 0.66], AU: C3 = [0.98, 0.76, 0.24], LEAF: C3 = [0.3, 0.48, 0.2];
@@ -99,6 +101,7 @@ export function houseGeo(p: HousePlan, lvl = 1): House {
       const ex = cx + flip * (hw - 0.12), y0 = up ? h1 - 0.08 : 0.12, y1 = H + 0.22, m = (y0 + y1) / 2, ez = zf - 0.02; const cyl = (a: number, b: number, h: number, y: number, c: C3, team = 0) => L.push(paint(new THREE.CylinderGeometry(a, b, h, 8).translate(ex, y, ez), c, team)); cyl(0.17, 0.17, y1 - y0, m, wall); cyl(0.19, 0.06, 0.16, y0 - 0.06, STONE); cyl(0.19, 0.19, 0.06, y1, TIMBER); cyl(0.01, 0.25, 0.5, y1 + 0.27, roofC, roofT); L.push(paint(new THREE.IcosahedronGeometry(0.05, 1).translate(ex, y1 + 0.55, ez), AU), box(0.13, 0.24, 0.05, ex, y1 - 0.2, ez + 0.16, GLASS)); }
     if (lvl > 2) { const wx = f.gable ? cx : cx + flip * hw * 0.55, wz = f.gable ? zf - 0.1 : cz, y = ridge + T; L.push(box(0.03, 0.42, 0.03, wx, y + 0.2, wz, DARK), box(0.26, 0.03, 0.02, wx + 0.02, y + 0.3, wz, AU), box(0.1, 0.09, 0.02, wx - 0.09, y + 0.33, wz, AU), paint(new THREE.IcosahedronGeometry(0.05, 1).translate(wx, y + 0.44, wz), AU)); }
   }
+  if (lvl > 3) { const k = new Kit(null as unknown as Assets, lvl); homeTop(k, lvl, x0, x1, zf, z0, cx, f.gable ? cz : cz + hd * 0.12, ridge, open[0]); L.push(...k.L); }
   return keep(key, { geo: mergeGeos(L), smoke: [sx, top + 0.1, sz] });
 }
 function keep(key: string, h: House) { if (cache.size > 400) { for (const o of cache.values()) o.geo.dispose(); cache.clear(); } cache.set(key, h); return h; }

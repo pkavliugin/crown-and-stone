@@ -1,4 +1,5 @@
 // Пути развития: на втором уровне зданию выбирают одно из двух направлений, на третьем к нему само добавляется второе.
+// На четвёртом уровне здание становится мастером в одном из них, на пятом в обоих.
 import { BuildingDef, BuildingId, UNITS, UnitDef, UnitId } from './defs';
 import { levelDef } from './levels';
 
@@ -11,10 +12,14 @@ export type PathId =
 export interface Trait { hp?: number; atk?: number; range?: number; speed?: number; armor?: number; building?: number }
 type Num = 'pop' | 'atk' | 'range' | 'arrows' | 'cooldown' | 'sight' | 'work' | 'tax' | 'beds' | 'fang' | 'coin' | 'meal' | 'load' | 'spikes' | 'cut' | 'reach' | 'mood' | 'craft' | 'drill';
 export interface Path { id: PathId; name: string; desc: string; /** Картинка кнопки. */ img: string; /** Прибавляется к описанию самого здания. */ add?: Partial<Record<Num, number>>; unit?: Trait }
+/** Что прибавляет мастерство. Если здесь только текст, числа пути берутся ещё раз. */
+export interface Mastery { text: string; add?: Path['add']; unit?: Trait }
 
 const P = (id: PathId, name: string, img: string, desc: string, more: Pick<Path, 'add' | 'unit'> = {}): Path => ({ id, name, img, desc, ...more });
 /** Числа для тех путей, которые действуют на всё королевство или на округу. */
 export const PATH = { wear: 0.5, near: 12, guild: 10, bards: 1.15, cheap: 0.8, edge: 1, nets: 1.25, trade: 1.25, bless: 2 };
+/** Те же числа у мастера. */
+export const MASTER: typeof PATH = { wear: 0.25, near: 12, guild: 13, bards: 1.3, cheap: 0.7, edge: 2, nets: 1.5, trade: 1.5, bless: 4 };
 /** Кипящая смола: на сколько клеток от стен достаёт. Урон и доход указаны за один раз. */
 export const OIL = { range: 2.2, dmg: 10 };
 /** Раз во сколько секунд здания приносят доход. */
@@ -45,17 +50,68 @@ export const PATHS: Partial<Record<BuildingId, [Path, Path]>> = {
   column: [P('parade', 'Парады', 'u:swordsman', 'Воины обучаются ещё на 10% быстрее.', { add: { drill: 0.1 } }), P('trophies', 'Трофеи', 'r:gold', 'Колонна приносит 10 золота каждые 10 секунд.', { add: { coin: 10 } })],
   granary: [P('saltmeat', 'Солонина', 'r:food', 'Амбар сам приносит 8 еды каждые 10 секунд.', { add: { meal: 8 } }), P('farfields', 'Дальние поля', 'b:farm', 'Амбар помогает полям, до которых на 3 клетки дальше.', { add: { reach: 3 } })],
 };
+/** Мастерство в каждом пути. */
+export const MASTERY: Record<PathId, Mastery> = {
+  vault: { text: 'Казна приносит ещё 10 золота.' },
+  oil: { text: 'Смола жжёт вдвое сильнее.' },
+  forester: { text: 'Деревья вырубаются вчетверо медленнее обычного.' },
+  joinery: { text: 'Ещё 1 золото за ношу.' },
+  deep: { text: 'Залежи истощаются вчетверо медленнее обычного.' },
+  smelter: { text: 'Ещё 2 золота за ношу.' },
+  bakery: { text: 'Ещё 1 золото за ношу.' },
+  apiary: { text: 'Пасека приносит ещё 8 еды.' },
+  caravans: { text: 'Налог рынка вырастает ещё на 8 золота.' },
+  guild: { text: 'Обмен выгоднее ещё на 3 золота с каждой сотни.' },
+  inn: { text: 'Ещё 8 мест для населения.' },
+  bards: { text: 'Воины обучаются на 30% быстрее вместо 15%.' },
+  pilgrims: { text: 'Паломники приносят ещё 8 золота.' },
+  blessing: { text: 'Броня ваших бойцов у церкви растёт ещё на 2.' },
+  temper: { text: 'Новые воины живучее ещё на 20%.' },
+  levy: { text: 'Воины этой казармы дешевле ещё на 10%.', add: { cut: 0.1 } },
+  keeneye: { text: 'Новые лучники получают ещё +2 к урону.' },
+  longbow: { text: 'Новые лучники стреляют ещё на клетку дальше.' },
+  trotters: { text: 'Новые всадники скачут ещё на 12% быстрее.' },
+  barding: { text: 'Новые всадники получают ещё +2 к броне.' },
+  steppe: { text: 'Новые конные лучники скачут ещё на 10% быстрее.' },
+  hotiron: { text: 'Новые конные лучники получают ещё +2 к урону.' },
+  heavyshot: { text: 'Новые катапульты получают ещё +40 к урону по зданиям.' },
+  farsight: { text: 'Новые катапульты стреляют ещё на клетку дальше.', unit: { range: 1 } },
+  forge: { text: 'Улучшения кузницы дешевле на 30% вместо 20%.' },
+  edge: { text: 'Все ваши воины получают ещё +1 к урону.' },
+  library: { text: 'Науки академии дешевле на 30% вместо 20%.' },
+  council: { text: 'Науки изучаются ещё быстрее.' },
+  garden: { text: 'Настроение ещё +4.' },
+  stalls: { text: 'Торговцы приносят ещё 6 золота.' },
+  masons: { text: 'Стройка идёт ещё на 10% быстрее.' },
+  hostel: { text: 'Ещё 6 мест для населения.' },
+  parade: { text: 'Воины обучаются ещё на 10% быстрее.' },
+  trophies: { text: 'Колонна приносит ещё 10 золота.' },
+  nets: { text: 'Лодки ловят на 50% быстрее вместо 25%.' },
+  tradehouse: { text: 'Корабли привозят на 50% больше золота вместо 25%.' },
+  taxes: { text: 'Ратуша приносит ещё 8 золота.' },
+  watch: { text: 'Стража бьёт сильнее, и в залпе ещё две стрелы.', add: { atk: 4, arrows: 2 } },
+  slits: { text: 'Ещё одна стрела в каждом залпе.' },
+  reachfar: { text: 'Башня стреляет ещё на клетку дальше и видит ещё на 3 клетки дальше.', add: { range: 1, sight: 3 } },
+  pens: { text: 'На дворе живут ещё два зверя.' },
+  alpha: { text: 'Приручённые звери получают ещё +2 к урону.' },
+  saltmeat: { text: 'Амбар приносит ещё 8 еды.' },
+  farfields: { text: 'Амбар помогает полям ещё на 3 клетки дальше.' },
+  oaken: { text: 'Новые корабли прочнее ещё на 20%.' },
+  drydock: { text: 'Корабли дешевле ещё на 10%.', add: { cut: 0.1 } },
+};
 const byId = new Map(Object.values(PATHS).flat().map((p) => [p!.id, p!]));
 export const pathOf = (id: PathId): Path => byId.get(id)!;
 
 const defs = new Map<string, BuildingDef>(), recruits = new Map<string, UnitDef>();
-/** Описание здания с учётом уровня и выбранных путей. */
-export function pathDef(t: BuildingId, lvl: number, ids: PathId[]): BuildingDef {
-  const base = levelDef(t, lvl); if (!ids.length) return base; const k = `${t}${lvl}:${ids}`; let d = defs.get(k);
-  if (!d) { d = { ...base }; for (const id of ids) { const add = pathOf(id).add; for (const q in add) d[q as Num] = (d[q as Num] ?? 0) + add[q as Num]!; } defs.set(k, d); } return d;
+/** Прибавки выбранных путей, а за ними прибавки мастерства. */
+const boosts = (ids: readonly PathId[], best: readonly PathId[]) => [...ids.map(pathOf), ...best.map((id) => { const m = MASTERY[id]; return m.add || m.unit ? m : pathOf(id); })];
+/** Описание здания с учётом уровня, выбранных путей и мастерства. */
+export function pathDef(t: BuildingId, lvl: number, ids: PathId[], best: PathId[] = []): BuildingDef {
+  const base = levelDef(t, lvl); if (!ids.length) return base; const k = `${t}${lvl}:${ids}:${best}`; let d = defs.get(k);
+  if (!d) { d = { ...base }; for (const { add } of boosts(ids, best)) for (const q in add) d[q as Num] = (d[q as Num] ?? 0) + add[q as Num]!; defs.set(k, d); } return d;
 }
 /** Каким выйдет воин из здания, у которого выбраны эти пути. */
-export function recruitDef(id: UnitId, ids: PathId[]): UnitDef {
-  const own = ids.filter((p) => pathOf(p).unit); if (!own.length || id === 'worker') return UNITS[id]; const k = `${id}:${own}`; let d = recruits.get(k);
-  if (!d) { d = { ...UNITS[id] }; for (const p of own) { const t = pathOf(p).unit!; d.hp = Math.round(d.hp * (1 + (t.hp ?? 0))); d.atk += t.atk ?? 0; d.range += t.range ?? 0; d.speed *= 1 + (t.speed ?? 0); d.armor += t.armor ?? 0; d.pierce += t.armor ?? 0; if (t.building) d.bonus = { ...d.bonus, building: (d.bonus?.building ?? 0) + t.building }; } recruits.set(k, d); } return d;
+export function recruitDef(id: UnitId, ids: PathId[], best: PathId[] = []): UnitDef {
+  const own = boosts(ids, best).filter((p) => p.unit); if (!own.length || id === 'worker') return UNITS[id]; const k = `${id}:${ids}:${best}`; let d = recruits.get(k);
+  if (!d) { d = { ...UNITS[id] }; for (const { unit } of own) { const t = unit!; d.hp = Math.round(d.hp * (1 + (t.hp ?? 0))); d.atk += t.atk ?? 0; d.range += t.range ?? 0; d.speed *= 1 + (t.speed ?? 0); d.armor += t.armor ?? 0; d.pierce += t.armor ?? 0; if (t.building) d.bonus = { ...d.bonus, building: (d.bonus?.building ?? 0) + t.building }; } recruits.set(k, d); } return d;
 }

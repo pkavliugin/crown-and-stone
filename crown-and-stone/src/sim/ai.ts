@@ -92,12 +92,14 @@ export class Ai {
   private techs() {
     const w = this.w, me = w.players[this.p], castle = w.castle(this.p)!; const nw = me.pop;
     if (me.age === 1 && nw >= 16 && castle.queue.length < 2) w.research(castle, 'age2'); if (me.age === 2 && nw >= 32 && castle.queue.length < 2) w.research(castle, 'age3');
+    // старшие эпохи: только в свободной игре, в миссиях силы соперников выверены без них
+    if (!w.mission && castle.queue.length < 2) { if (me.age === 3 && nw >= 45) w.research(castle, 'age4'); if (me.age === 4 && nw >= 55) w.research(castle, 'age5'); }
     const go = (b: BuildingId, ids: TechId[], spare: number) => { const q = this.mine(b, true)[0]; if (!q || q.queue.length) return; for (const id of ids) if (!w.whyNotTech(this.p, id) && me.res.food + me.res.wood > spare) { w.research(q, id); return; } };
     if (w.time > 200) { go('lumbermill', ['saws'], 500); go('windmill', ['plough'], 500); go('mine', ['picks'], 600); }
     // улучшения самих зданий: только на лишнее, чтобы не съесть запас на войско и эпоху
     const craft = (b: BuildingId, ids: TechId[]) => { const q = this.mine(b, true)[0]; if (!q || q.queue.length) return; const id = ids.find((k) => !w.whyNotTech(this.p, k) && Object.entries(w.techCost(this.p, k)).every(([r, n]) => me.res[r as Res] >= n + 350)); if (id) w.research(q, id); };
     if (me.age > 1 && !this.goal && !this.saving()) { craft('lumbermill', ['saws2', 'carpentry', 'planting']); craft('windmill', ['plough2', 'provisions', 'millstones']); craft('mine', ['picks2', 'goldwash', 'quarry']); craft('granary', ['manure', 'cellars']); craft('market', ['scales', 'stores']); craft('port', ['lures', 'holds']); craft('barracks', ['shields', 'pikes']); craft('archery', ['quivers', 'gambeson']); craft('stables', ['lances', 'horseshoes']); craft('nomads', ['saddles', 'herds']); craft('workshop', ['windlass', 'frames', 'wheels', 'grapeshot']); }
-    go('blacksmith', ['blades1', 'armor1', 'arrows1', 'blades2', 'armor2', 'arrows2', 'masonry'], 700); go('academy', ['barrows', 'march', 'drill', 'rotation', 'medics', 'architect', 'treasury', 'lanterns', 'colleges', 'elite', 'bastions', 'siegecraft', 'cranes', 'housing'], 700); go('shipyard', ['hulls', 'sails', 'ballistas'], 700);
+    go('blacksmith', ['blades1', 'armor1', 'arrows1', 'blades2', 'armor2', 'arrows2', 'masonry', 'blades3', 'armor3', 'arrows3'], 700); go('academy', ['barrows', 'march', 'drill', 'rotation', 'medics', 'architect', 'treasury', 'lanterns', 'colleges', 'elite', 'bastions', 'siegecraft', 'cranes', 'housing', 'veterans', 'fairs', 'guilds', 'legend', 'plenty', 'eternal'], 700); go('shipyard', ['hulls', 'sails', 'ballistas'], 700);
   }
   /** Улучшать здания, когда есть лишнее: сначала то, что ускоряет войско и добычу. Не больше одного за раз. */
   private improve() {

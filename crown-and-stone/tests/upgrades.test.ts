@@ -8,17 +8,17 @@ const make = (age = 3) => { const w = new World({ map: 'valley', seed: 5, oppone
 const put = (w: World, t: BuildingId) => { const c = w.castle(0)!; for (let r = 5; r < 30; r++) for (let a = 0; a < 6.28; a += 0.2) { const x = Math.round(c.x + Math.cos(a) * r), z = Math.round(c.z + Math.sin(a) * r); if (w.canPlace(t, x, z, 0)) return w.addBuilding(t, 0, x, z, true); } throw new Error('нет места'); };
 
 describe('улучшение зданий', () => {
-  it('у каждой постройки игрока есть два улучшения, и числа растут', () => {
-    for (const t of Object.keys(BUILDINGS) as BuildingId[]) { if (t === 'camp') continue; expect(LEVELS[t], t).toHaveLength(2); for (const l of [2, 3]) expect(levelDef(t, l).hp, t).toBeGreaterThan(levelDef(t, l - 1).hp); }
+  it('у каждой постройки игрока есть четыре улучшения, и числа растут', () => {
+    for (const t of Object.keys(BUILDINGS) as BuildingId[]) { if (t === 'camp') continue; expect(LEVELS[t], t).toHaveLength(4); for (const l of [2, 3, 4, 5]) expect(levelDef(t, l).hp, t).toBeGreaterThan(levelDef(t, l - 1).hp); }
     expect(BUILDINGS.house.pop).toBe(8);
   });
   it('уровень ждёт свою эпоху', () => {
     const w = make(1), h = put(w, 'house'); expect(w.whyNotUpgrade(h)).toContain('Город'); expect(w.upgrade(h)).toBe(false); w.players[0].age = 2; expect(w.upgrade(h)).toBe(true); expect(w.upgrade(h)).toBe(false); run(w, 13); expect(h.lvl).toBe(2); expect(w.whyNotUpgrade(h)).toContain('Королевство');
   });
-  it('дом: ресурсы списаны, мест и прочности больше, урон сохраняется, дальше третьего уровня нельзя', () => {
+  it('дом: ресурсы списаны, мест и прочности больше, урон сохраняется, дальше пятого уровня нельзя', () => {
     /* крестьяне стоят, чтобы не починить дом */
     const w = make(), h = put(w, 'house'); w.recount(); const cap = w.players[0].popCap, max = h.maxHp; h.hp = 200; w.units.forEach((u) => (u.hold = true)); w.upgrade(h); expect(w.players[0].res.wood).toBe(4960); run(w, 13); expect(w.players[0].popCap).toBe(cap + 4); expect(h.maxHp).toBe(Math.round(max * 1.3)); expect(h.maxHp - h.hp).toBeCloseTo(max - 200, 0);
-    w.upgrade(h); run(w, 17); expect(h.lvl).toBe(3); expect(w.players[0].popCap).toBe(cap + 8); expect(w.upgradeOf(h)).toBeUndefined(); expect(w.upgrade(h)).toBe(false);
+    w.upgrade(h); run(w, 17); expect(h.lvl).toBe(3); expect(w.players[0].popCap).toBe(cap + 8); expect(w.whyNotUpgrade(h)).toContain('Держава'); w.raise(h, 5); expect(w.players[0].popCap).toBe(cap + 16); expect(w.upgradeOf(h)).toBeUndefined(); expect(w.upgrade(h)).toBe(false);
   });
   it('отмена возвращает всё', () => { const w = make(), b = put(w, 'barracks'); w.upgrade(b); w.cancelUpgrade(b); w.cancelUpgrade(b); expect(w.players[0].res).toMatchObject({ wood: 5000, stone: 5000 }); run(w, 30); expect(b.lvl).toBe(1); });
   it('казарма обучает во время улучшения, а потом быстрее', () => {

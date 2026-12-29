@@ -38,7 +38,7 @@ describe('город', () => {
   });
   it('вышка открывает больше карты, чем дом', () => { const see = (t: 'outpost' | 'house') => { const w = make(); w.explored.fill(0); w.reveal = false; const s = w.map.starts[0]; w.addBuilding(t, 0, s.x + 8, s.z, true); run(w, 1); return w.explored.reduce((a, b) => a + b, 0); }; expect(see('outpost')).toBeGreaterThan(see('house') * 1.5); });
   it('науки академии работают', () => {
-    const w = make(); const a = put(w, 'academy'); for (const r of ['wood', 'food', 'stone', 'gold'] as const) w.players[0].res[r] = 20000; w.raise(a, 3); for (const late of [false, true]) { const list = a.def.techs!.filter((t) => !!TECHS[t].needs === late); while (list.length) { for (const t of list.splice(0, 6)) expect(w.research(a, t), t).toBe(true); run(w, 125); } } for (const t of a.def.techs!) expect(w.players[0].techs.has(t), t).toBe(true); expect(w.capOf(w.units.find((u) => u.type === 'worker' && u.owner === 0)!)).toBe(15); expect(w.capOf(w.units.find((u) => u.type === 'worker' && u.owner === 1)!)).toBe(10);
+    const w = make(); const a = put(w, 'academy'); for (const r of ['wood', 'food', 'stone', 'gold'] as const) w.players[0].res[r] = 40000; w.players[0].age = 5; w.raise(a, 5); for (let k = 0; k < 12; k++) { for (const t of a.def.techs!) w.research(a, t); run(w, 125); } for (const t of a.def.techs!) expect(w.players[0].techs.has(t), t).toBe(true); expect(w.capOf(w.units.find((u) => u.type === 'worker' && u.owner === 0)!)).toBe(15); expect(w.capOf(w.units.find((u) => u.type === 'worker' && u.owner === 1)!)).toBe(10);
   });
 });
 

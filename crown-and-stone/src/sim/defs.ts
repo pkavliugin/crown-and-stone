@@ -14,7 +14,7 @@ export type BuildingId =
   | 'fountain' | 'masters' | 'column' | 'school' | 'bonfire'
   | 'manor' | 'shop' | 'park' | 'well';
 export type TechId =
-  | 'age2' | 'age3' | 'saws' | 'picks' | 'plough' | 'blades1' | 'blades2' | 'armor1' | 'armor2' | 'arrows1' | 'arrows2' | 'masonry'
+  | 'age2' | 'age3' | 'age4' | 'age5' | 'blades3' | 'armor3' | 'arrows3' | 'fairs' | 'guilds' | 'veterans' | 'plenty' | 'eternal' | 'legend' | 'saws' | 'picks' | 'plough' | 'blades1' | 'blades2' | 'armor1' | 'armor2' | 'arrows1' | 'arrows2' | 'masonry'
   | 'barrows' | 'maps' | 'march' | 'architect' | 'treasury' | 'militia1' | 'militia2' | 'slings'
   | 'lanterns' | 'rotation' | 'colleges' | 'cranes' | 'housing' | 'bastions' | 'menders' | 'drill' | 'medics' | 'siegecraft' | 'elite' | 'hulls' | 'sails' | 'ballistas'
   | 'saws2' | 'planting' | 'carpentry' | 'picks2' | 'prospect' | 'goldwash' | 'quarry' | 'plough2' | 'millstones' | 'provisions' | 'cellars' | 'manure' | 'scales' | 'stores' | 'lures' | 'holds' | 'pikes' | 'shields' | 'quivers' | 'gambeson' | 'horseshoes' | 'lances' | 'saddles' | 'herds' | 'windlass' | 'wheels' | 'frames' | 'grapeshot';
@@ -88,7 +88,7 @@ export interface BuildingDef {
 }
 const B = (d: BuildingDef) => d;
 export const BUILDINGS: Record<BuildingId, BuildingDef> = {
-  castle: B({ id: 'castle', name: 'Замок', desc: 'Сердце королевства. Потеряете его и проиграете.', size: 5, hp: 3600, cost: { wood: 600, stone: 600 }, time: 150, age: 3, key: '', sight: 14, pop: 10, drop: ['wood', 'food', 'stone', 'gold'], trains: ['worker'], techs: ['age2', 'age3'], atk: 12, range: 9, arrows: 3, cooldown: 1.6, group: 'war' }),
+  castle: B({ id: 'castle', name: 'Замок', desc: 'Сердце королевства. Потеряете его и проиграете.', size: 5, hp: 3600, cost: { wood: 600, stone: 600 }, time: 150, age: 3, key: '', sight: 14, pop: 10, drop: ['wood', 'food', 'stone', 'gold'], trains: ['worker'], techs: ['age2', 'age3', 'age4', 'age5'], atk: 12, range: 9, arrows: 3, cooldown: 1.6, group: 'war' }),
   house: B({ id: 'house', name: 'Дом', desc: 'Даёт жильё: +8 к пределу населения.', size: 2, hp: 450, cost: { wood: 50 }, time: 14, age: 1, key: 'Q', sight: 6, pop: 8, group: 'eco' }),
   lumbermill: B({ id: 'lumbermill', name: 'Лесопилка', desc: 'Сюда сдают дерево. Ставьте у леса.', size: 3, hp: 600, cost: { wood: 80 }, time: 18, age: 1, key: 'W', sight: 7, drop: ['wood'], techs: ['saws', 'saws2', 'planting', 'carpentry'], group: 'eco' }),
   mine: B({ id: 'mine', name: 'Рудник', desc: 'Сюда сдают камень и золото. Ставьте у залежей.', size: 3, hp: 650, cost: { wood: 80 }, time: 18, age: 1, key: 'E', sight: 7, drop: ['stone', 'gold'], techs: ['picks', 'picks2', 'prospect', 'goldwash', 'quarry'], group: 'eco' }),
@@ -98,7 +98,7 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
   granary: B({ id: 'granary', name: 'Амбар', desc: 'Поля рядом дают на 20% больше еды. Стройте поля вокруг него.', size: 3, hp: 650, cost: { wood: 100 }, time: 24, age: 1, key: 'Z', sight: 6, needs: ['windmill'], techs: ['cellars', 'manure'], group: 'eco' }),
   port: B({ id: 'port', name: 'Порт', desc: 'Ставьте на берегу. Рыбацкие лодки ловят рыбу, торговые корабли привозят золото, транспорты возят войско за море. Чинит корабли рядом.', size: 4, hp: 1000, cost: { wood: 180, stone: 40 }, time: 46, age: 2, key: 'X', sight: 10, drop: ['food'], trains: ['fishboat', 'tradeship', 'transport'], needs: ['market'], techs: ['lures', 'holds'], group: 'eco' }),
   townhall: B({ id: 'townhall', name: 'Ратуша', desc: 'Второй город у дальних залежей: принимает все ресурсы, обучает крестьян, +5 к населению. Замок не заменяет.', size: 4, hp: 1800, cost: { wood: 300, stone: 200 }, time: 80, age: 2, key: 'Q', sight: 10, pop: 5, drop: ['wood', 'food', 'stone', 'gold'], trains: ['worker'], needs: ['academy'], group: 'city' }),
-  academy: B({ id: 'academy', name: 'Академия', desc: 'Науки для всего королевства: хозяйство, строительство, военное дело. Здесь же обучают ополчение.', size: 4, hp: 1000, cost: { wood: 150, stone: 120, gold: 80 }, time: 55, age: 2, key: 'W', sight: 8, techs: ['barrows', 'treasury', 'rotation', 'colleges', 'architect', 'cranes', 'menders', 'lanterns', 'housing', 'bastions', 'march', 'maps', 'drill', 'militia1', 'militia2', 'slings', 'medics', 'siegecraft', 'elite'], needs: ['market'], group: 'city' }),
+  academy: B({ id: 'academy', name: 'Академия', desc: 'Науки для всего королевства: хозяйство, строительство, военное дело. Здесь же обучают ополчение.', size: 4, hp: 1000, cost: { wood: 150, stone: 120, gold: 80 }, time: 55, age: 2, key: 'W', sight: 8, techs: ['barrows', 'treasury', 'rotation', 'colleges', 'architect', 'cranes', 'menders', 'lanterns', 'housing', 'bastions', 'march', 'maps', 'drill', 'militia1', 'militia2', 'slings', 'medics', 'siegecraft', 'elite', 'veterans', 'legend', 'fairs', 'plenty', 'guilds', 'eternal'], needs: ['market'], group: 'city' }),
   tavern: B({ id: 'tavern', name: 'Таверна', desc: 'Настроение +15: крестьяне работают быстрее или легче терпят налоги. Нужна одна.', size: 3, hp: 700, cost: { wood: 120, stone: 80 }, time: 36, age: 2, key: 'E', sight: 7, needs: ['market'], group: 'city', mood: 0.15 }),
   church: B({ id: 'church', name: 'Церковь', desc: 'Лечит ваших воинов поблизости.', size: 3, hp: 900, cost: { wood: 100, stone: 150 }, time: 45, age: 2, key: 'A', sight: 9, needs: ['tavern'], group: 'city' }),
   outpost: B({ id: 'outpost', name: 'Дозорная вышка', desc: 'Далеко открывает карту и помогает искать залежи. Стрелки появятся на втором уровне.', size: 2, hp: 350, cost: { wood: 60 }, time: 12, age: 1, key: 'S', sight: 19, needs: ['lumbermill'], group: 'city' }),
@@ -116,7 +116,7 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
   archery: B({ id: 'archery', name: 'Стрельбище', desc: 'Обучает лучников.', size: 4, hp: 1000, cost: { wood: 150, stone: 30 }, time: 36, age: 1, key: 'W', sight: 8, trains: ['archer'], needs: ['barracks'], techs: ['quivers', 'gambeson'], group: 'war' }),
   stables: B({ id: 'stables', name: 'Конюшня', desc: 'Обучает конных рыцарей.', size: 4, hp: 1000, cost: { wood: 180, stone: 60 }, time: 44, age: 2, key: 'E', sight: 8, trains: ['cavalry'], needs: ['barracks'], techs: ['horseshoes', 'lances'], group: 'war' }),
   nomads: B({ id: 'nomads', name: 'Стойбище', desc: 'Обучает конных лучников. Табун раз в 10 секунд приносит 8 еды.', size: 4, hp: 800, cost: { wood: 160, gold: 40 }, time: 40, age: 2, key: 'R', sight: 9, trains: ['horsearcher'], needs: ['stables'], techs: ['saddles', 'herds'], group: 'war' }),
-  blacksmith: B({ id: 'blacksmith', name: 'Кузница', desc: 'Улучшает оружие и доспехи.', size: 3, hp: 900, cost: { wood: 120, stone: 60 }, time: 40, age: 2, key: 'A', sight: 7, techs: ['blades1', 'blades2', 'arrows1', 'arrows2', 'armor1', 'armor2', 'masonry'], needs: ['barracks', 'mine'], group: 'war' }),
+  blacksmith: B({ id: 'blacksmith', name: 'Кузница', desc: 'Улучшает оружие и доспехи.', size: 3, hp: 900, cost: { wood: 120, stone: 60 }, time: 40, age: 2, key: 'A', sight: 7, techs: ['blades1', 'blades2', 'blades3', 'arrows1', 'arrows2', 'arrows3', 'armor1', 'armor2', 'armor3', 'masonry'], needs: ['barracks', 'mine'], group: 'war' }),
   workshop: B({ id: 'workshop', name: 'Осадная мастерская', desc: 'Строит катапульты.', size: 4, hp: 1000, cost: { wood: 220, stone: 120 }, time: 50, age: 3, key: 'S', sight: 8, trains: ['catapult'], needs: ['blacksmith'], techs: ['windlass', 'wheels', 'frames', 'grapeshot'], group: 'war' }),
   shipyard: B({ id: 'shipyard', name: 'Верфь', desc: 'Ставьте на берегу. Строит боевые корабли и улучшает флот. Чинит корабли рядом.', size: 4, hp: 1200, cost: { wood: 200, stone: 80 }, time: 48, age: 2, key: 'C', sight: 10, trains: ['longship', 'fireship', 'cog', 'bombard'], techs: ['hulls', 'sails', 'ballistas'], needs: ['port'], group: 'war' }),
   tower: B({ id: 'tower', name: 'Сторожевая башня', desc: 'Далеко видит и обстреливает врагов.', size: 2, hp: 1100, cost: { stone: 130, wood: 30 }, time: 26, age: 1, key: 'D', sight: 13, atk: 11, range: 9.5, arrows: 1, cooldown: 1.2, needs: ['barracks'], group: 'war' }),
@@ -133,6 +133,17 @@ const T = (d: TechDef) => d;
 export const TECHS: Record<TechId, TechDef> = {
   age2: T({ id: 'age2', name: 'Эпоха: Город', desc: 'Открывает мечников, налоги, второй уровень зданий и новые постройки: сначала рынок, кузницу, конюшню и звериный двор, а за ними памятник мастерам, порт, академию, таверну и остальные.', cost: { food: 400, gold: 150 }, time: 45, age: 1, key: 'R' }),
   age3: T({ id: 'age3', name: 'Эпоха: Королевство', desc: 'Открывает катапульты, новый замок, колонну победы, лучшие улучшения и третий уровень зданий.', cost: { food: 700, gold: 450 }, time: 60, age: 2, key: 'R', needs: 'age2' }),
+  age4: T({ id: 'age4', name: 'Эпоха: Держава', desc: 'Открывает четвёртый уровень зданий: каждое станет мастером в одном из своих путей. Новые улучшения кузницы и академии. Настроение +5.', cost: { food: 1000, gold: 800, stone: 400 }, time: 75, age: 3, key: 'R', needs: 'age3' }),
+  age5: T({ id: 'age5', name: 'Эпоха: Империя', desc: 'Открывает пятый, высший уровень зданий и великие науки академии. Настроение +12 вместо +5.', cost: { food: 1500, gold: 1300, stone: 700 }, time: 90, age: 4, key: 'R', needs: 'age4' }),
+  blades3: T({ id: 'blades3', name: 'Булат', desc: 'Ещё +5 к атаке ближнего боя.', cost: { food: 450, gold: 400 }, time: 55, age: 4, key: 'Q', needs: 'blades2' }),
+  arrows3: T({ id: 'arrows3', name: 'Бронебойные стрелы', desc: 'Ещё +4 к урону стрел.', cost: { wood: 450, gold: 400 }, time: 55, age: 4, key: 'W', needs: 'arrows2' }),
+  armor3: T({ id: 'armor3', name: 'Кованые латы', desc: 'Ещё +2 к броне всех воинов.', cost: { food: 450, gold: 420 }, time: 55, age: 4, key: 'E', needs: 'armor2' }),
+  fairs: T({ id: 'fairs', name: 'Большие ярмарки', desc: 'Все здания, которые сами приносят золото и еду, приносят на 25% больше.', cost: { wood: 400, gold: 350 }, time: 55, age: 4, key: 'A', branch: 'eco', lvl: 4 }),
+  guilds: T({ id: 'guilds', name: 'Цеховой устав', desc: 'Улучшение зданий на 20% дешевле.', cost: { wood: 400, stone: 350 }, time: 50, age: 4, key: 'F', branch: 'build', lvl: 4 }),
+  veterans: T({ id: 'veterans', name: 'Ветераны', desc: 'Все воины ещё на 10% живучее: и нынешние, и будущие.', cost: { food: 600, gold: 450 }, time: 60, age: 4, key: 'F', branch: 'army', lvl: 4, needs: 'elite' }),
+  plenty: T({ id: 'plenty', name: 'Рог изобилия', desc: 'Крестьяне добывают всё на 20% быстрее.', cost: { food: 700, gold: 600 }, time: 70, age: 5, key: 'S', branch: 'eco', lvl: 5 }),
+  eternal: T({ id: 'eternal', name: 'Вечный камень', desc: 'Все здания на 25% прочнее, стены и башни тоже.', cost: { stone: 700, gold: 500 }, time: 70, age: 5, key: 'R', branch: 'build', lvl: 5 }),
+  legend: T({ id: 'legend', name: 'Слава в веках', desc: 'Все воины бьют сильнее: +3 к урону.', cost: { food: 800, gold: 700 }, time: 75, age: 5, key: 'F', branch: 'army', lvl: 5, needs: 'veterans' }),
   saws: T({ id: 'saws', name: 'Двуручные пилы', desc: 'Дерево добывается на 25% быстрее.', cost: { food: 100, wood: 100 }, time: 25, age: 1, key: 'Q' }),
   picks: T({ id: 'picks', name: 'Стальные кирки', desc: 'Камень и золото добываются на 25% быстрее.', cost: { food: 100, wood: 120 }, time: 25, age: 1, key: 'Q' }),
   plough: T({ id: 'plough', name: 'Тяжёлый плуг', desc: 'Еда добывается на 25% быстрее.', cost: { wood: 150 }, time: 25, age: 1, key: 'Q' }),
@@ -204,7 +215,7 @@ export const CRAFT = {
   reload: { archer: ['quivers', 0.85], horsearcher: ['saddles', 0.85], catapult: ['windlass', 0.8] } as Partial<Record<UnitId, [TechId, number]>>,
 };
 /** Сила наук академии. */
-export const SCI = { rotation: 1.2, colleges: 1.1, cranes: 0.8, housing: 2, bastions: { atk: 3, range: 1 }, mend: 2, menders: 1.3, drill: 1.2, medics: { rest: 6, hp: 1.5 }, siege: { building: 40, range: 1 }, elite: 0.15 };
+export const SCI = { rotation: 1.2, colleges: 1.1, cranes: 0.8, housing: 2, bastions: { atk: 3, range: 1 }, mend: 2, menders: 1.3, drill: 1.2, medics: { rest: 6, hp: 1.5 }, siege: { building: 40, range: 1 }, elite: 0.15, veterans: 0.1, legend: 3, fairs: 1.25, guilds: 0.8, plenty: 1.2, eternal: 1.25, blades3: 5, arrows3: 4, armor3: 2 };
 /** Починка: сколько секунд без ударов считать концом боя, на каком расстоянии мешают враги и как далеко видят повреждения свободные крестьяне; сколько рук нужно зданию и сколько зовут за раз; на сколько клеток свободный ближе занятого и на сколько каждый помощник «отдаляет» здание. */
 export const MEND = { calm: 10, foe: 10, near: 14, crew: 3, most: 6, idle: 12, share: 8 };
 /** Флот: науки верфи, починка у причала (на каком расстоянии и сколько прочности раз в полсекунды). */
@@ -213,7 +224,10 @@ export const FLEET = { hulls: 0.25, sails: 1.15, ballistas: { atk: 3, range: 1 }
 export const isShore = (t: BuildingId) => t === 'port' || t === 'shipyard';
 /** Ополчение: прибавки за каждый уровень выучки, «Плечом к плечу», «Град камней» и на сколько клеток крестьянин отходит, давая сдачи. */
 export const MILITIA = { atk: [0, 0, 3, 6], hp: [0, 0, 20, 45], wall: { near: 2.5, mates: 2, armor: 2 }, sling: { range: 6.5, dmg: 14, wait: 15 }, leash: 6 };
-export const AGE_NAME = ['', 'Деревня', 'Город', 'Королевство'];
+export const AGE_NAME = ['', 'Деревня', 'Город', 'Королевство', 'Держава', 'Империя'];
+export const AGES: TechId[] = ['age2', 'age3', 'age4', 'age5'];
+/** Старшие эпохи сами радуют людей: прибавка к настроению по номеру эпохи. */
+export const AGE_MOOD = [0, 0, 0, 0, 5, 12];
 
 export type NodeId = 'tree' | 'berries' | 'stone' | 'gold' | 'chest' | 'fish' | 'merchant' | 'carcass' | 'altar' | 'library' | 'prison';
 /** Обычный запас. На картах он у каждого места свой, см. stock.ts. */
