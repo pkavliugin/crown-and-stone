@@ -33,7 +33,7 @@ function patch(a: Assets, lvl: number): Plot {
     if (i % 2 === 0) { g.push(blob(0.13, X[2] + (i % 4 ? 0.05 : -0.04), 0.17, z + 0.1, PUMPKIN, 1.1, 0.78, 1.1), paint(new THREE.CylinderGeometry(0.015, 0.022, 0.08, 5).translate(X[2] + (i % 4 ? 0.05 : -0.04), 0.3, z + 0.1), GREEN)); } for (let j = 0; j < 3; j++) g.push(blade(X[2], 0.1, z, j * 2.1 + i, 0.2, 0.1, 1.1, GREEN));
   }
   if (lvl > 1) { for (const z of [-0.7, 0, 0.6]) { k.beam([-0.1, 0, z], [0, 0.72, z], 0.03, TIMBER).beam([0.1, 0, z], [0, 0.72, z], 0.03, TIMBER); } k.box(0.03, 0.03, 1.34, 0, 0.7, -0.05, TIMBER); for (let i = 0; i < 16; i++) g.push(blob(0.07, (hash2(i, 1) - 0.5) * 0.14, 0.2 + hash2(i, 2) * 0.5, -0.7 + i * 0.085, GREEN, 1, 1, 1, 0)); }
-  if (lvl > 2) k.put('barrel', 1.2, 0.76, 0, -0.78).put('basket', 0.5, -0.74, 0, 0.84); if (lvl > 3) for (const s of [-1, 1]) k.bed(s * 0.62, 1.0, 0.5, 0.1);
+  if (lvl > 2) k.put('barrel', 1.2, 0.76, 0, -0.78); if (lvl > 3) for (const s of [-1, 1]) k.bed(s * 0.62, 1.0, 0.5, 0.1);
   if (lvl > 4) k.box(0.26, 0.1, 0.26, 0.42, 0.06, 0.82, TIMBER).cyl(0.06, 0.13, 0.22, 0.42, 0.22, 0.82, AU, 9).tip(0.42, 0.33, 0.82, 0.8);
   return { base: mergeGeos(k.L), grow: mergeGeos(g) };
 }
@@ -52,7 +52,8 @@ function join(...l: THREE.BufferGeometry[]): THREE.BufferGeometry { const uv: nu
 function orchard(a: Assets, lvl: number, age: number): Plot {
   const k = new Kit(a, lvl), T: THREE.BufferGeometry[] = []; wattle(k, 1.42, 0.36, 0.26); const at: [number, number][] = [[-0.86, -0.86], [0, -0.92], [0.86, -0.86], [-0.86, 0.02], [0.86, 0.02], [-0.8, 0.9], [0.8, 0.9]];
   for (const [i, [x, z]] of at.entries()) { k.L.push(flat(0.5, 0.5, x, z, SOIL)); T.push(apple(x, z, (0.92 + lvl * 0.035 + hash2(i, 5) * 0.12) * [0.42, 0.7, 1][age], i + 1, age > 1 ? 7 + lvl * 2 : 0)); }
-  k.put('basket', 0.62, 0.18, 0, 0.35, 0.4).beam([-0.3, 0, -0.02], [-0.1, 1.0, -0.42], 0.045, TIMBER).beam([-0.08, 0, 0.06], [0.1, 1.0, -0.36], 0.045, TIMBER); for (let i = 1; i < 6; i++) { const t = i / 6; k.beam([-0.3 + 0.2 * t, t, -0.02 - 0.4 * t], [-0.08 + 0.18 * t, t, 0.06 - 0.42 * t], 0.03, TIMBER); } for (let i = 0; i < 6; i++) k.L.push(blob(0.05, 0.1 + hash2(i, 1) * 0.5, 0.05, 0.55 + hash2(i, 2) * 0.35, APPLE, 1, 1, 1, 0));
+  k.cyl(0.19, 0.14, 0.24, 0.18, 0.12, 0.35, STRAW, 10).cyl(0.2, 0.2, 0.04, 0.18, 0.24, 0.35, TIMBER, 10).beam([-0.3, 0, -0.02], [-0.1, 1.0, -0.42], 0.045, TIMBER).beam([-0.08, 0, 0.06], [0.1, 1.0, -0.36], 0.045, TIMBER); for (let i = 1; i < 6; i++) { const t = i / 6; k.beam([-0.3 + 0.2 * t, t, -0.02 - 0.4 * t], [-0.08 + 0.18 * t, t, 0.06 - 0.42 * t], 0.03, TIMBER); } for (let i = 0; i < 9; i++) k.L.push(blob(0.062, 0.18 + Math.cos(i * 2.4) * 0.036 * i ** 0.6 * 1.3, 0.27 + (i < 3 ? 0.045 : 0), 0.35 + Math.sin(i * 2.4) * 0.036 * i ** 0.6 * 1.3, i % 4 ? APPLE : [0.95, 0.72, 0.2]));
+  for (let i = 0; i < 6; i++) k.L.push(blob(0.05, 0.1 + hash2(i, 1) * 0.5, 0.05, 0.55 + hash2(i, 2) * 0.35, APPLE, 1, 1, 1, 0));
   if (lvl > 1) for (const [x, z] of [[0.35, -0.42], [-0.42, 0.5]]) k.box(0.26, 0.1, 0.26, x, 0.06, z, TIMBER).cyl(0.06, 0.13, 0.24, x, 0.23, z, STRAW, 9).box(0.06, 0.04, 0.02, x, 0.18, z + 0.12, DARK);
   if (lvl > 2) k.put('wheelbarrow', 1.1, 0.3, 0, 1.05, 1.2).put('barrel', 1.2, -0.15, 0, 0.95); if (lvl > 3) for (const s of [-1, 1]) k.bed(s * 0.95, 1.34, 0.72, 0.16);
   if (lvl > 4) { for (const s of [-1, 1]) k.box(0.08, 1.05, 0.08, s * 0.4, 0.52, 1.42, WHITE); k.box(1.0, 0.09, 0.1, 0, 1.06, 1.42, WHITE).pennant(0, 1.03, 1.46, 0.55).tip(0, 1.12, 1.42, 0.9); }
@@ -74,7 +75,7 @@ const beast: Partial<Record<BuildingId, THREE.BufferGeometry>> = {};
 function pen(a: Assets, lvl: number, type: 'pigsty' | 'sheepfold'): Plot {
   const k = new Kit(a, lvl), pigs = type === 'pigsty'; if (pigs) k.L.push(flat(2.9, 2.0, 0, 0.42, SOIL, 0.04)); wattle(k, 1.42, 0.38, pigs ? 0.36 : 0.44); const w = lvl > 2 ? 1.28 : 0.72, h = 0.62 + lvl * 0.04;
   k.wing(-1.3, w, -1.36, -0.62, h, 0.46, !pigs); for (const x of lvl > 2 ? [-0.85, 0.05, 0.85] : [-0.85, 0.2]) k.box(0.34, 0.42, 0.06, x, 0.22, -0.61, DARK).box(0.42, 0.05, 0.08, x, 0.45, -0.6, TIMBER);
-  if (pigs) { k.L.push(flat(1.15, 0.72, 0.62, 0.72, MUD, 0.06), flat(0.5, 0.36, 0.72, 0.7, [0.4, 0.42, 0.42], 0.068)); k.put('trough', 1.25, -0.72, 0.02, -0.18).put('sack', 2.4, -1.2, 0, 1.15); for (let i = 0; i < 5; i++) k.L.push(blob(0.055, -0.95 + i * 0.12, 0.2, -0.18, [PUMPKIN, CABBAGE, APPLE][i % 3], 1, 1, 1, 0)); }
+  if (pigs) { k.L.push(flat(1.15, 0.72, 0.62, 0.72, MUD, 0.06), flat(0.5, 0.36, 0.72, 0.7, [0.34, 0.4, 0.5], 0.068)); k.put('trough', 1.25, -0.72, 0.02, -0.18).put('sack', 2.4, -1.2, 0, 1.15); for (let i = 0; i < 5; i++) k.L.push(blob(0.055, -0.95 + i * 0.12, 0.2, -0.18, [PUMPKIN, CABBAGE, APPLE][i % 3], 1, 1, 1, 0)); }
   else { k.put('haybale', 0.95, -1.05, 0, 0.0, 0.3).box(0.6, 0.05, 0.36, 0.98, 0.3, -0.3, [0.62, 0.45, 0.3]); for (const x of [0.74, 1.22]) k.box(0.05, 0.3, 0.3, x, 0.15, -0.3, TIMBER); for (let i = 0; i < 6; i++) k.L.push(blob(0.1, 0.8 + (i % 3) * 0.18, 0.38 + (i > 2 ? 0.09 : 0), -0.36 + (i % 2) * 0.12, WOOL)); }
   if (lvl > 1) k.put('haybale', 0.8, 1.12, 0, 1.14, 0.8); if (lvl < 3) k.put('barrel', 1.4, 1.08, 0, -1.05); if (lvl > 3) k.pennant(-0.4, h - 0.02, -0.57, 0.6).pennant(0.45, h - 0.02, -0.57, 0.6); if (lvl > 4) k.tip(-1.3, h + 0.42, -0.99, 1.1).tip(w, h + 0.42, -0.99, 1.1).lantern(-0.46, 1.36, 0.6).lantern(0.46, 1.36, 0.6);
   return { base: mergeGeos(k.L), herd: { geo: (beast[type] ??= pigs ? pig() : sheep()), n: Math.min(6, 2 + lvl), x: [-1.05, 1.05], z: [0.02, 1.1], size: pigs ? 0.92 : 0.95 } };
