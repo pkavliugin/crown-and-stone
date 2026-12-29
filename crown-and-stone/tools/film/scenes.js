@@ -12,10 +12,15 @@ const free = (w, x, z, s) => { for (let j = z; j < z + s; j++) for (let i = x; i
 const tilt = (w, x, z, s) => { const H = w.map.height, n = w.n + 1, q = [H[z * n + x], H[z * n + x + s], H[(z + s) * n + x], H[(z + s) * n + x + s]]; return Math.max(...q) - Math.min(...q); };
 /** Просветы перед камерой, чтобы деревья не заслоняли город: [откуда x, z, куда x, z, длина, ширина]. */
 export const GAPS = [];
+/** Поляна для героя: [x, z, радиус]. */
+/** Высота скалы под твердыней: для портретов ниже, чтобы она вошла в кадр. */
+export const RISE = { zima: 11.2 };
+export const ROOM = [0, 0, 0];
+const glade = (x, z) => hyp(x - ROOM[0], z - ROOM[1]) < ROOM[2];
 const hidden = (x, z) => GAPS.some(([a, b, c, d, L, k]) => { const q = hyp(c - a, d - b), u = (c - a) / q, v = (d - b) / q, f = (x - a) * u + (z - b) * v; return f > -4 && f < L && Math.abs((x - a) * v - (z - b) * u) < 2.5 + Math.max(0, f) * k; });
 /** Деревья: p(x, z) вероятность в клетке. */
-const woods = (w, rnd, p) => { for (let z = 3; z < w.n - 3; z++) for (let x = 3; x < w.n - 3; x++) if (free(w, x, z, 1) && w.map.height[z * (w.n + 1) + x] > 0.3 && !hidden(x, z) && rnd() < p(x, z)) w.addNode('tree', x, z, rnd()); };
-const put = (w, add, t, x, z, s, lvl = 3) => (free(w, x, z, s) ? add(t, x, z, 0, lvl) : null);
+const woods = (w, rnd, p) => { for (let z = 3; z < w.n - 3; z++) for (let x = 3; x < w.n - 3; x++) if (free(w, x, z, 1) && w.map.height[z * (w.n + 1) + x] > 0.3 && !hidden(x, z) && !glade(x, z) && rnd() < p(x, z)) w.addNode('tree', x, z, rnd()); };
+const put = (w, add, t, x, z, s, lvl = 3) => (free(w, x, z, s) && !glade(x + s / 2, z + s / 2) ? add(t, x, z, 0, lvl) : null);
 /** Цвет хозяина у всех построек сцены. */
 const own = (o, fill) => (w, add, rnd) => fill(w, (t, x, z, _p, lvl) => add(t, x, z, o, lvl), rnd);
 /** Стены по ломаной: башни на углах и через каждые step клеток. */
@@ -24,7 +29,7 @@ function rampart(w, add, pts, step = 10, gate = null) { for (let k = 0; k + 1 < 
 export const SCENES = {
   // терем на острове посреди озера, вокруг осенний лес
   ozera: {
-    map: 'lakes', sky: 'dusk', sun: [-0.8, 0.36, 0.3], haze: 0.8, far: { k: 0.62 }, keep: 1.8, gap: [30, 0.42], cam: { p: [60, 7.6, 106], l: [74.5, 8.4, 58], fov: 42, R: 46, f: [76, 0, 78] },
+    map: 'lakes', sky: 'dusk', sun: [-0.8, 0.36, 0.3], haze: 0.8, far: { k: 0.62 }, keep: 1.8, gap: [30, 0.42], cam: { p: [60, 7.6, 106], l: [74.5, 1.8, 58], fov: 42, R: 46, f: [76, 0, 78] },
     boats: [['fishboat', 57, 86, 0.7, 3], ['tradeship', 69, 87, 1.6, 3], ['fishboat', 51, 74, 2.2, 3]],
     build: {
       terrain: ground((x, z) => {
@@ -41,11 +46,11 @@ export const SCENES = {
   },
   // твердыня на скале запирает ущелье, внизу посёлок
   zima: {
-    map: 'passes', sky: 'frost', view: (v) => { v.crags = v.crags.filter((c) => Math.hypot(c.x - 79, c.z - 59) > 15); }, sun: [-0.42, 0.55, 0.72], haze: 0.62, keep: 2, far: { k: 1.5 }, gap: [34, 0.36], cam: { p: [72, 11.5, 113], l: [76.5, 14, 59], fov: 42, R: 48, f: [80, 0, 80] },
+    map: 'passes', sky: 'frost', view: (v) => { v.crags = v.crags.filter((c) => Math.hypot(c.x - 79, c.z - 59) > 15); }, sun: [-0.42, 0.55, 0.72], haze: 0.62, keep: 2, far: { k: 1.5 }, gap: [34, 0.36], cam: { p: [72, 11.5, 113], l: [76.5, 10.8, 59], fov: 42, R: 48, f: [80, 0, 80] },
     build: {
       terrain: ground((x, z) => {
         const mid = 81 + Math.sin(z * 0.05) * 5, side = Math.abs(x - mid) + N(x, z, 0.07, 41) * 12, half = 19 + sm(80, 120, z) * 12, wall = sm(half, half + 26, side), floor = 1.2 + sm(110, 40, z) * 3.4 + fbm(x * 0.08, z * 0.08, 2, 9) * 0.7, end = sm(34, 6, z);
-        let h = floor + wall * (16 + 11 * fbm(x * 0.05, z * 0.05, 3, 22)) + end * 11; let r = Math.max(sm(0.04, 0.16, wall), end); const d = hyp(x - 79, (z - 59) * 1.1), crag = 1 - sm(5.5, 12, d + N(x, z, 0.16, 12) * 3); h = Math.max(h, mix(floor, 11.2, crag)); if (d < 14) r = Math.max(r * (d > 6 ? 1 : 0), crag > 0.02 && d > 5.6 ? 1 : 0); return [h, r];
+        let h = floor + wall * (16 + 11 * fbm(x * 0.05, z * 0.05, 3, 22)) + end * 11; let r = Math.max(sm(0.04, 0.16, wall), end); const d = hyp(x - 79, (z - 59) * 1.1), crag = 1 - sm(5.5, 12, d + N(x, z, 0.16, 12) * 3); h = Math.max(h, mix(floor, RISE.zima, crag)); if (d < 14) r = Math.max(r * (d > 6 ? 1 : 0), crag > 0.02 && d > 5.6 ? 1 : 0); return [h, r];
       }),
       fill: own(1, (w, add, rnd) => {
         add('castle', 77, 57, 0, 3); for (let x = 50; x < 114; x += 2) put(w, add, x === 82 ? 'gate' : (x - 52) % 10 === 0 || x === 80 || x === 84 ? 'tower' : 'wall', x, 80, 2, 2); put(w, add, 'church', 90, 90, 3, 3); put(w, add, 'townhall', 72, 88, 3); put(w, add, 'barracks', 92, 73, 4, 2); put(w, add, 'blacksmith', 68, 74, 3, 2);
@@ -56,7 +61,7 @@ export const SCENES = {
   },
   // оазис: дворец над прудом, плоские крыши, столовые горы вдали
   peski: {
-    map: 'dunes', sky: 'sand', sun: [-0.62, 0.42, 0.45], haze: 0.85, keep: 1.8, far: { k: 0.8, mesa: true }, gap: [44, 0.34], cam: { p: [100, 11, 109], l: [74, 8, 57], fov: 43, R: 46, f: [80, 0, 80] },
+    map: 'dunes', sky: 'sand', sun: [-0.62, 0.42, 0.45], haze: 0.85, keep: 2.3, far: { k: 0.8, mesa: true }, gap: [44, 0.34], cam: { p: [100, 11, 109], l: [74, 0, 57], fov: 43, R: 46, f: [80, 0, 80] },
     build: {
       terrain: ground((x, z) => {
         const a = x * 0.6 + z * 0.8, dune = Math.sin(a * 0.2 + N(x, z, 0.04, 6) * 9), d = hyp(x - 78, z - 62), calm = sm(24, 42, d); let h = 1.2 + calm * (dune * 1.3 + 1.3 + fbm(x * 0.03, z * 0.03, 2, 8) * 2) + (1 - sm(5, 12, hyp(x - 78, (z - 57) * 1.1))) * 2.6;
@@ -71,7 +76,7 @@ export const SCENES = {
   },
   // белый город поднимается от гавани по склону
   sea: {
-    map: 'sea', sea: 'coast', sky: 'gold', sun: [-0.72, 0.46, 0.42], haze: 0.5, keep: 1.8, peaks: 2, far: { k: 0.5 }, gap: [20, 0.5], cam: { p: [44, 11, 117], l: [73, 10.5, 62], fov: 44, R: 48, f: [74, 0, 82] },
+    map: 'sea', sea: 'coast', sky: 'gold', sun: [-0.72, 0.46, 0.42], haze: 0.5, keep: 1.8, peaks: 2, far: { k: 0.5 }, gap: [20, 0.5], cam: { p: [44, 11, 117], l: [73, 5, 62], fov: 44, R: 48, f: [74, 0, 82] },
     boats: [['tradeship', 56, 94, 1.0, 2], ['cog', 45, 92, 0.6, 2], ['fishboat', 63, 98, 2.2, 2], ['longship', 51, 85, 1.3, 2], ['fishboat', 60, 87, 0.2, 2]],
     build: {
       terrain: ground((x, z) => {
@@ -86,7 +91,7 @@ export const SCENES = {
   },
   // форт и хижины у лагуны, над островом курится вулкан
   isles: {
-    map: 'isles', sea: 'isles', view: (v) => { v.crags = v.crags.filter((c) => Math.hypot(c.x - 98, c.z - 40) > 19); }, sky: 'day', sun: [-0.6, 0.62, 0.45], haze: 0.5, keep: 1.7, peaks: 2, far: { k: 0.4 }, gap: [20, 0.5], cam: { p: [47, 8.6, 109], l: [73, 9.8, 67], fov: 46, R: 48, f: [76, 0, 84] },
+    map: 'isles', sea: 'isles', view: (v) => { v.crags = v.crags.filter((c) => Math.hypot(c.x - 98, c.z - 40) > 19); }, sky: 'day', sun: [-0.6, 0.62, 0.45], haze: 0.5, keep: 2.1, peaks: 2, far: { k: 0.4 }, gap: [20, 0.5], cam: { p: [47, 8.6, 109], l: [72, 1.8, 67], fov: 46, R: 48, f: [76, 0, 84] },
     boats: [['longship', 53, 92, 1.0, 1], ['fishboat', 60, 93, 2.4, 1], ['tradeship', 47, 82, 0.6, 1], ['cog', 40, 72, 0.7, 1]],
     build: {
       terrain: ground((x, z) => {
