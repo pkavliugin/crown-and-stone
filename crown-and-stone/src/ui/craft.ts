@@ -1,6 +1,6 @@
 import type { Game } from '../game';
 import { CRAFTING, CURIOS, FEAST, TRIP, WARES, WARE_IDS, Ware, useText } from '../sim/wares';
-import type { Building } from '../sim/world';
+import type { Building, World } from '../sim/world';
 import type { Cmd } from './hud';
 import { I } from './icons';
 
@@ -35,8 +35,17 @@ export function craftInfo(g: Game, b: Building): string {
   if (b.type === 'embassy') return `<p>${p.trip ? `<b class="gift">Путешественники в дороге,</b> вернутся через ${Math.ceil(p.trip.until - w.time)} с. ` : ''}${p.curios ? `Диковины: ${CURIOS.slice(0, p.curios).map((c) => `<span title="${c.tale}">${c.name.toLowerCase()} (${c.gain})</span>`).join('; ')}.` : 'Диковин пока нет. Отправьте путешественников в дальние страны.'}</p>`;
   return '';
 }
+/** Изделия, о которых уже есть что сказать: лежат на складе или их делает мастерская. */
+export function knownWares(w: World): Ware[] { const p = w.peace; if (!p) return []; const have = new Set(w.buildings.filter((b) => b.owner === 0 && b.done && p.recipe(b)).map((b) => p.recipe(b)!.ware)); return WARE_IDS.filter((q) => p.wares[q] || have.has(q)); }
+/** Кнопки рынка: продать изделия мастерских. lot: сколько штук, null значит всё, кроме того, что просят города. */
+export function stallCommands(g: Game, lot: number | null): Cmd[] {
+  const p = g.w.peace!; return knownWares(g.w).map((q) => {
+    const c = WARES[q], count = () => lot ?? Math.max(0, p.spare(q)), n = count(), held = lot === null && p.wares[q] > n ? ` Ещё ${p.wares[q] - n} бережём для просьбы города.` : '';
+    return { key: 'TYHVIOK'[WARE_IDS.indexOf(q)], svg: WARE_SVG[q], label: `+${p.stallPay(q, n)}`, name: lot === null ? `Продать весь запас ${c.of}` : `Продать ${n} ${c.of}`, desc: `Вы получите ${p.stallPay(q, n)} золота. На складе ${p.wares[q]}.${held} Вольные города платят за изделия больше, но туда их везёт караван.`, why: n < 1 ? 'Продавать нечего' : p.wares[q] < n ? `Нужно ${n} ${c.of}` : null, act: () => { const why = p.vend(q, count()); if (why) g.deny(why); else g.sound.play('coin'); } };
+  });
+}
 /** Склад изделий под списком городов. Пусто, пока нет ни одной мастерской. */
 export function waresHtml(g: Game): string {
-  const w = g.w, p = w.peace!, have = new Set(w.buildings.filter((b) => b.owner === 0 && b.done && p.recipe(b)).map((b) => p.recipe(b)!.ware)), l = WARE_IDS.filter((q) => p.wares[q] || have.has(q)); if (!l.length) return '';
+  const p = g.w.peace!, l = knownWares(g.w); if (!l.length) return '';
   return `<div class="wares" title="Склад изделий">${l.map((q) => `<span class="${p.wares[q] >= p.store ? 'full' : ''}" title="${WARES[q].name}: ${p.wares[q]} из ${p.store}">${WARE_SVG[q]}${p.wares[q]}</span>`).join('')}</div>`;
 }

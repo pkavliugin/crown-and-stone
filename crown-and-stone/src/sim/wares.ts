@@ -31,6 +31,8 @@ export const RECIPES: Partial<Record<BuildingId, Recipe>> = {
 export const CRAFTING = { time: 20, batch: 5, range: 12, keep: 60, room: 60, more: 40 };
 /** Жители сами покупают изделия раз в every секунд: по одной штуке на homes домов, за долю цены. За каждый вид настроение растёт на joy. */
 export const LOCALS = { every: 20, homes: 5, pay: 0.6, joy: 2 };
+/** Рынок берёт изделия сразу и любые, но платит меньше вольных городов: караванам и дружбе есть ради чего ездить. */
+export const STALL = { pay: 0.7 };
 /** Сколько изделий караван берёт вдобавок к товару и насколько лучше платят за просьбу. */
 export const CRATE = { load: 20, ask: 1.4 };
 /** Ярмарка: нужно kinds видов изделий по n штук. Продают их за premium цены. */

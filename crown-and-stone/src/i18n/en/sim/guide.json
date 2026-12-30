@@ -688,7 +688,6 @@
  " золота": " gold",
  "Пошлина": "Tolls",
  "{0} золота за 10 секунд": "{0} gold per 10 seconds",
- "Рынок сразу меняет дерево, еду и камень на золото и обратно. Выберите рынок и нажмите нужную кнопку.": "The market instantly trades wood, food and stone for gold and back. Select the market and press the button you need.",
  "Путь «Торговая гильдия» и наука «Оптовые склады» делают обмен заметно выгоднее.": "The “Trade Guild” path and the “Wholesale Stores” science make trading much more profitable.",
  "Перед новой эпохой обычно не хватает золота или еды: продайте остальное.": "Before a new age you are usually short of gold or food: sell the rest.",
  "Золото от заморского купца": "Gold from the overseas merchant",
@@ -925,5 +924,8 @@
  "Где лежат": "Where they are kept",
  "В вашем браузере на этом устройстве. На другом компьютере или телефоне их не будет, и они пропадут, если очистить данные сайта.": "In your browser on this device. They will not appear on another computer or phone, and they are lost if you clear the site data.",
  "Сохраняйтесь перед большим боем: если всё пойдёт не так, начнёте с этого места.": "Save before a big battle: if it all goes wrong, you can start again from there.",
- "В приватном окне сохранения живут, пока окно открыто.": "In a private window, saves last only while the window is open."
+ "В приватном окне сохранения живут, пока окно открыто.": "In a private window, saves last only while the window is open.",
+ "Рынок сразу меняет дерево, еду и камень на золото и обратно. Выберите рынок, над кнопками укажите, сколько купить или продать: готовое число, своё или всё сразу. Потом нажмите нужную кнопку.": "The market instantly trades wood, food and stone for gold and back. Select the market and set how much to buy or sell above the buttons: a ready number, your own or everything at once. Then press the button you need.",
+ "В панели города можно назначить, сколько всего продать и закупить. Когда заказ выполнен, караваны остановятся.": "In the town panel you can set how much to sell and buy in total. Once the order is done, the caravans stop.",
+ "Изделия можно и сразу продать на своём рынке, любое количество. Рынок платит {0} цены, вольные города больше.": "You can also sell wares at once at your own market, in any amount. The market pays {0} of the price, free towns pay more."
 }

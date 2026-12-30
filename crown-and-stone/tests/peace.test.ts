@@ -45,6 +45,22 @@ describe('караваны', () => {
   it('просьбу выполняют один раз, город благодарит', () => {
     const { w, p, t } = ready(); const c = w.castle(0)!; w.addUnit('cart', 0, c.x, c.z + 5); run(w, 1); t.ask = { res: 'food', n: 200, pay: 220, until: w.time + 200, sent: false }; expect(p.answer(t)).toBe(null); expect(p.answer(t)).toBeTruthy(); expect(w.players[0].res.food).toBe(4800); const rel = t.rel; run(w, 350); expect(t.ask === null || !t.ask.sent).toBe(true); expect(t.rel).toBeGreaterThanOrEqual(rel + BOND.ask);
   });
+  it('рынок берёт изделия, но дешевле любого города', () => {
+    const { w, p } = ready(), r = w.players[0].res; for (const g of WARE_IDS) { p.wares[g] = 30; for (const t of p.towns) expect(p.stallPay(g, 10), g).toBeLessThan(p.warePrice(g, t) * 10); expect(p.stallPay(g, 10), g).toBeGreaterThan(p.warePrice(g) * 10); }
+    const gold = r.gold, sum = p.stallPay('pots', 12); expect(p.vend('pots', 12)).toBe(null); expect(p.wares.pots).toBe(18); expect(r.gold).toBe(gold + sum); expect(p.vend('pots', 19)).toBeTruthy(); expect(p.vend('pots', 0)).toBeTruthy(); expect(p.wares.pots).toBe(18);
+  });
+  it('продаёт ровно столько, сколько назначено, и останавливается', () => {
+    const { w, p, t } = ready(), c = w.castle(0)!; for (let i = 0; i < 3; i++) w.addUnit('cart', 0, c.x - 2 + i * 2, c.z + 5); run(w, 1); for (const q of p.towns) q.askAt = 1e9; const r = t.folk.needs, had = w.players[0].res[r]; t.sell = r; p.setLeft(t, false, 250); for (let i = 0; i < 3; i++) expect(p.send(t)).toBe(null);
+    run(w, 500); expect(w.players[0].res[r]).toBe(had - 250); expect(t.sell).toBe(null); expect(t.left.sell).toBe(null); expect(t.earned).toBeGreaterThan(200);
+  });
+  it('закупает ровно столько, сколько назначено, а лишние караваны пустыми не гоняет', () => {
+    const { w, p, t } = ready(), c = w.castle(0)!; for (let i = 0; i < 3; i++) w.addUnit('cart', 0, c.x - 2 + i * 2, c.z + 5); run(w, 1); for (const q of p.towns) q.askAt = 1e9; const r = t.folk.makes ?? 'wood', had = w.players[0].res[r]; t.sell = null; p.setGood(t, r, true); p.setLeft(t, true, 130); for (let i = 0; i < 3; i++) expect(p.send(t)).toBe(null);
+    run(w, 500); expect(w.players[0].res[r]).toBe(had + 130); expect(t.buy).toBe(null); expect(t.trips).toBe(2);
+  });
+  it('отозванный с дороги груз снова ждёт отправки', () => {
+    const { w, p, t } = ready(), c = w.castle(0)!, u = w.addUnit('cart', 0, c.x, c.z + 5); run(w, 1); for (const q of p.towns) q.askAt = 1e9; const r = t.folk.needs, had = w.players[0].res[r]; t.sell = r; p.setLeft(t, false, 100); p.send(t); for (let i = 0; i < 300 && !p.vans.get(u.id)!.n; i++) run(w, 1);
+    expect(t.left.sell).toBe(0); expect(p.recall(t)).toBe(null); expect(t.left.sell).toBe(100); run(w, 200); expect(w.players[0].res[r]).toBe(had); expect(t.sell).toBe(r);
+  });
   it('договор, союз и золотой век', () => {
     const { w, p } = ready(); for (const t of p.towns) { expect(p.agree(t)).toBeTruthy(); t.rel = 90; expect(p.agree(t)).toBe(null); expect(t.pact).toBe(true); expect(p.agree(t)).toBe(null); expect(t.union).toBe(true); } expect(p.allies).toBe(3); const gold = w.players[0].earned; run(w, 200); expect(w.players[0].earned).toBeGreaterThan(gold); expect(w.over).toBe(null); w.players[0].age = 3; run(w, 2); expect(w.over).toBe('win'); w.over = null; run(w, 5); expect(w.over).toBe(null);
   });
