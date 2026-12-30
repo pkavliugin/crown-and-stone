@@ -18,6 +18,8 @@ import { CHAMPS, ChampId, LESSON, SkillId, pointsOf, skillInfo } from './sim/her
 import { aimSheet, cardsHtml, heroSheet } from './ui/hero';
 import { Hud } from './ui/hud';
 import { CARAVAN } from './sim/peace';
+import { PLACE_INFO, isPlace } from './sim/places';
+import { talkHtml, visitors } from './ui/places';
 import { AUTHOR, Choice, el } from './ui/menu';
 import { Talk, forkHtml, starRow } from './ui/campaign';
 import { ahead, saveWin } from './progress';
@@ -91,11 +93,11 @@ export class Game {
 
   frame(dt: number) {
     if (!this.paused && !this.choosing()) { this.acc += dt * this.speed; let k = 0; while (this.acc >= DT && k++ < 8) { this.w.tick(); this.acc -= DT; } if (this.acc > DT * 2) this.acc = 0; } for (const e of this.w.events) this.event(e); this.w.events.length = 0; for (const id of this.sel) if (!this.w.get(id)) this.sel.delete(id); this.scroll(dt); this.updateHover(); if (this.mode?.t === 'place') this.updateGhost(); else if (this.mode?.t === 'road') this.updateRoad(); this.checkQuest(); this.watchDusk(); this.watchWorn();
-    this.view.render(this.paused ? 0.0001 : dt, this.paused ? 1 : Math.min(1, this.acc / DT), this.sel, this.hover); this.lastHud += dt; if (this.lastHud > 0.05) { this.hud.update(this.lastHud); if (this.w.mission) this.hud.setGoals(this.w.mission, this.touchUi); if (!this.paused) this.talk?.tick(this.lastHud); this.lastHud = 0; } if (this.w.mission?.choice && !this.dlg) this.fork(); else if (this.w.offer && !this.dlg) this.scrolls(); else if (this.w.cards && !this.dlg) this.cards(); this.sound.battle(this.w.time - this.combat < 9);
+    this.view.render(this.paused ? 0.0001 : dt, this.paused ? 1 : Math.min(1, this.acc / DT), this.sel, this.hover); this.lastHud += dt; if (this.lastHud > 0.05) { this.hud.update(this.lastHud); if (this.w.mission) this.hud.setGoals(this.w.mission, this.touchUi); if (!this.paused) this.talk?.tick(this.lastHud); this.lastHud = 0; } if (this.w.mission?.choice && !this.dlg) this.fork(); else if (this.w.offer && !this.dlg) this.scrolls(); else if (this.w.cards && !this.dlg) this.cards(); else if (this.w.places?.talk && !this.dlg) this.errand(); this.sound.battle(this.w.time - this.combat < 9);
     this.slow = dt > 0.045 ? this.slow + dt : Math.max(0, this.slow - dt * 2); if (this.slow > 12) { this.slow = -1e9; this.hud.toast('Если игра идёт рывками, выберите графику попроще в главном меню', '', 7000); }
   }
   /** Мир ждёт, пока игрок решает. */
-  private choosing() { return !!this.w.mission?.choice || !!this.w.offer || !!this.w.cards; }
+  private choosing() { return !!this.w.mission?.choice || !!this.w.offer || !!this.w.cards || !!this.w.places?.talk; }
   selected(): Entity[] { const a: Entity[] = []; for (const id of this.sel) { const e = this.w.get(id); if (e) a.push(e); } return a; }
   private mine() { return this.selected().filter((e): e is Unit => e.kind === 'unit' && e.owner === 0); }
   select(ids: number[], add = false) { if (!add) this.sel.clear(); for (const i of ids) this.sel.add(i); this.setMode(null); if (ids.length) this.sound.play('click'); }
@@ -107,7 +109,7 @@ export class Game {
     this.view.handle(e); const at = (x: number, z: number): [number, number] => { const d = Math.hypot(x - this.view.tx, z - this.view.tz); return [this.w.isVisible(x, z) ? Math.max(0, 1 - d / (this.view.dist * 1.5)) : 0, (x - this.view.tx) / 22]; }; const s = (k: Sfx, x: number, z: number, m = 1) => { const [v, p] = at(x, z); this.sound.play(k, v * m, p); };
     switch (e.t) {
       case 'work': s(e.act === 'chop' ? 'chop' : e.act === 'mine' ? 'mine' : e.act === 'build' ? 'build' : 'farm', e.x, e.z, 0.7); break; case 'shoot': s(e.type === 'arrow' || e.type === 'stone' || e.type === 'spear' ? 'arrow' : e.type === 'ball' ? 'impact' : 'boulder', e.x, e.z); if (e.type !== 'spear' && at(e.x, e.z)[0] > 0.2) this.combat = this.w.time; break; case 'hit': s(e.metal ? 'clash' : 'thud', e.x, e.z); if (at(e.x, e.z)[0] > 0.2) this.combat = this.w.time; break; case 'impact': s('impact', e.x, e.z); break; case 'death': s('death', e.u.x, e.u.z); if (e.u.owner === 0 && e.u.def.hero && !this.w.over) this.hud.toast(e.u.type === 'anton' && this.w.champ(0, 'anton')?.skills.includes('lives') ? 'Антон пал, но у него ещё есть жизни: через 20 секунд он вернётся в замок' : `${e.u.def.name}: герой пал. Его можно вернуть в замке`, 'bad', 6000); break;
-      case 'spotted': if (isSite(e.n.type)) { this.sound.play('horn', 0.6); this.hud.toast(`Найдено место: ${NODES[e.n.type].name}. Здесь ждёт ${SITE_INFO[e.n.type].goal.toLowerCase()}`, '', 6000); this.hud.ping(e.n.x, e.n.z); } break; case 'find': if (e.owner === 0) { this.sound.play('win', 0.5); this.hud.found(e.id); } break;
+      case 'spotted': if (isSite(e.n.type)) { this.sound.play('horn', 0.6); this.hud.toast(`Найдено место: ${NODES[e.n.type].name}. Здесь ждёт ${SITE_INFO[e.n.type].goal.toLowerCase()}`, '', 6000); this.hud.ping(e.n.x, e.n.z); } else if (isPlace(e.n.type) && !this.met.has(e.n.type)) { this.met.add(e.n.type); this.sound.play('horn', 0.4); this.hud.toast(PLACE_INFO[e.n.type].seen, '', 6000); this.hud.ping(e.n.x, e.n.z); } break; case 'find': if (e.owner === 0) { this.sound.play('win', 0.5); this.hud.found(e.id); } break;
       case 'lore': if (e.b.owner === 0) { this.sound.play('built'); this.hud.toast(`${e.b.def.name}: ${LORE[e.b.lore!].action.toLowerCase()}, готово`); } break; case 'skill': s(e.u.type === 'ratibor' || e.u.type === 'yaroslava' ? 'impact' : e.u.type === 'lada' || e.u.type === 'vlada' || e.u.type === 'anton' ? 'tech' : e.u.type === 'andrey' ? 'growl' : 'arrow', e.u.x, e.u.z); break;
       case 'levelup': if (e.owner === 0) { this.sound.play('win', 0.5); const c = CHAMPS[e.id], n = pointsOf(this.w.champ(0, e.id)!); this.hud.toast(`${c.name}: уровень ${e.lvl}! ${n ? `Есть очки навыков: ${n}. ${has(this, 'school') ? 'Учите их в школе' : 'Постройте школу, чтобы их потратить'}` : ''}`, '', 6000); } break;
       case 'learned': if (e.owner === 0) { this.sound.play('tech'); this.hud.toast(`${CHAMPS[skillInfo(e.id).champ].name}, новый навык: ${skillInfo(e.id).skill.name}`, '', 5000); } break;
@@ -123,6 +125,11 @@ export class Game {
       case 'penned': if (e.b.owner === 0) { const k = BEASTS[e.id].keep; this.sound.play('built', 0.6); this.hud.toast(`${UNITS[e.id].name} ${k.how}: +${k.n} ${k.res === 'gold' ? 'золота' : 'еды'} раз в ${YARD.every} секунд`, '', 4500); } break; case 'note': if (e.owner === 0) this.deny(e.text); break;
       case 'flare': s('arrow', e.b.x, e.b.z); break; case 'day': if (e.date.weekday === SATURDAY && this.w.holiday(0) > 1) this.hud.toast('Суббота! С Антоном всё работает быстрее', '', 4000); if (e.month) this.hud.toast(`Наступил ${MONTHS[e.date.month].toLowerCase()}`, '', 3500); break;
       case 'trial': this.sound.play(({ omen: 'click', bad: 'alarm', good: 'coin', raid: 'horn', won: 'win' } as const)[e.k], 0.5); this.hud.toast(e.text, e.k === 'bad' || e.k === 'raid' ? 'bad' : '', e.k === 'raid' ? 8000 : 6000); if (e.x !== undefined && e.z !== undefined) { this.hud.ping(e.x, e.z); this.lastAlert = { x: e.x, z: e.z }; } break;
+      case 'place': {
+        const S = { drink: 'tech', enter: 'thud', reveal: 'alarm', fight: 'alarm', out: 'order', loot: 'win', fallen: 'lose', quest: 'horn', done: 'win', fail: 'error', note: 'click' } as const; this.sound.play(S[e.k], 0.5); if (e.text) this.hud.toast(e.text, e.k === 'reveal' || e.k === 'fight' || e.k === 'fallen' || e.k === 'fail' ? 'bad' : '', e.k === 'note' ? 4000 : 6500);
+        /* отряд скрылся в пещере: выделяем её саму, а когда выйдет, снова его */ if (e.q && e.us) { if (e.k === 'enter') { for (const u of e.us) if (this.sel.delete(u.id) && !this.sel.size) this.sel.add(e.q.id); } else if (this.sel.has(e.q.id) && e.us.length) { this.sel.clear(); for (const u of e.us) this.sel.add(u.id); } }
+        if (e.k !== 'enter' && e.k !== 'note' && e.k !== 'drink') { this.hud.ping(e.x, e.z); this.lastAlert = { x: e.x, z: e.z }; } break;
+      }
       case 'craft': this.sound.play(e.k === 'feast' ? 'horn' : e.k === 'full' ? 'click' : 'coin', 0.5); this.hud.toast(e.text, '', e.k === 'back' ? 8000 : 5000); if (e.b) { this.hud.ping(e.b.x, e.b.z); if (e.k !== 'full') this.lastAlert = { x: e.b.x, z: e.b.z }; } break;
       case 'town': { const t = this.w.peace!.towns[e.id], big = e.k === 'union'; this.sound.play(e.k === 'thanks' ? 'coin' : e.k === 'union' || e.k === 'pact' ? 'win' : e.k === 'late' || e.k === 'dry' ? 'click' : 'horn', 0.5); this.hud.toast(e.text, e.k === 'late' ? 'bad' : '', big || e.k === 'met' || e.k === 'ask' ? 7000 : 5000); if (e.k !== 'dry') { this.hud.ping(t.x, t.z); this.lastAlert = { x: t.x, z: t.z }; } break; }
       case 'talk': this.talk?.add(e.line); if (e.line.at) this.hud.ping(e.line.at.x, e.line.at.z); break; case 'goal': this.sound.play(e.ok ? 'coin' : 'error'); if (!e.ok) this.hud.toast(`Не удалось: ${e.text}`, 'bad'); break;
@@ -145,6 +152,10 @@ export class Game {
       us = us.filter((u) => !u.def.naval); if (!us.length) { this.sound.play('order'); this.view.marker(sea ? e.x : x, sea ? e.z : z, sea ? 0xffcc44 : 0x66ff88); return; }
     }
     if (us.length) {
+      if (e?.kind === 'node' && isPlace(e.type) && w.places) {
+        const go = visitors(w.places, us, e.type, e); if (typeof go === 'string') { this.deny(go); return; } if (w.overseas(go, e.x, e.z)) { this.sail(go, e.x, e.z + e.size / 2 + 0.6, false, { t: 'visit', id: e.id }); return; }
+        go.forEach((u) => w.give(u, { t: 'visit', id: e.id }, queue)); this.sound.play('order'); this.view.marker(e.x, e.z, 0xffcc44); return;
+      }
       if (sea) { this.deny(e.type === 'fish' ? 'Рыбу ловят лодки. Постройте порт' : 'К купцу ходят торговые корабли. Постройте порт'); return; }
       if (w.overseas(us, e?.x ?? x, e?.z ?? z)) { const foe = !!e && e.kind !== 'node' && w.hostile(0, e.owner), site = e?.kind === 'node' && isSite(e.type); this.sail(us, e?.x ?? x, e ? e.z + (e.kind === 'unit' ? 0 : e.size / 2 + 0.6) : z, foe || (site && e.type !== 'altar'), e?.kind === 'node' && !site ? { t: 'gather', id: e.id } : e?.kind === 'building' && !foe && (!e.done || e.hp < e.maxHp) ? { t: 'build', id: e.id } : undefined); return; }
       if (e?.kind === 'node' && isSite(e.type)) { if (e.amount > 0 && e.type !== 'altar' && !w.quiet && !us.some((u) => w.fights(u))) { this.deny('Это место стерегут: нужны воины или ополчение'); return; } w.orderMove(us, e.x, e.z + e.size / 2 + 0.6, e.type !== 'altar', queue); this.sound.play('order'); this.view.marker(e.x, e.z, 0xffcc44); return; }
@@ -293,6 +304,12 @@ export class Game {
     d.querySelectorAll<HTMLElement>('[data-k]').forEach((b, i) => (b.onclick = () => { this.dlg?.remove(); this.dlg = null; this.sound.play('click'); this.w.study(l[i]); }));
   }
   private cards() { const d = this.window(cardsHtml(this.w.cards!, (k) => this.hud.img(k))); d.classList.add('wide'); this.sound.play('tech'); d.querySelectorAll<HTMLElement>('[data-i]').forEach((b) => (b.onclick = () => { const i = +b.dataset.i!, c = this.w.cards![i]; this.dlg?.remove(); this.dlg = null; this.sound.play('coin'); this.w.draw(i); this.view.focus(c.x, c.z); this.hud.ping(c.x, c.z); })); }
+  /** Хозяин таверны или замка предлагает работу. */
+  private errand() {
+    const p = this.w.places!, h = p.talk!, d = this.window(talkHtml(this, h)); this.sound.play('horn', 0.4);
+    d.querySelectorAll<HTMLElement>('[data-i]').forEach((b) => (b.onclick = () => { const i = +b.dataset.i!; this.dlg?.remove(); this.dlg = null; this.sound.play('click'); if (i < 0) p.later(); else p.accept(h, i); }));
+  }
+  private met = new Set<string>();
   /** Лист героя. Пока он открыт, игра стоит. */
   openHero(id: ChampId, on?: SkillId) {
     if (this.dlg && !this.sheet) return; const w = this.w, s = w.champ(0, id); if (!s) return; if (!this.paused) this.togglePause(); if (on) aimSheet(on);
