@@ -99,7 +99,7 @@ export type GameEvent =
   /** Поставили оружие; котёл опрокинулся на этих врагов. */ | { t: 'armed'; b: Building; id: ArmId } | { t: 'pour'; b: Building; at: { x: number; z: number }[] }
   /** Огненная стрела полетела освещать место. */ | { t: 'flare'; b: Building; f: Flare }
   /** Наступили новые сутки; month: вместе с ними новый месяц. */ | { t: 'day'; date: GameDate; month: boolean }
-  /** Новости вольных городов в мирной игре. */ | { t: 'town'; id: number; k: 'met' | 'ask' | 'late' | 'thanks' | 'ready' | 'pact' | 'union' | 'fair' | 'dry'; text: string } /** Дела своего города: мастерские, ярмарка, путешествия. */ | { t: 'craft'; k: 'feast' | 'end' | 'back' | 'full'; text: string; b?: Building }
+  /** Новости вольных городов в мирной игре. */ | { t: 'town'; id: number; k: 'met' | 'ask' | 'late' | 'thanks' | 'ready' | 'pact' | 'union' | 'fair' | 'dry' | 'done'; text: string } /** Дела своего города: мастерские, ярмарка, путешествия. */ | { t: 'craft'; k: 'feast' | 'end' | 'back' | 'full'; text: string; b?: Building }
   /** Пиво, пещеры, таверны и замки. */ | { t: 'place'; k: PlaceNews; text: string; x: number; z: number; q?: ResNode; us?: Unit[] }
   | { t: 'talk'; line: Line } | { t: 'goal'; text: string; ok: boolean };
 
@@ -406,9 +406,13 @@ export class World {
   demolish(b: Building) { if (!b.done) { this.pay(b.owner, this.buildCost(b.owner, b.type), -0.75); this.removeBuilding(b); } else this.razed(b, -1); }
   /** Сколько золота стоит 100 единиц ресурса. Считается по лучшему рынку. */
   price(owner: number, buy: boolean) { let l = 1; for (const b of this.buildings) if (b.owner === owner && b.type === 'market' && b.done) l = Math.max(l, b.lvl); return (buy ? PRICE.buy : PRICE.sell)[l] + this.pathPower(owner, 'guild', 'guild', 0) * (buy ? -1 : 1) + (this.studied(owner, 'stores') ? (buy ? -CRAFT.stores : CRAFT.stores) : 0); }
-  trade(owner: number, res: Exclude<Res, 'gold'>, buy: boolean): boolean {
+  /** Во сколько золота обойдётся покупка n единиц или сколько дадут за их продажу. Доли золота остаются купцам, иначе мелкими сделками можно было бы наживаться. */
+  bill(owner: number, buy: boolean, n: number) { const g = (this.price(owner, buy) * n) / 100; return buy ? Math.ceil(g) : Math.floor(g); }
+  /** Сколько единиц можно купить на всё золото. */
+  affordable(owner: number) { return Math.floor((Math.floor(this.players[owner].res.gold) * 100) / this.price(owner, true)); }
+  trade(owner: number, res: Exclude<Res, 'gold'>, buy: boolean, n = 100): boolean {
     const p = this.players[owner]; if (!this.buildings.some((b) => b.owner === owner && b.type === 'market' && b.done)) return false;
-    const g = this.price(owner, buy); if (buy) { if (p.res.gold < g) return false; p.res.gold -= g; p.res[res] += 100; p.earned = Math.max(0, p.earned - g); /* чтобы перепродажа не считалась заработком */ } else { if (p.res[res] < 100) return false; p.res[res] -= 100; p.res.gold += g; p.earned += g; } return true;
+    const g = this.bill(owner, buy, n); if (n < 1 || g < 1) return false; if (buy) { if (p.res.gold < g) return false; p.res.gold -= g; p.res[res] += n; p.earned = Math.max(0, p.earned - g); /* чтобы перепродажа не считалась заработком */ } else { if (p.res[res] < n) return false; p.res[res] -= n; p.res.gold += g; p.earned += g; } return true;
   }
 
   // ---------- основной шаг ----------

@@ -8,6 +8,13 @@ const put = (w: World, t: BuildingId): Building => { const c = w.castle(0)!; for
 const learn = (w: World, ...l: TechId[]) => l.forEach((t) => w.learn(w.players[0], t));
 const unit = (w: World, t: keyof typeof UNITS, owner = 0) => { const c = w.castle(0)!, s = w.nearestFree(c.x + 9, c.z + 3, 0)!; return w.addUnit(t, owner, s.x, s.z); };
 
+describe('обмен на рынке', () => {
+  it('меняет любое количество, а мелкими сделками не нажиться', () => {
+    const w = make(), r = w.players[0].res; expect(w.trade(0, 'food', true, 50)).toBe(false); put(w, 'market'); expect(w.trade(0, 'food', true, 37)).toBe(true); expect(r.food).toBe(5037); expect(r.gold).toBe(5000 - Math.ceil(w.price(0, true) * 0.37)); expect(w.trade(0, 'food', false, 5037)).toBe(true); expect(r.food).toBe(0); expect(w.trade(0, 'food', false, 1)).toBe(false); expect(w.trade(0, 'food', false, 0)).toBe(false);
+    const n = w.affordable(0); expect(w.trade(0, 'food', true, n + 1)).toBe(false); expect(w.trade(0, 'food', true, n)).toBe(true); expect(r.food).toBe(n); expect(r.gold).toBeGreaterThanOrEqual(0); expect(r.gold).toBeLessThan(2); r.stone = 1; expect(w.trade(0, 'stone', false, 1)).toBe(false); expect(r.stone).toBe(1);
+  });
+});
+
 describe('улучшения в самих зданиях', () => {
   it('в мастерских, мельницах и рудниках есть из чего выбирать', () => {
     for (const t of ['lumbermill', 'mine', 'windmill', 'workshop'] as const) expect(BUILDINGS[t].techs!.length, t).toBeGreaterThanOrEqual(4); for (const id of CRAFTS) expect(Object.values(BUILDINGS).filter((b) => b.techs?.includes(id)), id).toHaveLength(1);

@@ -94,5 +94,8 @@
  "{0}: {1} платят в полтора раза больше": "{0}: {1} sells for 50% more",
  "город строится, за дерево": "the town is building, so wood",
  "неурожай, за еду": "the harvest failed, so food",
- "чинят мостовые, за камень": "the streets are being mended, so stone"
+ "чинят мостовые, за камень": "the streets are being mended, so stone",
+ "{0}: закупка закончена, товар ({1}) едет домой": "{0}: purchase complete, the goods ({1}) are on their way home",
+ "{0}: всё, что вы назначили, продано": "{0}: everything you set for sale has been sold",
+ "Нужен рынок": "A market is needed"
 }

@@ -1,0 +1,15 @@
+{
+ "меньше": "less",
+ "больше": "more",
+ "Можно ввести своё число": "You can type your own number",
+ "Сколько": "Amount",
+ "всё": "all",
+ "купить на всё золото или продать весь запас": "spend all gold or sell the whole stock",
+ "Купить на всё золото или продать весь запас": "Spend all gold or sell the whole stock",
+ "Купить за {0} золота, продать за {1}": "Buy for {0} gold, sell for {1}",
+ "Закупить": "Buy",
+ "Продать": "Sell",
+ "без счёта, пока не снимете товар": "no limit, until you remove the goods",
+ "Изделия": "Wares",
+ "продать весь запас": "sell the whole stock"
+}

@@ -31,5 +31,7 @@
  "Диковины: {0}.": "Curiosities: {0}.",
  "Диковин пока нет. Отправьте путешественников в дальние страны.": "No curiosities yet. Send travellers to distant lands.",
  "<div class=\"wares\" title=\"Склад изделий\">{0}</div>": "<div class=\"wares\" title=\"Goods in store\">{0}</div>",
- "<span class=\"{0}\" title=\"{1}: {2} из {3}\">{4}{5}</span>": "<span class=\"{0}\" title=\"{1}: {2} of {3}\">{4}{5}</span>"
+ "<span class=\"{0}\" title=\"{1}: {2} из {3}\">{4}{5}</span>": "<span class=\"{0}\" title=\"{1}: {2} of {3}\">{4}{5}</span>",
+ " Ещё {0} бережём для просьбы города.": " Another {0} are kept for a town’s request.",
+ "Вы получите {0} золота. На складе {1}.{2} Вольные города платят за изделия больше, но туда их везёт караван.": "You will get {0} gold. In store: {1}.{2} Free towns pay more for wares, but a caravan has to take them there."
 }
