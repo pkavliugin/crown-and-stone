@@ -7,7 +7,8 @@ export type SkillId =
   | 'herbs' | 'hope' | 'heart' | 'fame' | 'bread' | 'faith'
   | 'friday' | 'charm' | 'bath' | 'eyes' | 'rings' | 'lives'
   | 'aim' | 'mates' | 'gem' | 'nose' | 'friend' | 'storm'
-  | 'extra' | 'far' | 'luck' | 'dawn' | 'noon' | 'sunny';
+  | 'extra' | 'far' | 'luck' | 'dawn' | 'noon' | 'sunny'
+  /* боевые */ | 'iron' | 'heavy' | 'ember' | 'venom' | 'mire' | 'plague' | 'throw' | 'boomer' | 'sledge' | 'fan' | 'deck' | 'trump';
 /** Всё, что герой уносит с собой из партии в партию. bonus: очки навыков, подаренные за звёзды миссий. */
 export interface ChampState { id: ChampId; xp: number; bonus: number; skills: SkillId[] }
 
@@ -23,7 +24,7 @@ export interface Champ {
   name: string; title: string; /** «Влады», «Антона»: чей. */ of: string; motto: string; story: string; /** Действует всегда, пока герой жив. */ gift: string;
   /** Главное умение, клавиша Q. */ act: { name: string; desc: string; svg: 'heart' | 'smoke' | 'paw' | 'sun' };
   /** Умение раз в месяц, клавиша E. */ month: { name: string; desc: string; svg: 'gift' | 'pipe' | 'hammer' | 'cards' };
-  branches: [SkillBranch, SkillBranch];
+  /** Две мирные ветки и третья боевая: её первый навык открывает удар на W. */ branches: [SkillBranch, SkillBranch, SkillBranch];
 }
 /** Расстояния, сроки и сила умений. */
 export const HERO = {
@@ -31,8 +32,15 @@ export const HERO = {
   saturday: 0.15, bath: 0.3, charm: 0.9, smoke: { r: 3.6, sec: 8, far: 5.2, long: 14, miss: 0.65, cover: 0.5 }, eyes: 5, lives: 20,
   mend: 0.004, bite: { r: 8, n: 4, dmg: 30, more: 8, hard: 60, stun: 3 }, aim: 0.9, tuned: 3, mates: 5, tune: { work: 1.5, yield: 1.25 }, gem: { work: 1.75, yield: 1.5 }, friend: 2, nose: 17,
   cards: { r: 8, sec: 20, far: 12, long: 60, gold: 150, food: 150 }, flash: { r: 5, dmg: 40, far: 7 }, dawn: 3, /** Радиус её света ночью. */ shine: 7, sunny: 3,
+  /** Боевые навыки: перезарядка, прибавка к урону за каждый уровень героя и числа каждого. */
+  blow: {
+    wait: 40, grow: 0.06, anton: { reach: 10, high: 3.8, r: 2.4, wide: 3.4, dmg: 60, wall: 60, stun: 1.5, daze: 3, burn: 6, quick: 25 }, vlada: { reach: 9, r: 2.8, dps: 8, sec: 8, slow: 0.5, jump: 3 },
+    yaroslava: { reach: 11, r: 3.2, n: 5, more: 9, dmg: 35, hop: 4 }, andrey: { reach: 10, dmg: 130, hard: 200, stun: 2, pass: 50, path: 0.9, wall: 150, breach: 450 },
+  },
 };
 
+const dec = (n: number) => String(n).replace('.', ',');
+const BL = HERO.blow;
 const K = (id: SkillId, name: string, desc: string, [what, was, now]: [string, string, string], boosts?: Base): Skill => ({ id, name, desc, what, was, now, boosts });
 
 export const CHAMPS: Record<ChampId, Champ> = {
@@ -52,6 +60,11 @@ export const CHAMPS: Record<ChampId, Champ> = {
         K('bread', 'Хлеб для всех', 'Еда добывается на 15% быстрее.', ['Добыча еды', 'обычная', '+15%']),
         K('faith', 'За ней идут люди', 'В начале каждого месяца к замку бесплатно приходят два крестьянина.', ['Крестьяне даром', 'не приходят', `${HERO.faith} каждый месяц`]),
       ] },
+      { name: 'Бой', skills: [
+        K('venom', 'Горькое зелье', 'Влада бросает склянку: все враги в зелёном облаке отравлены и теряют здоровье 8 секунд. Броня от яда не спасает.', ['Новый удар', 'нет', `яд, ${BL.vlada.dps * BL.vlada.sec} урона каждому`]),
+        K('mire', 'Вязкий яд', 'Отравленные враги ходят вдвое медленнее: не догонят и не убегут.', ['Отравленные враги', 'идут как обычно', 'вдвое медленнее']),
+        K('plague', 'Зараза', 'Когда отравленный враг погибает, яд переходит на его соседей.', ['Гибель отравленного', 'яд пропадает', `яд переходит на всех в ${BL.vlada.jump} клетках`]),
+      ] },
     ],
   },
   anton: {
@@ -69,6 +82,11 @@ export const CHAMPS: Record<ChampId, Champ> = {
         K('eyes', 'Кошачий глаз', 'Уголёк и Сажа смотрят по сторонам: Антон видит дальше на 5 клеток.', ['Обзор Антона', 'обычный', `+${HERO.eyes} клеток`]),
         K('rings', 'Кольца дыма', 'Завеса шире и держится 14 секунд.', ['Завеса держится', `${HERO.smoke.sec} секунд`, `${HERO.smoke.long} секунд, и она шире`], 'act'),
         K('lives', 'Семь жизней', 'Погибнув, Антон через 20 секунд сам возвращается в замок, бесплатно.', ['После гибели', 'вернуть за плату', `сам через ${HERO.lives} секунд`]),
+      ] },
+      { name: 'Бой', skills: [
+        K('iron', 'Железный Антон', 'Антон взлетает и падает сверху на врагов: бьёт всех вокруг и сбивает их с толку. Перелетает и стены, а в воздухе его не достать.', ['Новый удар', 'нет', `${BL.anton.dmg} урона в ${dec(BL.anton.r)} клетках`]),
+        K('heavy', 'Тяжёлая посадка', 'Приземляется так, что дрожит земля: удар шире, а враги приходят в себя вдвое дольше.', ['Приземление', `${dec(BL.anton.r)} клетки, враги стоят ${dec(BL.anton.stun)} секунды`, `${dec(BL.anton.wide)} клетки, враги стоят ${BL.anton.daze} секунды`]),
+        K('ember', 'Раскалённые сапоги', 'Враги под ним загораются, а взлетать можно чаще.', ['Взлёт', `раз в ${BL.wait} секунд`, `раз в ${BL.anton.quick} секунд, и враги горят`]),
       ] },
     ],
   },
@@ -88,6 +106,11 @@ export const CHAMPS: Record<ChampId, Champ> = {
         K('friend', 'Верный друг', 'Рядом с ним спокойнее: у бойцов поблизости +2 к броне.', ['Броня бойцов рядом', 'обычная', `+${HERO.friend}`]),
         K('storm', 'Гроза врагов', 'По команде «взять» Торт треплет восьмерых, каждого на 60 урона.', ['Торт треплет', `${HERO.bite.n} врагов по ${HERO.bite.dmg}`, `${HERO.bite.more} врагов по ${HERO.bite.hard}`], 'act'),
       ] },
+      { name: 'Бой', skills: [
+        K('throw', 'Бросок молота', 'Андрей бросает молот во врага или в здание. Молот оглушает и сам возвращается в руку.', ['Новый удар', 'нет', `${BL.andrey.dmg} урона врагу, ${BL.andrey.wall} зданию`]),
+        K('boomer', 'Туда и обратно', 'Молот задевает всех, кто окажется у него на пути, и туда, и обратно.', ['Враги на пути молота', 'целы', `${BL.andrey.pass} урона каждому`]),
+        K('sledge', 'Стенобой', 'Молот бьёт врага в полтора раза сильнее, а здания втрое.', ['Удар молота', `${BL.andrey.dmg} врагу, ${BL.andrey.wall} зданию`, `${BL.andrey.hard} врагу, ${BL.andrey.breach} зданию`]),
+      ] },
     ],
   },
   yaroslava: {
@@ -105,6 +128,11 @@ export const CHAMPS: Record<ChampId, Champ> = {
         K('dawn', 'Ясный свет', 'Ночью она светится, а видит дальше на 3 клетки.', ['Обзор Ярославы', 'обычный', `+${HERO.dawn} клетки и свет ночью`], 'gift'),
         K('noon', 'Полуденный жар', 'Вспышка жжёт вдвое сильнее и достаёт дальше.', ['Вспышка', `${HERO.flash.dmg} урона, ${HERO.flash.r} клеток`, `${HERO.flash.dmg * 2} урона, ${HERO.flash.far} клеток`], 'act'),
         K('sunny', 'Солнечный круг', 'Бойцы рядом с ней бьют сильнее: +3 к урону.', ['Урон бойцов рядом', 'обычный', `+${HERO.sunny}`]),
+      ] },
+      { name: 'Бой', skills: [
+        K('fan', 'Летящие карты', 'Ярослава мечет пять острых карт. Они сами находят врагов рядом с местом, куда она целит.', ['Новый удар', 'нет', `${BL.yaroslava.n} карт по ${BL.yaroslava.dmg} урона`]),
+        K('deck', 'Полная колода', 'За один раз летят девять карт вместо пяти.', ['Карт за бросок', `${BL.yaroslava.n}`, `${BL.yaroslava.more}`]),
+        K('trump', 'Козырь', 'Каждая карта, попав в цель, отскакивает ещё в одного врага рядом.', ['Одна карта ранит', 'одного врага', 'двух врагов']),
       ] },
     ],
   },

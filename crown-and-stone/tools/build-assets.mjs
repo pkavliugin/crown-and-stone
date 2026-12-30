@@ -457,8 +457,8 @@ function vessel(name, hull, cargo, scale, sway) {
     made(bowl(new THREE.LatheGeometry([V(0, -0.03), V(0.055, -0.015), V(0.09, 0.04), V(0.095, 0.1), V(0.082, 0.17), V(0.09, 0.2), V(0.066, 0.2), V(0.06, 0.17)], 12)), '#8a4520'), made(bowl(new THREE.CylinderGeometry(0.064, 0.064, 0.02, 10).translate(0, 0.175, 0)), '#ff8a3a')];
   await humanoid('anton', K + 'ranger.glb', { drop: ['Quiver'], ratio: 0.55, dye: { 1: hue('#3b2c2a', '#140e10'), 5: hue('#a3364a', '#4c1226'), 6: hue('#a3364a', '#4c1226'), 10: hue('#ffffff', '#d5cdc4'), 18: hue('#a3364a', '#4c1226'), 8: 'team', 17: 'team' }, items: [rigid(await weapon(W + 'sword-a', 0.7), 'R', 0, M4(0, 0, 0, 0, 0, 0, 0.95)), ...pipe.map((q) => on(q))], anims: {
     idle: c('Idle_B'), walk: c('Running_A'), attack: c('Melee_1H_Attack_Slice_Diagonal', { hit: 0.45 }), death: c('Death_B', { loop: false, to: 1.6 }) } });
-  // Андрей: русая борода, кожаный фартук, киянка мастера
-  await humanoid('andrey', K + 'engineer.glb', { ratio: 0.55, dye: { 1: hue('#d59a55', '#8a5423'), 9: 'team', 18: 'team', 27: 'team', 26: hue('#d59a55', '#8a5423') }, items: [rigid(await weapon(W + 'hammer-a', 0.8), 'R', 0, M4(0, 0, 0, 0, 0, 0, 1.25))], anims: {
+  // Андрей: русая борода, кожаный фартук, киянка мастера. Киянка видна при tool = 1: брошенная, она исчезает из руки
+  await humanoid('andrey', K + 'engineer.glb', { ratio: 0.55, dye: { 1: hue('#d59a55', '#8a5423'), 9: 'team', 18: 'team', 27: 'team', 26: hue('#d59a55', '#8a5423') }, items: [rigid(await weapon(W + 'hammer-a', 0.8), 'R', 1, M4(0, 0, 0, 0, 0, 0, 1.25))], anims: {
     idle: c('Idle_A'), walk: c('Running_A'), attack: c('Melee_1H_Attack_Chop', { hit: 0.45 }), death: c('Death_A', { loop: false }) } });
   // Ярослава: золотые волосы, венец из лучей, посох-солнце
   const rays = [on(made(new THREE.TorusGeometry(0.62, 0.035, 6, 28).translate(0, 1.72, -0.42), GOLD))]; for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.283, L = i % 2 ? 0.2 : 0.34; rays.push(on(made(new THREE.ConeGeometry(0.055, L, 4).translate(0, 0.66 + L / 2, 0).rotateZ(a).translate(0, 1.72, -0.42), i % 2 ? '#ffdf86' : GOLD))); }

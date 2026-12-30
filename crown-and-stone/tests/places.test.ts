@@ -49,6 +49,10 @@ describe('пещеры', () => {
     const w = make(), c = cave(w, 'gang'), us = squad(w, 'swordsman', c.q, 3); go(w, us, c.q.id); run(w, 30, () => c.phase === 'fight'); run(w, 2); w.places!.retreat(c); expect(c.in).toHaveLength(0); expect(c.phase).toBe('closed'); expect(w.units.filter((u) => us.includes(u)).length).toBeGreaterThan(0);
     const one = squad(w, 'archer', c.q, 1); one[0].hp = 5; for (const u of us) if (!u.dead) w.kill(u); const lost = w.players[0].stats.lost; go(w, one, c.q.id); run(w, 60, () => one[0].dead && c.phase === 'closed'); expect(one[0].hp).toBe(0); expect(w.players[0].stats.lost).toBe(lost + 1); expect(c.phase).toBe('closed'); run(w, 5); expect(w.units.includes(one[0])).toBe(false);
   });
+  it('из пещеры герой не бьёт боевым навыком, а после выхода снова может', () => {
+    const w = make({ champ: { id: 'anton', xp: 0, bonus: 9, skills: ['iron'] } }), h = w.units.find((u) => u.type === 'anton')!, c = cave(w, 'gang'), us = squad(w, 'swordsman', c.q, 3), s = w.nearestFree(c.q.x, c.q.z + 5, 0)!; h.x = h.px = s.x; h.z = h.pz = s.z; go(w, [h, ...us], c.q.id); run(w, 30, () => c.phase === 'fight');
+    expect(c.in).toContain(h); expect(w.blows.use(h, h.x + 4, h.z + 4)).not.toBeNull(); expect(w.blows.leaps).toHaveLength(0); w.places!.retreat(c); expect(w.unit(h.id)).toBe(h); expect(w.blows.whyNot(h)).toBeNull();
+  });
   it('крестьяне без оружия и осадные машины внутрь не идут', () => { const w = make(), c = cave(w, 'gang'), us = [...squad(w, 'worker', c.q, 1), ...squad(w, 'catapult', c.q, 1, 6)]; go(w, us, c.q.id); run(w, 12); expect(c.in).toHaveLength(0); expect(us.every((u) => !u.dead)).toBe(true); });
   it('в «Мире» в пещерах только сокровища, туда могут зайти и крестьяне', () => { const w = make({ peace: 3 }); expect(w.places!.caves.every((c) => c.kind === 'hoard')).toBe(true); const c = w.places!.caves[0], us = squad(w, 'worker', c.q, 2); go(w, us, c.q.id); run(w, 30, () => c.phase === 'done'); expect(c.phase).toBe('done'); expect(us.every((u) => !u.dead)).toBe(true); });
 });
