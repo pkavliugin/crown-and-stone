@@ -3,5 +3,17 @@
  "<h1>Энциклопедия</h1>": "<h1>Encyclopedia</h1>",
  "<div class=\"later{0}\"><h3>Что было дальше</h3><p>{1}</p></div>": "<div class=\"later{0}\"><h3>What Happened Next</h3><p>{1}</p></div>",
  "Узнаете после миссии {0}.": "You will find out after the mission {0}.",
- "<h2>{0}</h2><p class=\"motto\">{1}</p><dl>{2}</dl><div class=\"tell\">{3}</div><div class=\"kin\"><h3>Связаны</h3>{4}</div>": "<h2>{0}</h2><p class=\"motto\">{1}</p><dl>{2}</dl><div class=\"tell\">{3}</div><div class=\"kin\"><h3>Connected</h3>{4}</div>"
+ "<div class=\"who\"><h2>{0} {1}</h2></div><p class=\"motto\">{2}</p><div class=\"life\"><dl>{3}</dl><div class=\"tell\">{4}<p class=\"cry\">«{5}»</p></div></div><ol>{6}</ol>": "<div class=\"who\"><h2>{0} {1}</h2></div><p class=\"motto\">{2}</p><div class=\"life\"><dl>{3}</dl><div class=\"tell\">{4}<p class=\"cry\">“{5}”</p></div></div><ol>{6}</ol>",
+ "Персонажи": "Characters",
+ "е": "e",
+ "Поиск": "Search",
+ "Поиск по энциклопедии": "Search the encyclopedia",
+ "Статьи": "Articles",
+ "Сценка энциклопедии недоступна": "The encyclopedia scene is unavailable",
+ "<p class=\"cry\">«{0}»</p>": "<p class=\"cry\">“{0}”</p>",
+ "<div class=\"tips\"><h3>Советы</h3><ul>{0}</ul></div>": "<div class=\"tips\"><h3>Tips</h3><ul>{0}</ul></div>",
+ "Ничего не нашлось. Попробуйте другое слово.": "Nothing found. Try another word.",
+ "Уровень": "Level",
+ "Читайте ещё": "Read more",
+ "Связаны": "Related"
 }

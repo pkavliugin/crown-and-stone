@@ -5,7 +5,7 @@ import path from 'node:path';
 import { parseAst } from 'vite';
 
 const ROOT = path.resolve(import.meta.dirname, '..'), SRC = path.join(ROOT, 'src'), EN = path.join(SRC, 'i18n/en');
-const RUS = /[А-Яа-яЁё]/, SHADER = /#include|gl_Position|gl_FragColor|\bvec3 /;
+const RUS = /[А-Яа-яЁё«»]/, SHADER = /#include|gl_Position|gl_FragColor|\bvec3 /;
 /** Файлы без текстов для игрока. */
 const SKIP = /^(dev\.ts|i18n\/)/;
 

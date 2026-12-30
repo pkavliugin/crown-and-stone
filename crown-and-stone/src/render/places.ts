@@ -59,7 +59,7 @@ export class PlaceViews {
   private shown(q: ResNode) { return q.seen || this.d.w.reveal; }
   private put(b: Batch, x: number, y: number, z: number, r: number, s: number, c: readonly number[], a: number) { b.add(M.compose(P.set(x, y, z), Q.setFromEuler(E.set(0, r, 0)), S.setScalar(s)), c[0], c[1], c[2], a); }
   update(dt: number) {
-    const { w, fx, h, inView, rock } = this.d, p = w.places; if (!p) return; this.t += dt; const T = this.t, all = [this.rock, this.inner, this.keg, this.bangB, this.arrowB]; for (const b of all) b.begin(); const one = [1, 1, 1];
+    const { w, fx, h, inView, rock } = this.d, p = w.places; if (!p) return; for (const [id, g] of this.halls) if (!w.byId.has(id)) { this.d.scene.remove(g); this.halls.delete(id); } this.t += dt; const T = this.t, all = [this.rock, this.inner, this.keg, this.bangB, this.arrowB]; for (const b of all) b.begin(); const one = [1, 1, 1];
     for (const q of w.nodes) {
       if (!isPlace(q.type) || q.dead) continue; const see = this.shown(q); if (q.type === 'inn' || q.type === 'keep') { let g = this.halls.get(q.id); if (see && !g) { g = this.hall(q.type); g.position.set(q.x, h(q.x, q.z) + 0.02, q.z); this.d.scene.add(g); this.halls.set(q.id, g); } if (g) g.visible = see && inView(q.x, q.z, 4); }
       if (!see || !inView(q.x, q.z, 3)) continue; const y = h(q.x, q.z), lit = w.isVisible(q.x, q.z);

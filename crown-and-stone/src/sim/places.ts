@@ -1,4 +1,5 @@
 // Места свободной игры: бочонки пива, пещеры, таверны и вольные замки с заданиями. Ими пользуется только человек. Числа правятся здесь.
+import { EN } from '../i18n';
 import { NodeId, Res, UnitId } from './defs';
 import type { BeastId } from './beasts';
 import { XP, isChamp } from './heroes';
@@ -39,7 +40,7 @@ const TITANS: Record<string, [BeastId, string][]> = { summer: [['bear', 'мед�
 const PACKS: Record<string, BeastId[]> = { summer: ['wolf', 'bear', 'boar'], autumn: ['wolf', 'boar', 'bear'], winter: ['wolf', 'wolverine', 'bear'], desert: ['wolverine', 'boar', 'wolf'] };
 const RES_OF: Record<Res, string> = { wood: 'дерева', food: 'еды', stone: 'камня', gold: 'золота' };
 const LEVEL = { novice: 0, easy: 1, normal: 2, hard: 3 };
-const many = (n: number, a: string, b: string, c: string) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? a : n % 10 > 1 && n % 10 < 5 && (n % 100 < 10 || n % 100 > 20) ? b : c}`;
+const many = (n: number, a: string, b: string, c: string) => `${n} ${(EN ? n === 1 : n % 10 === 1 && n % 100 !== 11) ? a : n % 10 > 1 && n % 10 < 5 && (n % 100 < 10 || n % 100 > 20) ? b : c}`;
 const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.z - b.z);
 /** Во что обходится выпитое: множитель удара. */
 export const tipsy = (u: Unit, time: number) => (u.drunk > time ? BEER.atk : 1);

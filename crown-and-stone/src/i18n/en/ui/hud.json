@@ -235,5 +235,7 @@
  "колодец или рынок": "a well or market",
  "Уютный дом: +{0} места и +1 к настроению.": "A cosy house: +{0} places and +1 mood.",
  "Когда всё это есть рядом, дом станет уютным: больше мест и выше настроение.": "With all of this nearby the house becomes cosy: more places and a better mood.",
- "<h3><span>{0}</span><button aria-label=\"Скрыть задания\" title=\"Скрыть задания\">✕</button></h3><div>{1}</div><div class=\"rw\">Награда: {2}</div>": "<h3><span>{0}</span><button aria-label=\"Hide goals\" title=\"Hide goals\">✕</button></h3><div>{1}</div><div class=\"rw\">Reward: {2}</div>"
+ "<h3><span>{0}</span><button aria-label=\"Скрыть задания\" title=\"Скрыть задания\">✕</button></h3><div>{1}</div><div class=\"rw\">Награда: {2}</div>": "<h3><span>{0}</span><button aria-label=\"Hide goals\" title=\"Hide goals\">✕</button></h3><div>{1}</div><div class=\"rw\">Reward: {2}</div>",
+ "«{0}»": "“{0}”",
+ "<button class=\"help\" data-help=\"{0}\" title=\"Подробнее в энциклопедии\" aria-label=\"Подробнее в энциклопедии\">?</button>": "<button class=\"help\" data-help=\"{0}\" title=\"More in the encyclopedia\" aria-label=\"More in the encyclopedia\">?</button>"
 }
