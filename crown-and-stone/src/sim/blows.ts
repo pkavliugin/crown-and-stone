@@ -62,7 +62,7 @@ export class Blows {
   private land(l: Leap) {
     const w = this.w, u = l.u, r = this.radius(u), hard = this.knows(u, 'heavy'), hot = this.knows(u, 'ember'); w.events.push({ t: 'blow', u, k: 'land', x: u.x, z: u.z, r });
     for (const q of this.foes(u, u.x, u.z, r)) {
-      if (q.def.naval) continue; q.stun = Math.max(q.stun, w.time + (hard ? B.anton.daze : B.anton.stun)); if (hot) { q.burn = Math.max(q.burn, w.time + B.anton.burn); q.burnBy = u.owner; }
+      if (q.def.naval) continue; q.stun = Math.max(q.stun, w.time + (hard ? B.anton.daze : B.anton.stun)); if (hot) w.ignite(q, B.anton.burn, u.owner);
       const d = Math.hypot(q.x - u.x, q.z - u.z) || 1; if (q.def.cls !== 'siege') w.shift(q, ((q.x - u.x) / d) * 0.7, ((q.z - u.z) / d) * 0.7); w.hurt(q, B.anton.dmg * this.grow(u) - w.armorOf(q, false), u.owner, u.id);
     }
     for (const b of this.walls(u, u.x, u.z, r * 0.6)) w.damageB(b, B.anton.wall, u.owner);
