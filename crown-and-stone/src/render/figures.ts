@@ -38,7 +38,7 @@ export class Figures {
     this.scene.add(sun, fill, new THREE.HemisphereLight(0xcfe0ff, 0x7a6a50, 1.7), this.spot, this.spot.target); const beasts = beastModels(assets);
     for (const id of CHAMP_IDS) {
       const c = CAST[id], { g, rim, glow } = pedestal(c.r), add = (model: UnitModel, x: number, z: number, dir: number, tool: number, scale: number, shift: number): Body => { const batch = new UnitBatch(model, 1, scale); this.scene.add(batch.mesh); return { model, batch, x, z, dir, tool, shift }; };
-      this.scene.add(g); this.men.push({ id, base: g, rim, glow, k: 0, bodies: [add(assets.units.get(id)!, 0, c.pets.length ? -0.1 : 0, c.dir, 0, CHAMP_SCALE, c.x + 3), ...c.pets.map(([k, x, z, d], i) => add(beasts.get(k)!, x, z, d, TAMED, 1, i * 1.3))] });
+      this.scene.add(g); this.men.push({ id, base: g, rim, glow, k: 0, bodies: [add(assets.units.get(id)!, 0, c.pets.length ? -0.1 : 0, c.dir, id === 'andrey' ? 1 : 0, CHAMP_SCALE, c.x + 3), ...c.pets.map(([k, x, z, d], i) => add(beasts.get(k)!, x, z, d, TAMED, 1, i * 1.3))] });
     }
   }
   /** Кого выбрали. Пустая строка: играют без героя, все стоят в ряду. */

@@ -11,7 +11,7 @@ const hero = (w: World) => w.units.find((u) => u.def.champ)!;
 const to = (w: World, day: number) => { for (let i = 0; i < 8 && (!i || w.weekday !== day); i++) { if (w.weekday === day) return; w.time += DAY; w.tick(); } };
 
 describe('опыт и навыки', () => {
-  it('у каждого героя две ветки по три навыка, и ни один не повторяется', () => { const all = CHAMP_IDS.flatMap((c) => CHAMPS[c].branches.flatMap((b) => b.skills.map((q) => q.id))); expect(all).toHaveLength(24); expect(new Set(all).size).toBe(24); });
+  it('у каждого героя три ветки по три навыка, и ни один не повторяется', () => { const all = CHAMP_IDS.flatMap((c) => CHAMPS[c].branches.flatMap((b) => b.skills.map((q) => q.id))); expect(all).toHaveLength(36); expect(new Set(all).size).toBe(36); });
   it('уровень даёт очко, ветка учится по порядку', () => {
     const s = newChamp('vlada'); expect([levelOf(s), pointsOf(s), canLearn(s, 'herbs')]).toEqual([1, 0, false]); expect(addXp(s, LEVEL_XP[2])).toBe(2); expect(pointsOf(s)).toBe(2);
     expect(learnSkill(s, 'hope')).toBe(false); expect(learnSkill(s, 'herbs')).toBe(true); expect(learnSkill(s, 'hope')).toBe(true); expect(learnSkill(s, 'fame')).toBe(false); expect(canLearn(s, 'friday')).toBe(false);
