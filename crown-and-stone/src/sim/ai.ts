@@ -106,8 +106,13 @@ export class Ai {
   }
   /** Улучшать здания, когда есть лишнее: сначала то, что ускоряет войско и добычу. Не больше одного за раз. */
   private improve() {
-    const w = this.w, me = w.players[this.p]; for (const b of w.buildings) if (b.owner === this.p) { const l = w.pathsOf(b); if (l.length) w.choose(b, w.rng.pick(l).id); } if (me.age < 2 || w.time < 420 || this.saving() || (this.threat && w.time - this.threat.at < 15)) return; if (w.buildings.some((b) => b.owner === this.p && b.up)) return;
+    const w = this.w, me = w.players[this.p]; for (const b of w.buildings) if (b.owner === this.p) { const l = w.pathsOf(b); if (l.length) w.choose(b, w.rng.pick(l).id); } if (me.age < 2 || w.time < 420 || this.saving() || (this.threat && w.time - this.threat.at < 15)) return; if (w.buildings.some((b) => b.owner === this.p && b.up)) return; if (this.equip()) return;
     const spare = this.goal ? 300 : 120; for (const t of ['barracks', 'stables', 'archery', 'tower', 'mine', 'lumbermill', 'windmill', 'market', 'castle', 'nomads', 'port', 'shipyard', 'granary', 'workshop', 'blacksmith', 'academy', 'farm', 'pigsty', 'orchard', 'sheepfold', 'tavern', 'fountain', 'masters', 'column', 'house'] as BuildingId[]) for (const b of this.mine(t, true)) { const u = w.upgradeOf(b); if (!u || w.whyNotUpgrade(b)) continue; if (Object.entries(u.cost).every(([r, k]) => me.res[r as Res] >= k + spare)) { w.upgrade(b); return; } }
+  }
+  /** Вооружить башню, если есть запас. В миссиях и на лёгком уровне соперник обходится стрелами. */
+  private equip(): boolean {
+    const w = this.w, me = w.players[this.p]; if (w.mission || w.opt.difficulty === 'novice') return false; const spare = this.goal ? 500 : 250; const b = this.mine('tower', true).find((q) => !q.arm && !q.up); if (!b) return false;
+    const l = w.armsOf(b).filter((id) => !w.whyNotArm(b, id) && Object.entries(w.armCost(this.p, id)).every(([r, n]) => me.res[r as Res] >= n + spare)); return l.length > 0 && w.fit(b, w.rng.pick(l));
   }
   private saving() { const me = this.w.players[this.p]; const next = me.age === 1 ? 'age2' : 'age3'; return !this.w.locked(this.p, next) && ((me.age === 1 && me.pop >= 16) || (me.age === 2 && me.pop >= 34)); }
   private train(nw: number, castle: Building) {
