@@ -275,7 +275,8 @@ h1, h2, h3 { font-family: var(--title); font-weight: 400; color: var(--text); } 
 .menu .pick small { font: 400 17px/1.25 var(--text-font); margin-top: 3px; }
 .gfx { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; color: #dbe2f2; text-shadow: 0 1px 4px #000c; }
 .gfx .seg { text-shadow: none; }
-.gfx .lang { display: flex; align-items: center; gap: 12px; } .gfx .seg { margin-right: 10px; }
+.gfx .lang { display: flex; align-items: center; gap: 12px; }
+@media (min-width: 721px) { .gfx .lang { position: relative; margin-left: 30px; padding-left: 42px; } .gfx .lang::before { content: ''; position: absolute; left: 0; top: -2px; bottom: -2px; width: 2px; background: linear-gradient(#d99f4500, #ffe3a0 50%, #d99f4500); } }
 .menu .hold { position: absolute; right: 20px; bottom: 18px; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; background: #07101ab8; color: #f6ead0; }
 .menu .hold[hidden] { display: none; }
 .menu .hold:hover { background: #07101a; }
