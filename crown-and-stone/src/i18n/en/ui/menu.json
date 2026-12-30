@@ -26,5 +26,7 @@
  "Режим": "Mode",
  "Мир с испытаниями: караваны и союзы, но бывают набеги разбойников, хищники, снегопады, неурожай и пожары. Пригодятся стража, башни и колодец.": "Peace with trials: caravans and alliances, but also bandit raids, predators, snowfalls, crop failures and fires. Guards, towers and a well will come in handy.",
  "Спокойный мир без врагов и сражений. Растите город, водите караваны в вольные города и заключите союз с каждым.": "A calm world without enemies or battles. Grow your city, send caravans to free towns and form an alliance with each.",
- "{0}<span>Энциклопедия<small>Здания, войско, находки и советы</small></span>": "{0}<span>Encyclopedia<small>Buildings, troops, finds and tips</small></span>"
+ "{0}<span>Энциклопедия<small>Здания, войско, находки и советы</small></span>": "{0}<span>Encyclopedia<small>Buildings, troops, finds and tips</small></span>",
+ "{0}<span>Продолжить<small>{1}, {2}</small></span>": "{0}<span>Continue<small>{1}, {2}</small></span>",
+ "Все сохранения": "All saves"
 }

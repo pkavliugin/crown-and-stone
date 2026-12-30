@@ -119,6 +119,8 @@ export class View {
   focus(x: number, z: number, snap = false) { this.gx = x; this.gz = z; this.clampCam(); if (snap) { this.tx = this.gx; this.tz = this.gz; this.dist = this.gd; } }
   /** Камера сценки в энциклопедии: ближе и под своим углом. */
   look(x: number, z: number, d: number, yaw: number, snap: boolean) { this.gx = x; this.gz = z; this.gd = d; this.yaw = yaw; if (snap) { this.tx = x; this.tz = z; this.dist = d; } }
+  /** Где сейчас камера, в том порядке, в каком её принимает look. */
+  get eye(): [number, number, number, number] { return [this.gx, this.gz, this.gd, this.yaw]; }
   private clampCam() { const n = this.w.n; this.gx = Math.max(6, Math.min(n - 6, this.gx)); this.gz = Math.max(6, Math.min(n - 4, this.gz)); }
   private updateCam(dt: number) {
     const k = 1 - Math.exp(-dt * 12); this.tx += (this.gx - this.tx) * k; this.tz += (this.gz - this.tz) * k; this.dist += (this.gd - this.dist) * k; const t = (this.dist - 11) / 33, pitch = 0.7 + 0.3 * Math.min(1, t * 1.6); const h = Math.max(0, this.terrain.h(this.tx, this.tz)) * 0.6; const y = h + Math.sin(pitch) * this.dist, b = Math.cos(pitch) * this.dist; this.shake *= Math.exp(-dt * 5); const j = this.shake * 0.12;

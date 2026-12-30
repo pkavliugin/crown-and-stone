@@ -5,8 +5,13 @@ import './ui/codex.css';
 import { Sound } from './audio';
 import { Game } from './game';
 import { Assets, assetUrl } from './render/assets';
+import { suggestQuality } from './gpu';
+import { store } from './store';
 import { showCampaign } from './ui/campaign';
 import { Choice, el, showMenu } from './ui/menu';
+import { SaveData, SaveInfo, loadGame } from './saves';
+import { restore } from './sim/save';
+import { saveTitle } from './ui/saves';
 
 const BASE = 'assets/'; const ui = document.getElementById('ui')!; let canvas = document.getElementById('view') as HTMLCanvasElement; const sound = new Sound(); let assets: Promise<Assets> | null = null; let progress = 0;
 if (!document.getElementById('pack-bin')) for (const [k, f] of [['--hero', 'hero.jpg'], ['--hero-tall', 'hero-tall.jpg'], ['--realm', 'realm.jpg'], ['--champs', 'champs.jpg'], ...['vlada', 'anton', 'andrey', 'yaroslava', 'night'].map((b) => [`--tale-${b}`, `tale-${b}.jpg`]), ...['summer', 'autumn', 'winter', 'desert', 'sea', 'isles'].map((b) => [`--land-${b}`, `land-${b}.jpg`])]) document.documentElement.style.setProperty(k, `url("${new URL(assetUrl(BASE, f), location.href).href}")`);
@@ -17,17 +22,25 @@ function fail(e: unknown, l: HTMLElement) {
   console.error(e); const text = /webgl|context/i.test(String(e)) ? 'Браузер не смог включить 3D-графику (WebGL 2). Обновите браузер или включите аппаратное ускорение в его настройках. Если оно включено, выберите в меню графику «Простая».' : 'Не получилось запустить игру. Попробуйте снова или выберите в меню графику «Простая».';
   l.innerHTML = `<h2>Игра не запустилась</h2><p style="max-width:44ch">${text}</p><p style="max-width:44ch;opacity:.6;user-select:text"></p>`; l.lastElementChild!.textContent = String(e).slice(0, 200); const b = el('button', 'btn', 'В меню'); b.onclick = () => { l.remove(); menu(); }; l.append(b); if (!l.isConnected) ui.append(l);
 }
-async function play(c: Choice) {
+/** Сохранение не открылось: объясняем и предлагаем, что можно сделать. Само сохранение не трогаем. */
+function stale(s: SaveInfo, c: Choice | null, broken: boolean, l: HTMLElement) {
+  l.innerHTML = `<h2>${saveTitle(s).name}</h2><p style="max-width:44ch">${broken ? 'Не получилось прочитать это сохранение.' : s.mission ? 'С тех пор эта миссия в игре изменилась, и продолжить её с этого места нельзя. Пройденные миссии и герои на месте.' : 'Это сохранение сделано в прежней версии игры, и новая его не понимает.'}</p>`;
+  if (c && s.mission) { const b = el('button', 'btn go', 'Начать миссию заново'); b.onclick = () => { l.remove(); void play(c); }; l.append(b); } const b = el('button', 'btn', 'В меню'); b.onclick = () => { l.remove(); menu(); }; l.append(b);
+}
+async function play(c: Choice | null, save?: SaveInfo) {
   sound.unlock(); const l = el('div', 'load', `<h1>Корона и Камень</h1><div class="hp pr"><i style="width:0"></i></div><p>Возводим мир…</p>`); ui.append(l); const bar = l.querySelector('i')!; const t = setInterval(() => (bar.style.width = progress * 90 + '%'), 80);
   try {
     const a = await load(); bar.style.width = '95%'; await new Promise((r) => setTimeout(r, 60)); const fresh = document.createElement('canvas'); fresh.id = 'view'; canvas.replaceWith(fresh); canvas = fresh;
-    const g = new Game(a, canvas, ui, c, sound, (to) => {
+    let data: SaveData | undefined, w; if (save) { try { data = await loadGame(save.id); } catch (e) { console.error(e); } if (!data) { stale(save, null, true, l); return; } c = { ...(data.world.opt as Choice), quality: quality() }; try { w = restore(data.world); } catch (e) { console.warn(e); stale(save, c, false, l); return; } } if (!c) return; const at = c;
+    const g = new Game(a, canvas, ui, at, sound, (to, back) => {
       g.destroy();
-      if (to === 'again') void play(c.mission ? c : { ...c, seed: c.seed + 1 }); else if (to === 'menu') menu(); else campaign(c.mission?.id, to === 'next');
-    }); if (import.meta.env.DEV || location.hash === '#debug') Object.assign(window, { g }); g.onCrash = (e) => { try { g.destroy(); } catch { /* уже разрушена */ } fail(e, el('div', 'load')); }; l.remove(); if (location.hash !== '#still') g.start();
+      if (to === 'again') void play(at.mission ? at : { ...at, seed: at.seed + 1 }); else if (to === 'load' && back) void play(null, back); else if (to === 'menu') menu(); else campaign(at.mission?.id, to === 'next');
+    }, save && data && w ? { party: save.party, world: w, desk: data.desk } : undefined); if (import.meta.env.DEV || location.hash === '#debug') Object.assign(window, { g }); g.onCrash = (e) => { try { g.destroy(); } catch { /* уже разрушена */ } fail(e, el('div', 'load')); }; l.remove(); if (location.hash !== '#still') g.start();
   } catch (e) { fail(e, l); } finally { clearInterval(t); }
 }
+/** Графика берётся из меню, а не из сохранения: его могли сделать при другой настройке. */
+const quality = () => { try { return (JSON.parse(store.get('cs-opt2') ?? '{}') as Partial<Choice>).quality ?? suggestQuality(); } catch { return suggestQuality(); } };
 const click = () => { sound.unlock(); sound.play('click'); };
 function campaign(from?: string, next = false) { showCampaign(ui, (c) => void play(c), menu, click, load, from, next); }
-function menu() { const ready = load(); ready.catch(() => {}); showMenu(ui, (c) => void play(c), click, () => campaign(), ready); }
+function menu() { const ready = load(); ready.catch(() => {}); showMenu(ui, (c) => void play(c), click, () => campaign(), ready, (s) => void play(null, s)); }
 const q = new URLSearchParams(location.search); if (import.meta.env.DEV && q.has('dev')) void import('./dev').then((m) => m.dev(canvas, BASE, q)); else menu();

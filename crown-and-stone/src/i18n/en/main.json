@@ -3,5 +3,9 @@
  "Не получилось запустить игру. Попробуйте снова или выберите в меню графику «Простая».": "The game could not start. Try again or choose “Low” graphics in the menu.",
  "<h2>Игра не запустилась</h2><p style=\"max-width:44ch\">{0}</p><p style=\"max-width:44ch;opacity:.6;user-select:text\"></p>": "<h2>The Game Did Not Start</h2><p style=\"max-width:44ch\">{0}</p><p style=\"max-width:44ch;opacity:.6;user-select:text\"></p>",
  "В меню": "To Menu",
- "<h1>Корона и Камень</h1><div class=\"hp pr\"><i style=\"width:0\"></i></div><p>Возводим мир…</p>": "<h1>Crown and Stone</h1><div class=\"hp pr\"><i style=\"width:0\"></i></div><p>Raising the world…</p>"
+ "<h1>Корона и Камень</h1><div class=\"hp pr\"><i style=\"width:0\"></i></div><p>Возводим мир…</p>": "<h1>Crown and Stone</h1><div class=\"hp pr\"><i style=\"width:0\"></i></div><p>Raising the world…</p>",
+ "Не получилось прочитать это сохранение.": "This save could not be read.",
+ "С тех пор эта миссия в игре изменилась, и продолжить её с этого места нельзя. Пройденные миссии и герои на месте.": "This mission has changed since then, so it cannot be continued from this point. Your completed missions and heroes are safe.",
+ "Это сохранение сделано в прежней версии игры, и новая его не понимает.": "This save was made in an earlier version of the game, and the new one cannot read it.",
+ "Начать миссию заново": "Restart Mission"
 }

@@ -272,6 +272,9 @@ h1, h2, h3 { font-family: var(--title); font-weight: 400; color: var(--text); } 
 .menu .pick { display: grid; gap: 16px; width: min(500px, calc(100% - 28px)); margin: clamp(14px, 3vh, 34px) 14px clamp(12px, 2.4vh, 24px); }
 .menu .pick .btn { display: flex; align-items: center; gap: 17px; text-align: left; font: 400 27px/1.1 var(--title); padding: 13px 32px 16px 44px; --k: 18px; }
 .menu .pick .btn > svg { width: 38px; height: 38px; flex: none; fill: currentColor; }
+.menu .past { display: flex; gap: 12px; } .menu .past .btn:first-child { flex: 1; min-width: 0; } .menu .past .more { flex: none; gap: 9px; padding-inline: 24px; --k: 14px; }
+.saves { display: grid; gap: 12px; } .save { display: flex; align-items: center; gap: 12px; } .save .btn { flex: 1; min-width: 0; text-align: left; padding: 9px 30px 12px 36px; } .save .btn b { font-weight: 400; } .save .btn small { margin-top: 1px; }
+.save .cut { min-width: 40px; height: 40px; display: grid; place-items: center; border-radius: 8px; color: var(--dim); font-size: 14px; } .save .cut:hover, .save .cut.sure { color: #fff; background: #d8412b99; } .save .cut.sure { padding: 0 10px; } .save .cut svg { width: 16px; height: 16px; fill: currentColor; }
 .menu .pick small { font: 400 17px/1.25 var(--text-font); margin-top: 3px; }
 .gfx { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; color: #dbe2f2; text-shadow: 0 1px 4px #000c; }
 .gfx .seg { text-shadow: none; }

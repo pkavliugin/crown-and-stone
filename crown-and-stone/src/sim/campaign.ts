@@ -352,7 +352,7 @@ function lastConvoy(m: Mission): Script {
   m.say('ostromir', 'Люди Рогволда рыщут по озёрам. С вами только этот отряд, пополнения не будет. В первой повозке архив короля, берегите его.', { x: home.x, z: home.z });
   m.say('elder', 'На двух хуторах ждут беженцы, у каждого по повозке. Заберите их и ведите всех к нашей заставе.', { x: goal.x, z: goal.z }); m.say('ostromir', 'Через остров короче, но там сильная стража. У часовен на хуторах раненые быстро встают на ноги.', { x: mid, z: mid });
   /** Погоня выходит оттуда, где игрок её не видит. */
-  let fix: (() => void) | null = null; const chase = (s: { x: number; z: number }, us: UnitId[]) => { const at = m.hidden(s, [home, west, north, { x: mid, z: 14 }, { x: mid, z: w.n - 14 }]); if (at) m.raid(m.squad(1, us, at.x, at.z)); return at; };
+  let lame: { u: Unit; def: Unit['def'] } | null = null; /* повозка без колеса и какой она была */ const chase = (s: { x: number; z: number }, us: UnitId[]) => { const at = m.hidden(s, [home, west, north, { x: mid, z: 14 }, { x: mid, z: w.n - 14 }]); if (at) m.raid(m.squad(1, us, at.x, at.z)); return at; };
   return {
     update() {
       if (stand) {
@@ -360,8 +360,8 @@ function lastConvoy(m: Mission): Script {
         if (w.time >= wave && left > 30) { wave = w.time + 42; const k = m.force, n = 3 + waves++ * 0.7, at = m.hidden(goal, [home, west, north, { x: mid, z: 14 }, { x: 14, z: mid }]) ?? west; m.raid(m.squad(1, [...many('spearman', n * 0.7 * k), ...many('archer', n * 0.4 * k), ...many('cavalry', (n - 3) * 0.4 * k)], at.x, at.z), undefined, church); if (waves > 1) w.events.push({ t: 'attacked', x: goal.x, z: goal.z, owner: 0 }); }
         if (left <= 0) { m.done('gate'); m.win(); } return;
       }
-      if (!wheel && m.isDone('west') && m.isDone('north')) { const u = [...known][0]; if (u) { wheel = w.time + 60; const d = u.def; u.def = { ...d, name: 'Повозка без колеса', speed: 0.01 }; wheel = w.time + 60; m.say('elder', 'Колесо отлетело! Дайте минуту, поставим запасное. Прикройте нас.', u); chase(u, [...many('spearman', 3 * m.force + 1), ...many('cavalry', 2 * m.force)]); fix = () => { u.def = d; m.say('elder', 'Готово, колесо на месте. Поехали!', u); }; } }
-      if (fix && w.time >= wheel) { fix(); fix = null; }
+      if (!wheel && m.isDone('west') && m.isDone('north')) { const u = [...known][0]; if (u) { wheel = w.time + 60; const d = u.def; u.def = { ...d, name: 'Повозка без колеса', speed: 0.01 }; wheel = w.time + 60; m.say('elder', 'Колесо отлетело! Дайте минуту, поставим запасное. Прикройте нас.', u); chase(u, [...many('spearman', 3 * m.force + 1), ...many('cavalry', 2 * m.force)]); lame = { u, def: d }; } }
+      if (lame && w.time >= wheel) { lame.u.def = lame.def; m.say('elder', 'Готово, колесо на месте. Поехали!', lame.u); lame = null; }
       for (const v of villages) {
         const g = m.get(v.id)!; if (v.load <= 0 || !m.units((u) => Math.hypot(u.x - v.x, u.z - v.z) < 10).length) continue;
         if (!v.called) { v.called = true; m.say('elder', `${v.name}: дайте нам минуту собрать скарб. Только не уходите, за дорогой следят!`, v); chase(v, many('spearman', 3 * m.force + 1)); }
