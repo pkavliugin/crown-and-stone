@@ -19,6 +19,7 @@ import { FLARE, Flare, GLOW, GLOW_LEVEL, FIRE_LEVEL, LANTERNS, Lamp, NIGHT_BLUR,
 import { CARAVAN, Peace } from './peace';
 import { Trials } from './trials';
 import { BEER, PlaceNews, Places, isPlace, tipsy } from './places';
+import { CLEAR, Clearing, crewOf, isMarked, marked } from './clearing';
 import { COZY, Comfort, HOMES, ROAD, buryRoad, comfort, cosy, shopCoin } from './roads';
 import { Line, Mission, MissionStart, missionDef } from './campaign';
 
@@ -39,7 +40,7 @@ export const TUNABLE = (b: Building) => { const d = b.def; return b.type !== 'ca
 export type Order =
   | { t: 'move'; x: number; z: number } | { t: 'amove'; x: number; z: number } | { t: 'attack'; id: number }
   | { t: 'gather'; id: number } | { t: 'build'; id: number; /** Починка: чинить ли потом соседние здания и к какому делу вернуться. */ fix?: { all: boolean; back: Order | null } } | { t: 'return' }
-  /** Приручить зверя; отвести своего зверя жить на звериный двор. */ | { t: 'tame'; id: number } | { t: 'pen'; id: number } | /** Самому обходить неизведанное. */ { t: 'scout' } | /** Крестьянину добыть животное и разделать тушу. */ { t: 'hunt'; id: number } | /** Зайти в пещеру, таверну или замок, выпить пива. */ { t: 'visit'; id: number }
+  /** Приручить зверя; отвести своего зверя жить на звериный двор. */ | { t: 'tame'; id: number } | { t: 'pen'; id: number } | /** Самому обходить неизведанное. */ { t: 'scout' } | /** Расчищать место: валить отмеченные деревья. id 0 выбрать дерево, skip к этим не подойти, back дело после расчистки. */ { t: 'clear'; id: number; skip: number[]; back: Order | null } | /** Крестьянину добыть животное и разделать тушу. */ { t: 'hunt'; id: number } | /** Зайти в пещеру, таверну или замок, выпить пива. */ { t: 'visit'; id: number }
   /** Сесть на транспорт, который подойдёт к точке берега (x, z). */ | { t: 'board'; id: number; x: number; z: number }
   /** Караван: ходить в вольный город и обратно. */ | { t: 'haul' }
   /** Транспорт: встать у берега и ждать пассажиров до времени until; подойти к берегу и высадить всех, а потом послать их к точке. */ | { t: 'pick'; x: number; z: number; until: number } | { t: 'land'; x: number; z: number; attack: boolean; out: Unit[]; /** Чем заняться после высадки. */ job?: Order };
@@ -66,7 +67,7 @@ export interface Building {
   /** Особое улучшение, перезарядка пушки или котла и куда смотрит ствол. */ lore: LoreId | null; /** Оружие на башне или стене. */ arm: ArmId | null; /** Когда снова готова огненная стрела. */ flare: number; gun: number; aim: number;
   /** Во сколько раз лучше урожай поля рядом с амбаром, 1 без амбара. */ rich: number; /** Сколько соседей помогает хозяйству. */ aided: number; /** Насколько вырос сад, от 0 до 1. */ ripe: number; /** Водоём, на котором стоит порт. */ body: number; /** Звери, которые живут на дворе. */ pen: BeastId[]; /** Выбранные пути развития. */ paths: PathId[]; /** Пути, в которых здание стало мастером. */ mastery: PathId[]; /** До какого времени действует настройка Андрея. */ tuned: number; /** Дом: что есть рядом. */ cozy: Comfort | null; /** Облик, который выбрал игрок: форма и цвет стен. Только вид. */ face: { form?: number; wall?: number } | null;
 }
-export interface ResNode { kind: 'node'; id: number; type: NodeId; cx: number; cz: number; size: number; x: number; z: number; amount: number; max: number; v: number; dead: boolean; hitAt: number; seen: boolean; /** Сколько секунд место находки уже удерживают. */ held: number; /** Чья это туша и как она лежит. */ game?: GameId; dir?: number; stag?: boolean }
+export interface ResNode { kind: 'node'; id: number; type: NodeId; cx: number; cz: number; size: number; x: number; z: number; amount: number; max: number; v: number; dead: boolean; hitAt: number; seen: boolean; /** Сколько секунд место находки уже удерживают. */ held: number; /** Отмечено под расчистку: номер игрока плюс один. */ fell?: number; /** Сколько дерева уже срублено при расчистке. */ cut?: number; /** Чья это туша и как она лежит. */ game?: GameId; dir?: number; stag?: boolean }
 export type Entity = Unit | Building | ResNode;
 export interface Projectile { id: number; type: Shot; x0: number; y0: number; z0: number; x1: number; z1: number; t: number; dur: number; target: number; dmg: number; owner: number; src: number; splash: number; bonusB: number; siege: boolean; /** Сколько секунд горит тот, в кого попало. */ fire?: number; /** На сколько клеток огонь перекидывается на соседей. */ spread?: number; /** Броня не спасает. */ pierce?: boolean }
 /** Чем стреляют: стрела, камень катапульты, пушечное ядро, камень из пращи. */
@@ -89,7 +90,7 @@ export interface Player {
 }
 export type GameEvent =
   | { t: 'shoot'; x: number; z: number; type: Shot } | { t: 'hit'; x: number; z: number; metal: boolean } | { t: 'impact'; x: number; z: number }
-  | { t: 'death'; u: Unit } | { t: 'collapse'; b: Building } | { t: 'built'; b: Building } | { t: 'upgraded'; b: Building } | { t: 'path'; b: Building; id: PathId } | { t: 'opened'; owner: number; ids: BuildingId[] } | { t: 'work'; x: number; z: number; act: Activity } | { t: 'fell'; n: ResNode }
+  | { t: 'death'; u: Unit } | { t: 'collapse'; b: Building } | { t: 'built'; b: Building } | { t: 'upgraded'; b: Building } | { t: 'path'; b: Building; id: PathId } | { t: 'opened'; owner: number; ids: BuildingId[] } | { t: 'work'; x: number; z: number; act: Activity } | { t: 'fell'; n: ResNode } | /** Всё отмеченное вырублено. */ { t: 'cleared'; owner: number; x: number; z: number }
   | { t: 'trained'; u: Unit } | { t: 'tech'; id: TechId; owner: number } | { t: 'attacked'; x: number; z: number; owner: number } | { t: 'loot'; x: number; z: number; owner: number; text: string }
   | { t: 'deposit'; x: number; z: number; owner: number; res: Res; n: number } | { t: 'defeat'; owner: number } | { t: 'end'; win: boolean } | { t: 'placed'; b: Building }
   | { t: 'spotted'; n: ResNode } | { t: 'find'; id: FindId; owner: number; x: number; z: number } | { t: 'lore'; b: Building } | { t: 'skill'; u: Unit }
@@ -301,12 +302,12 @@ export class World {
   }
   /** Лодки не воюют и не строят, а пешие не ловят рыбу в озере: такой приказ становится обычным переходом. */
   private suit(u: Unit, o: Order | null): Order | null {
-    if (!o || o.t === 'move' || o.t === 'return' || o.t === 'scout' || o.t === 'haul') return o; if (o.t === 'pick' || o.t === 'land' || o.t === 'board') return o; const war = u.def.naval && u.def.atk > 0; if (o.t === 'amove') return u.def.naval && !war ? { t: 'move', x: o.x, z: o.z } : o; if (war && o.t === 'attack') return o; const e = this.byId.get(o.id); if (!e) return o;
+    if (!o || o.t === 'move' || o.t === 'return' || o.t === 'scout' || o.t === 'haul' || o.t === 'clear') return o; if (o.t === 'pick' || o.t === 'land' || o.t === 'board') return o; const war = u.def.naval && u.def.atk > 0; if (o.t === 'amove') return u.def.naval && !war ? { t: 'move', x: o.x, z: o.z } : o; if (war && o.t === 'attack') return o; const e = this.byId.get(o.id); if (!e) return o;
     const sea = e.kind === 'node' && !!NODES[e.type].sea; if (u.def.naval ? o.t === 'gather' && sea && ((u.type === 'fishboat' && e.type === 'fish') || (u.type === 'tradeship' && e.type === 'merchant')) : !sea) return o;
     const s = this.nearestFree(e.x, e.z, u.owner, undefined, u.def.naval); return s && { t: 'move', x: s.x, z: s.z };
   }
   private begin(u: Unit, o: Order | null) {
-    u.order = o; u.target = 0; u.path = null; u.pathKey = ''; u.waiting = false; u.stuck = 0; if (u.swing >= 0 && u.type !== 'catapult') u.swing = -1; if (o) { u.hold = false; u.prey = 0; } if (o && u.armed && (o.t === 'gather' || o.t === 'hunt' || o.t === 'build' || o.t === 'return')) { u.armed = false; u.job = null; }
+    /* у каждого своя запись о расчистке */ if (o?.t === 'clear') o = { ...o, id: 0, skip: [] }; u.order = o; u.target = 0; u.path = null; u.pathKey = ''; u.waiting = false; u.stuck = 0; if (u.swing >= 0 && u.type !== 'catapult') u.swing = -1; if (o) { u.hold = false; u.prey = 0; } if (o && u.armed && (o.t === 'gather' || o.t === 'hunt' || o.t === 'build' || o.t === 'return' || o.t === 'clear')) { u.armed = false; u.job = null; }
     if (o && (o.t === 'move' || o.t === 'amove')) { u.homeX = o.x; u.homeZ = o.z; } else if (!o) { u.homeX = u.x; u.homeZ = u.z; }
   }
   private next(u: Unit) { this.begin(u, u.queue.shift() ?? null); if (!u.order) u.cap = 0; }
@@ -474,6 +475,7 @@ export class World {
       }
       case 'attack': { const t = this.byId.get(o.id); if (!t || t.kind === 'node') { this.next(u); break; } u.target = t.id; if (!this.fight(u, t)) this.next(u); break; }
       case 'gather': this.gather(u, o.id); break;
+      case 'clear': this.clear(u, o); break;
       case 'haul': if (this.peace) this.peace.haul(u); else this.next(u); break;
       case 'tame': this.tame(u, o.id); break;
       case 'scout': this.scout(u); break; case 'hunt': this.hunt(u, o.id); break;
@@ -585,16 +587,16 @@ export class World {
   /** Уровень выучки крестьян королевства, от 1 до 3. */
   militia(owner: number) { const t = this.players[owner]?.techs; return t?.has('militia2') ? 3 : t?.has('militia1') ? 2 : 1; }
   /** Станет ли боец отвечать на удар. Работающий крестьянин бросает дело, только если знает «Отпор». */
-  private answers(u: Unit) { const o = u.order; if (u.type !== 'worker' || u.armed) return !o || o.t === 'amove'; return !o || (this.militia(u.owner) > 1 && (o.t === 'gather' || o.t === 'return' || o.t === 'build')); }
+  private answers(u: Unit) { const o = u.order; if (u.type !== 'worker' || u.armed) return !o || o.t === 'amove'; return !o || (this.militia(u.owner) > 1 && (o.t === 'gather' || o.t === 'return' || o.t === 'build' || o.t === 'clear')); }
   /** «Плечом к плечу»: рядом с ополченцем стоят товарищи. */
   shoulder(u: Unit) { if (!u.armed || this.militia(u.owner) < 3) return false; let k = 0; this.near(u.x, u.z, MILITIA.wall.near, (o) => { if (o !== u && o.armed && o.owner === u.owner && Math.hypot(o.x - u.x, o.z - u.z) <= MILITIA.wall.near) k++; }); return k >= MILITIA.wall.mates; }
   /** Дать крестьянам оружие. Своё дело они запоминают. */
-  arm(us: Unit[]) { for (const u of us) if (u.type === 'worker' && !u.armed && !u.dead) { const o = u.order; u.job = o && (o.t === 'gather' || o.t === 'build') ? o : u.lastRes ? { t: 'gather', id: u.lastNode } : null; this.give(u, null); u.armed = true; u.hold = false; } }
+  arm(us: Unit[]) { for (const u of us) if (u.type === 'worker' && !u.armed && !u.dead) { const o = u.order; u.job = o && (o.t === 'gather' || o.t === 'build' || o.t === 'clear') ? o : u.lastRes ? { t: 'gather', id: u.lastNode } : null; this.give(u, null); u.armed = true; u.hold = false; } }
   /** Вернуть ополченцев к прежней работе. Если её больше нет, они ищут такую же у замка. */
   disarm(us: Unit[]) {
     for (const u of us) {
       if (!u.armed || u.dead) continue; const j = u.job, c = this.castle(u.owner); u.armed = false; u.job = null; u.hold = false; let o: Order | null = null;
-      if (j?.t === 'build') { const b = this.building(j.id); if (b && (!b.done || b.hp < b.maxHp)) o = j; } else if (j?.t === 'gather' && this.byId.has(j.id)) o = j;
+      if (j?.t === 'build') { const b = this.building(j.id); if (b && (!b.done || b.hp < b.maxHp)) o = j; } else if (j?.t === 'gather' && this.byId.has(j.id)) o = j; else if (j?.t === 'clear' && marked(this, u.owner).length) o = j;
       if (!o && u.lastRes) { const n = this.findNode(u.owner, u.x, u.z, u.lastRes, 14, u) ?? (c && this.findNode(u.owner, c.x, c.z, u.lastRes, 30, u)) ?? (c && u.lastRes === 'food' ? this.freeFarm(u.owner, c.x, c.z, u) : undefined); if (n) o = { t: 'gather', id: n.id }; }
       this.give(u, o);
     }
@@ -647,6 +649,22 @@ export class World {
     }
     if (u.lastRes) this.retask(u, u.lastRes, u.x, u.z); else this.next(u);
   }
+  /** Валит отмеченные деревья одно за другим. Почти всё идёт в щепу и пни, поэтому выходит быстрее, чем рубка на склад, но дерева с неё меньше. */
+  private clear(u: Unit, o: Clearing) {
+    const e = this.byId.get(o.id); if (e?.kind !== 'node' || !isMarked(e, u.owner)) {
+      if (o.id) { o.id = 0; u.path = null; u.pathKey = ''; u.stuck = 0; } else if (u.act === 'idle' && (this.tickNo + u.id) % 20) return; const free = marked(this, u.owner).filter((q) => crewOf(this, q, u) < CLEAR.crew), land = this.land[this.cell(u.x, u.z)]; let best: ResNode | undefined, bd = 1e9;
+      for (const q of free) { if (o.skip.includes(q.id)) continue; const d = Math.hypot(q.x - u.x, q.z - u.z) + crewOf(this, q, u) * 2; if (d < bd && this.reachable(q, u.owner, land)) { bd = d; best = q; } } if (best) { o.id = best.id; return; }
+      // до середины чащи доберутся, когда соседи свалят край
+      if (free.length && this.units.some((q) => q !== u && q.owner === u.owner && q.order?.t === 'clear' && q.order.id)) { this.setAct(u, 'idle'); return; }
+      if (free.length) this.events.push({ t: 'note', owner: u.owner, text: 'К отмеченным деревьям не подойти. Отметьте лес и вокруг них' }); if (u.queue.length) this.next(u); else this.begin(u, o.back); return;
+    }
+    if (this.rectDist(u.x, u.z, e) <= 1.0) {
+      u.path = null; u.pathKey = ''; this.work(u, e.x, e.z, 'chop'); const k = Math.min(e.amount, this.rate(u, GATHER.wood, 'wood') * CLEAR.speed * DT); e.amount -= k; e.cut = (e.cut ?? 0) + k; e.hitAt = this.time; if (e.amount > 0.001) return;
+      const p = this.players[u.owner], n = Math.round(e.cut * CLEAR.keep); p.res.wood += n; p.stats.gathered += n; if (n) this.events.push({ t: 'deposit', x: e.x, z: e.z, owner: u.owner, res: 'wood', n }); this.events.push({ t: 'fell', n: e }); this.removeNode(e);
+      for (const q of this.units) if (q.owner === u.owner && q.order?.t === 'clear') q.order.skip.length = 0; if (!marked(this, u.owner).length) this.events.push({ t: 'cleared', owner: u.owner, x: e.x, z: e.z }); return;
+    }
+    this.goEntity(u, e, 1.0); if (this.follow(u) && this.rectDist(u.x, u.z, e) > 1.0) { if (u.stuck > 1 || !u.pathOk) { o.skip.push(e.id); o.id = 0; u.path = null; u.pathKey = ''; u.stuck = 0; } else { u.pathKey = ''; u.stuck++; } }
+  }
   /** Лесничий и глубокие жилы берегут то, что растёт и лежит рядом. */
   private wear(owner: number, e: ResNode, res: Res) {
     const id: PathId | null = res === 'wood' ? 'forester' : res === 'food' ? null : 'deep'; if (!id || !this.players[owner].paths.has(id)) return 1;
@@ -698,7 +716,7 @@ export class World {
   /** Ближайшее повреждённое здание, которому не хватает рук. */
   private nextWorn(u: Unit) { let best: Building | undefined, bd = MEND.near; for (const b of this.buildings) { if (b.owner !== u.owner || !this.worn(b)) continue; const d = this.rectDist(u.x, u.z, b); if (d < bd && this.calm(b) && this.menders(b) < this.crew(b) && !this.overseas([u], b.x, b.z)) { bd = d; best = b; } } return best; }
   /** Послать этих крестьян чинить здание. Прежнее дело они запоминают. @param all после него чинить и соседние */
-  mendWith(us: Unit[], b: Building, all = false) { for (const u of us) { const o = u.armed ? u.job : u.order; const back: Order | null = o?.t === 'build' ? (o.fix ? o.fix.back : o.id === b.id ? null : o) : o?.t === 'gather' ? o : o?.t === 'return' && this.byId.has(u.lastNode) ? { t: 'gather', id: u.lastNode } : null; this.give(u, { t: 'build', id: b.id, fix: { all, back } }); } }
+  mendWith(us: Unit[], b: Building, all = false) { for (const u of us) { const o = u.armed ? u.job : u.order; const back: Order | null = o?.t === 'build' ? (o.fix ? o.fix.back : o.id === b.id ? null : o) : o?.t === 'gather' || o?.t === 'clear' ? o : o?.t === 'return' && this.byId.has(u.lastNode) ? { t: 'gather', id: u.lastNode } : null; this.give(u, { t: 'build', id: b.id, fix: { all, back } }); } }
   /** Кого можно позвать чинить: свободных и тех, кто добывает. Строители и ополченцы заняты. */
   private hands(owner: number, b: Building) { return this.units.filter((u) => u.owner === owner && u.type === 'worker' && !u.dead && !u.armed && !u.queue.length && (!u.order || u.order.t === 'gather' || u.order.t === 'return') && !this.overseas([u], b.x, b.z)); }
   whyNotMend(owner: number, bs: Building[]): string | null { const l = bs.filter((b) => b.owner === owner && this.worn(b)); return !l.length ? 'Здание цело' : l.some((b) => this.hands(owner, b).length) ? null : 'Нет свободных крестьян: все строят, сражаются или уже чинят'; }

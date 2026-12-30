@@ -925,5 +925,14 @@
  "Где лежат": "Where they are kept",
  "В вашем браузере на этом устройстве. На другом компьютере или телефоне их не будет, и они пропадут, если очистить данные сайта.": "In your browser on this device. They will not appear on another computer or phone, and they are lost if you clear the site data.",
  "Сохраняйтесь перед большим боем: если всё пойдёт не так, начнёте с этого места.": "Save before a big battle: if it all goes wrong, you can start again from there.",
- "В приватном окне сохранения живут, пока окно открыто.": "In a private window, saves last only while the window is open."
+ "В приватном окне сохранения живут, пока окно открыто.": "In a private window, saves last only while the window is open.",
+ "Расчистить место под здание": "Clearing land for a building",
+ "Выберите крестьян и нажмите «Расчистить место» (клавиша H).": "Select peasants and press “Clear Land” (H key).",
+ "Обведите мышью лес, который мешает. На телефоне коснитесь двух противоположных углов. Отмеченные деревья станут лиловыми.": "Drag the mouse over the trees that are in the way. On a phone, tap two opposite corners. Marked trees turn violet.",
+ "Крестьяне свалят их и вернутся к прежнему делу. Чтобы позвать ещё людей, нажмите правой кнопкой на отмеченное дерево.": "The peasants fell them and go back to what they were doing. To send more hands, right-click a marked tree.",
+ "Что лучше": "Which is better",
+ "Расчистка": "Clearing",
+ "В {0} раза быстрее, но на склад попадёт {1} дерева. Лесопилка не нужна.": "{0} times faster, but only {1} of the wood reaches your stores. No sawmill needed.",
+ "Обычная рубка": "Ordinary chopping",
+ "Медленнее, зато дерево достаётся целиком.": "Slower, but you get all of the wood."
 }
