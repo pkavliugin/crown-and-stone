@@ -272,7 +272,7 @@ h1, h2, h3 { font-family: var(--title); font-weight: 400; color: var(--text); } 
 .menu .pick { display: grid; gap: 16px; width: min(500px, calc(100% - 28px)); margin: clamp(14px, 3vh, 34px) 14px clamp(12px, 2.4vh, 24px); }
 .menu .pick .btn { display: flex; align-items: center; gap: 17px; text-align: left; font: 400 27px/1.1 var(--title); padding: 13px 32px 16px 44px; --k: 18px; }
 .menu .pick .btn > svg { width: 38px; height: 38px; flex: none; fill: currentColor; }
-.menu .past { display: flex; gap: 12px; } .menu .past .btn:first-child { flex: 1; min-width: 0; } .menu .past .more { flex: none; gap: 9px; padding-inline: 24px; --k: 14px; }
+.menu .pick { grid-template-columns: minmax(0, 1fr); } .menu .past { display: flex; gap: 12px; } .menu .past .btn:first-child { flex: 1; min-width: 0; } .menu .past .more { flex: none; gap: 9px; padding-inline: 24px; --k: 14px; }
 .saves { display: grid; gap: 12px; } .save { display: flex; align-items: center; gap: 12px; } .save .btn { flex: 1; min-width: 0; text-align: left; padding: 9px 30px 12px 36px; } .save .btn b { font-weight: 400; } .save .btn small { margin-top: 1px; }
 .save .cut { min-width: 40px; height: 40px; display: grid; place-items: center; border-radius: 8px; color: var(--dim); font-size: 14px; } .save .cut:hover, .save .cut.sure { color: #fff; background: #d8412b99; } .save .cut.sure { padding: 0 10px; } .save .cut svg { width: 16px; height: 16px; fill: currentColor; }
 .menu .pick small { font: 400 17px/1.25 var(--text-font); margin-top: 3px; }
@@ -363,3 +363,10 @@ h1, h2, h3 { font-family: var(--title); font-weight: 400; color: var(--text); } 
 @media (max-height: 520px) { .jobs .tale { display: none; } }
 /* пауза со справкой по клавишам целиком входит в окно ноутбука */
 @media (min-width: 821px) and (min-height: 521px) and (max-height: 860px) { .dlg { padding-block: 16px 18px; } .dlg h2 { font-size: 34px; margin-bottom: 8px; } .dlg > h2:first-child::after { margin-top: 0; } .dlg .btns { margin-top: 14px; } .dlg .author { margin-top: 10px; } }
+
+/* ---------- сохранения ---------- */
+/* с кнопкой «Продолжить» в меню четыре строки: на невысоком экране подписи остальных уступают ей место */
+@media (max-height: 900px) { .menu.has-past .pick { gap: 10px; } .menu.has-past .pick .btn { font-size: 23px; padding-block: 8px 11px; } .menu.has-past .pick .btn > svg { width: 30px; height: 30px; } .menu.has-past .pick > .btn small { display: none; } .menu.has-past .pick .past small { font-size: 15.5px; } }
+@media (max-height: 520px) { .menu.has-past .pick { gap: 5px; } .menu.has-past .pick .btn { font-size: 18px; padding-block: 4px 6px; } .menu.has-past .pick .btn > svg { width: 22px; height: 22px; } .menu.has-past .pick .past small { font-size: 13px; } }
+.dlg .btns:has(> #s) { grid-template-columns: 1fr 1fr; column-gap: 20px; } .dlg .btns:has(> #s) > :not(#s, #e) { grid-column: 1 / -1; } .dlg .btns:has(> #s) > :is(#s, #e) { padding-inline: 12px; }
+@media (max-width: 520px) { .menu .past .more { padding-inline: 14px; } .menu.has-past .pick .past .btn:first-child { padding-inline: 24px 12px; gap: 10px; font-size: 20px; } .dlg .btns:has(> #s) { column-gap: 12px; } .dlg .btns:has(> #s) > :is(#s, #e) { font-size: 17px; } .save { gap: 4px; } .save .btn { padding-inline: 24px 14px; } }

@@ -17,7 +17,7 @@ const open = () => (base ??= new Promise<IDBDatabase>((ok, no) => {
 }).catch((e) => { base = null; throw e; }));
 /** Одна запись или чтение целиком: либо всё получилось, либо ничего не изменилось. */
 async function run<T>(mode: IDBTransactionMode, f: (info: IDBObjectStore, data: IDBObjectStore) => IDBRequest<T> | void): Promise<T> {
-  const db = await open(); return new Promise((ok, no) => { const t = db.transaction(['info', 'data'], mode); let q: IDBRequest<T> | void; t.oncomplete = () => ok(q?.result as T); t.onerror = t.onabort = () => no(t.error ?? new Error('abort')); try { q = f(t.objectStore('info'), t.objectStore('data')); } catch (e) { t.abort(); no(e); } });
+  const db = await open(); return new Promise((ok, no) => { const t = db.transaction(['info', 'data'], mode); let q: IDBRequest<T> | void; t.oncomplete = () => ok(q?.result as T); t.onerror = t.onabort = () => no(t.error ?? new Error('abort')); try { q = f(t.objectStore('info'), t.objectStore('data')); if (mode === 'readwrite') t.commit?.(); /* вкладку могут закрыть прямо сейчас */ } catch (e) { t.abort(); no(e); } });
 }
 /** Все сохранения, новые первыми. Если браузер не даёт хранилища, список пуст. */
 export async function savedGames(): Promise<SaveInfo[]> { try { return (await run<SaveInfo[]>('readonly', (i) => i.getAll())).sort((a, b) => b.at - a.at); } catch { return []; } }
