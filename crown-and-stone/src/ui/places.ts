@@ -46,7 +46,9 @@ export class Errands {
   constructor(private g: Game, private above: () => HTMLElement[]) { this.box.style.display = 'none'; }
   update() {
     const p = this.g.w.places, l = p?.quests() ?? []; if (!l.length) { if (this.sig) { this.sig = ''; this.box.style.display = 'none'; } return; }
-    const h = l.map((q) => `<button data-h="${q.host}"><b>${q.title}</b><em>${clock((q.id === 'siege' && !q.foes ? q.from! : q.until) - this.g.w.time)}</em><span>${progress(this.g, q) || q.goal}</span></button>`).join(''); let top = 0; for (const e of this.above()) if (e.offsetHeight) top = Math.max(top, e.offsetTop + e.offsetHeight + 8); this.box.style.top = top ? top + 'px' : '';
+    const h = l.map((q) => `<button data-h="${q.host}"><b>${q.title}</b><em>${clock((q.id === 'siege' && !q.foes ? q.from! : q.until) - this.g.w.time)}</em><span>${progress(this.g, q) || q.goal}</span></button>`).join(''); let top = 0, right = 0; for (const e of this.above()) if (e.offsetHeight) { top = Math.max(top, e.offsetTop + e.offsetHeight + 14); right = Math.max(right, e.offsetLeft + e.offsetWidth + 24); }
+    // под списками до миникарты места мало: поручения встают рядом, вторым столбцом
+    const map = this.box.parentElement?.querySelector<HTMLElement>('.mini'), side = !!map && top + this.box.scrollHeight + 14 > map.offsetTop && right + this.box.offsetWidth < innerWidth; this.box.style.left = side ? right + 'px' : ''; this.box.style.setProperty('--at', top && !side ? top + 'px' : '');
     if (h === this.sig || this.box.matches(':active')) return; if (!this.sig) this.box.style.display = ''; this.sig = h; this.box.innerHTML = h;
     this.box.querySelectorAll<HTMLElement>('[data-h]').forEach((b) => (b.onclick = () => { const o = p!.hosts[+b.dataset.h!], q = o.quest; if (!q) return; const at = q.id === 'siege' || q.id === 'bring' ? o.q : q.foes?.find((u) => !u.dead && this.g.w.isVisible(u.x, u.z)) ?? q.at ?? o.q; this.g.sound.play('click'); this.g.view.focus(at.x, at.z); this.g.hud.ping(at.x, at.z); }));
   }
