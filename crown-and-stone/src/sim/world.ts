@@ -1,4 +1,4 @@
-import { isPeaceful, AGES, AGE_MOOD, AGE_NAME,
+import { isPeaceful, AGES, AGE_MOOD, AGE_NAME, AGE_SOFT,
   BUILDINGS, BuildingDef, BuildingId, CARRY, CARRY_BARROW, CRAFT, Cost, DIFF, Difficulty, FISH, FLEET, GATHER, GRANARY, MEND, MILITIA, SEA_MIN, VAST, TRADE, isCivil, isCrop, isPlot, isOre, isShore, NODES, NodeId, POP_MAX, RES, Res, SCI, START_RES, TECHS, TechId, UNITS, UnitDef, UnitId,
 } from './defs';
 import { LevelUp, PRICE, ROMAN, UPGRADE, levelAge, nextLevel, toughness } from './levels';
@@ -366,7 +366,7 @@ export class World {
   }
   /** Цена воина в этом здании и цена науки с учётом скидок. */
   unitCost(b: Building, id: UnitId): Cost { if (id === 'cart') return CARAVAN.cost; return this.cut(UNITS[id].cost, (id === 'worker' ? 1 : 1 - (b.def.cut ?? 0)) * (this.knows(b.owner, 'charm') && !UNITS[id].hero && !UNITS[id].naval ? HERO.charm : 1), !isCivil(UNITS[id]) && this.studied(b.owner, 'provisions') ? { food: CRAFT.provisions } : undefined); }
-  techCost(owner: number, id: TechId): Cost { const by = BUILDINGS.blacksmith.techs!.includes(id) ? 'forge' : BUILDINGS.academy.techs!.includes(id) ? 'library' : null; return this.cut(TECHS[id].cost, by ? this.pathPower(owner, by, 'cheap', 1) : 1); }
+  techCost(owner: number, id: TechId): Cost { if (AGES.includes(id)) return this.cut(TECHS[id].cost, this.opt.difficulty === 'novice' ? AGE_SOFT : 1); const by = BUILDINGS.blacksmith.techs!.includes(id) ? 'forge' : BUILDINGS.academy.techs!.includes(id) ? 'library' : null; return this.cut(TECHS[id].cost, by ? this.pathPower(owner, by, 'cheap', 1) : 1); }
   private cut(c: Cost, k: number, only?: Cost): Cost { if (k === 1 && !only) return c; const r: Cost = {}; for (const q of RES) if (c[q]) r[q] = Math.round(c[q]! * k * (only?.[q] ?? 1)); return r; }
   whyNotTrain(b: Building, id: UnitId): string | null {
     if (this.locked(b.owner, id)) return 'Откроется позже'; const p = this.players[b.owner], d = UNITS[id]; if (id === 'cart') { const why = this.peace?.whyNotCart(); if (why) return why; } if (p.age < d.age && !(this.peace && id === 'tradeship')) return `Нужна эпоха «${AGE_NAME[d.age]}»`; if (!this.canAfford(b.owner, this.unitCost(b, id))) return 'Не хватает ресурсов'; if (b.queue.length >= 7) return 'Очередь заполнена'; return null;

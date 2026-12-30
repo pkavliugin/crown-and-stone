@@ -51,3 +51,10 @@ describe('пять эпох в режиме «Мир»', () => {
     const m = w.addBuilding('market', 0, c.cx + 9, c.cz + 4, true), room = w.peace!.room(); w.raise(m, 5); expect(w.peace!.room()).toBe(room + 4);
   });
 });
+
+describe('цена новой эпохи', () => {
+  it('каждая следующая дороже, на «Паже» дешевле', () => {
+    const w = new World({ map: 'valley', seed: 5, opponents: 1, difficulty: 'normal' }), soft = new World({ map: 'valley', seed: 5, opponents: 1, difficulty: 'novice' }), sum = (q: World, id: (typeof AGES)[number]) => Object.values(q.techCost(0, id)).reduce((a, b) => a + b, 0);
+    AGES.forEach((id, i) => { expect(sum(soft, id)).toBeCloseTo(sum(w, id) * 0.8, 0); if (i) expect(sum(w, id)).toBeGreaterThan(sum(w, AGES[i - 1]) * 1.5); });
+  });
+});
