@@ -11,6 +11,7 @@ export const portrait = (id: ChampId, cls = '') => `<i class="face ${cls}" role=
 export const SKILL_SVG: Record<SkillId, string> = {
   herbs: I.leaf, hope: I.hold, heart: I.heart, fame: I.crown, bread: I.gift, faith: I.pop, friday: I.pipe, charm: I.coins, bath: I.calendar, eyes: I.eye, rings: I.smoke, lives: I.cat,
   aim: I.hammer, mates: I.pop, gem: I.gem, nose: I.eye, friend: I.hold, storm: I.paw, extra: I.cards, far: I.eye, luck: I.coins, dawn: I.lamp, noon: I.sun, sunny: I.army,
+  iron: I.leap, heavy: I.quake, ember: I.boot, venom: I.vial, mire: I.drop, plague: I.pop, throw: I.mallet, boomer: I.around, sledge: I.breach, fan: I.fan, deck: I.cards, trump: I.star,
 };
 export const xpText = (s: ChampState) => { const l = levelOf(s); return l >= MAX_HERO ? 'высший уровень' : `опыт ${s.xp - LEVEL_XP[l - 1]} из ${LEVEL_XP[l] - LEVEL_XP[l - 1]}`; };
 export const pointsText = (n: number) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'очко' : n % 10 > 1 && n % 10 < 5 && (n % 100 < 11 || n % 100 > 14) ? 'очка' : 'очков'} навыков`;
@@ -46,7 +47,7 @@ export function heroSheet(s: ChampState, study?: Study): HTMLElement {
     if (!q) { const b = base[pick as Base], l = all.filter((k) => k.boosts === pick); about.innerHTML = `<div class="txt"><p class="kick">${b.when}${b.key ? `, клавиша ${b.key}` : ''}</p><h2>${b.name}</h2><p>${b.desc}</p></div><div class="need"><h3>Усиливают навыки</h3><ul>${l.map((k) => `<li class="${s.skills.includes(k.id) ? 'ok' : ''}"><button data-to="${k.id}">${k.name}</button></li>`).join('')}</ul></div><div class="do"><p class="fin">Герой это уже умеет</p></div>`; }
     else {
       const st = state(q.id), w = c.branches.find((b) => b.skills.includes(q))!, i = w.skills.indexOf(q), next = w.skills[i + 1], miss = needs(q.id).filter((k) => !k.ok);
-      about.innerHTML = `<div class="txt"><p class="kick">${w.name}, ступень ${ROMAN[i + 1]}${up ? `. Усиливает «${base[up].name}»` : '. Новая способность'}</p><h2>${q.name}</h2><p>${q.desc}</p></div>`
+      about.innerHTML = `<div class="txt"><p class="kick">${w.name}, ступень ${ROMAN[i + 1]}${up ? `. Усиливает «${base[up].name}»` : w === c.branches[2] ? (i ? `. Усиливает «${w.skills[0].name}»` : '. Новый удар, клавиша W') : '. Новая способность'}</p><h2>${q.name}</h2><p>${q.desc}</p></div>`
         + `<div class="diff"><h3>${q.what}</h3><p><span><small>${st === 'has' ? 'Было' : 'Сейчас'}</small>${q.was}</span><span class="new"><small>${st === 'has' ? 'Стало' : 'Станет'}</small>${q.now}</span></p></div>`
         + (st === 'has' ? `<div class="do"><p class="fin">${TICK}Изучено</p>${next && state(next.id) !== 'has' ? `<button class="lnk" data-to="${next.id}">Дальше: ${next.name}</button>` : ''}</div>`
           : st === 'busy' ? '<div class="do"><p class="fin">Герой учит этот навык</p><p class="hint">Урок идёт в школе. Закройте карту, и время пойдёт дальше.</p></div>'

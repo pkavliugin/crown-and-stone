@@ -1,6 +1,7 @@
 // Энциклопедия: справочник по игре (src/sim/guide.ts) и персонажи кампаний (src/sim/sagas/codex.ts). Открывается из главного меню, с привала и со знака вопроса у выбранного здания или бойца.
 import { progress } from '../progress';
 import { type Assets, assetUrl } from '../render/assets';
+import type { LandId } from '../render/land';
 import type { Quality } from '../render/view';
 import { missionDef } from '../sim/campaign';
 import { CHAPTERS, type Page, pageOf } from '../sim/guide';
@@ -41,7 +42,7 @@ export function findPages(q: string): string[] {
   const l = plain(q).split(/\s+/).filter(Boolean); if (!l.length) return []; const rank = (id: string) => { const n = plain(titleOf(id)); return n.startsWith(l[0]) && l.every((w) => n.includes(w)) ? 0 : l.every((w) => n.includes(w)) ? 1 : l.every((w) => n.includes(w) || words!.get(id)!.includes(w)) ? 2 : 9; };
   return ALL.map((id) => [id, rank(id)] as const).filter(([, r]) => r < 9).sort((x, y) => x[1] - y[1]).slice(0, 40).map(([id]) => id);
 }
-export interface CodexOptions { /** Модели для живых сценок: пока их нет, позади статьи снимок. */ assets?: Promise<Assets>; quality?: Quality; /** С какой статьи открыть. */ open?: string; /** Надпись на кнопке выхода. */ out?: string }
+export interface CodexOptions { /** Модели для живых сценок: пока их нет, позади статьи снимок. */ assets?: Promise<Assets>; quality?: Quality; /** В чьём краю показывать постройки. */ land?: LandId; /** С какой статьи открыть. */ open?: string; /** Надпись на кнопке выхода. */ out?: string }
 
 export function showCodex(ui: HTMLElement, back: () => void, sound: () => void, opt: CodexOptions = {}) {
   const seen = opt.open ?? store.get('cs-codex') ?? '', past: string[] = []; let cur = ALL.includes(seen) ? seen : ALL[0], stage: Diorama | null = null, gone = false, lvl = 1;
@@ -58,7 +59,7 @@ export function showCodex(ui: HTMLElement, back: () => void, sound: () => void, 
   home.onclick = () => { sound(); close(); }; find.oninput = () => list(); side.append(find, home); left.append(tabs); head.append(left, side); views.append(canvas); root.append(views, el('div', 'shade'), head, names, page, rank); ui.append(root); addEventListener('keydown', key, true); addEventListener('resize', size);
   const chapters = TABS.map((t) => { const b = el('button', '', t.name); b.onclick = () => { find.value = ''; go(t.parts[0].ids[0]); }; tabs.append(b); return { t, b }; });
   /* сцену строим после первого кадра, чтобы статья открылась сразу */
-  void opt.assets?.then((a) => setTimeout(() => { if (gone) return; try { stage = new Diorama(a, canvas, opt.quality ?? 'medium'); size(); scene(); } catch (e) { console.warn('Сценка энциклопедии недоступна', e); stage?.dispose(); stage = null; } }, 60)).catch(() => {});
+  void opt.assets?.then((a) => setTimeout(() => { if (gone) return; try { stage = new Diorama(a, canvas, opt.quality ?? 'medium', opt.land); size(); scene(); } catch (e) { console.warn('Сценка энциклопедии недоступна', e); stage?.dispose(); stage = null; } }, 60)).catch(() => {});
   const story = (id: string) => {
     if (isChamp(id)) { const b = BIO[id]; return { who: b.who, facts: b.facts, body: b.story.map((t) => `<p>${t}</p>`).join('') + `<p class="cry">«${CHAMPS[id].motto.replace(/\.$/, '')}»</p>` }; }
     const e = CODEX[id], open = e.later?.after.some((q) => progress().stars[q]);
