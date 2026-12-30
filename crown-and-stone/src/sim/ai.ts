@@ -116,7 +116,7 @@ export class Ai {
   }
   private saving() { const me = this.w.players[this.p]; const next = me.age === 1 ? 'age2' : 'age3'; return !this.w.locked(this.p, next) && ((me.age === 1 && me.pop >= 16) || (me.age === 2 && me.pop >= 34)); }
   private train(nw: number, castle: Building) {
-    const w = this.w, me = w.players[this.p]; const men = me.pop - nw - this.navy.pop; if (nw + castle.queue.length < this.d.workers && castle.queue.length < 2 && !(this.saving() && nw > 14 && me.res.food < 450 && me.age === 1)) w.train(castle, 'worker');
+    const w = this.w, me = w.players[this.p]; const men = me.pop - nw - this.navy.pop; if (nw + castle.queue.length < this.d.workers && castle.queue.length < 2 && !(this.saving() && nw > 14 && me.res.food < 550 && me.age === 1)) w.train(castle, 'worker');
     const hall = this.mine('townhall', true)[0]; if (hall && nw + castle.queue.length < this.d.workers && !hall.queue.length && !this.saving()) w.train(hall, 'worker');
     const danger = this.threat && w.time - this.threat.at < 15; if (this.saving() && !danger && men > 6 && !w.techBusy(this.p, 'age2') && !w.techBusy(this.p, 'age3')) return;
     const armyCap = Math.min(this.limit, (this.d.army > 60 ? 3 : 10) + w.time / this.d.army); if (!danger && men > armyCap) return;
