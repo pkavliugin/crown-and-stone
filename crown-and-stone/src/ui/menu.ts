@@ -1,5 +1,6 @@
 import { suggestQuality } from '../gpu';
 import { store } from '../store';
+import { LANG, LANGS, Lang, setLang } from '../i18n';
 import { assetUrl } from '../render/assets';
 import { I } from './icons';
 import { progress } from '../progress';
@@ -49,8 +50,9 @@ export function showMenu(ui: HTMLElement, start: (c: Choice) => void, sound: () 
   const tale = el('button', 'btn go tale', `${I.crown}<span>Кампании<small>${won ? `Пройдено миссий: ${won}` : 'Путь к короне и четыре героя'}</small></span>`); tale.onclick = () => { sound(); leave(); campaign(); };
   const free = el('button', 'btn free', `${I.army}<span>Свободная игра<small>Война с соперниками или мирная торговля</small></span>`); free.onclick = () => { sound(); setup.style.display = ''; clip.play(false); draw(); crew.run(true); };
   const gfx = seg([['low', 'Простая'], ['medium', 'Средняя'], ['high', 'Высокая']], () => st.quality, (v) => (st.quality = v as Quality)), gl = el('div', 'gfx', '<span>Графика</span>'); gl.append(gfx.box);
+  const tongue = seg(LANGS, () => LANG, (v) => { if (v !== LANG) setLang(v as Lang); }), ln = el('div', 'gfx lang', '<span>Язык</span>'); ln.append(tongue.box); tongue.mark();
   const book = el('button', 'btn book', `${I.book}<span>Энциклопедия<small>Герои, друзья и враги</small></span>`); book.onclick = () => { sound(); m.style.display = 'none'; clip.play(false); showCodex(ui, () => { m.style.display = ''; clip.play(true); book.focus({ preventScroll: true }); }, sound); };
-  pick.append(tale, free, book); inn.append(pick, gl);
+  pick.append(tale, free, book); inn.append(pick, gl, ln);
 
   // ---------- настройка свободной игры ----------
   const setup = el('div', 'realm setup'), views = el('div'), head = el('header', '', '<h1>Свободная игра</h1>'), back = el('button', 'btn', 'Назад'), names = el('nav', 'maps'), plan = el('canvas', 'plan'), brief = el('section', 'brief'), word = el('div', 'word'), title = el('h2'), desc = el('p'), other = el('button', 'btn', 'Другая местность');

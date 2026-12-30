@@ -1,0 +1,7 @@
+{
+ "Браузер не смог включить 3D-графику (WebGL 2). Обновите браузер или включите аппаратное ускорение в его настройках. Если оно включено, выберите в меню графику «Простая».": "The browser could not turn on 3D graphics (WebGL 2). Update the browser or turn on hardware acceleration in its settings. If it is already on, choose “Low” graphics in the menu.",
+ "Не получилось запустить игру. Попробуйте снова или выберите в меню графику «Простая».": "The game could not start. Try again or choose “Low” graphics in the menu.",
+ "<h2>Игра не запустилась</h2><p style=\"max-width:44ch\">{0}</p><p style=\"max-width:44ch;opacity:.6;user-select:text\"></p>": "<h2>The Game Did Not Start</h2><p style=\"max-width:44ch\">{0}</p><p style=\"max-width:44ch;opacity:.6;user-select:text\"></p>",
+ "В меню": "To Menu",
+ "<h1>Корона и Камень</h1><div class=\"hp pr\"><i style=\"width:0\"></i></div><p>Возводим мир…</p>": "<h1>Crown and Stone</h1><div class=\"hp pr\"><i style=\"width:0\"></i></div><p>Raising the world…</p>"
+}
