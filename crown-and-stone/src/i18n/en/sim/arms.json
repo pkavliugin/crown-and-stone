@@ -1,0 +1,18 @@
+{
+ "Огненные стрелы": "Flaming Arrows",
+ "огонь": "fire",
+ "Против толпы и построек. Огонь перекидывается на соседей цели, броня от него не спасает, машины горят втрое сильнее. Если воинов рядом нет, башня поджигает вражеские здания. Сам удар стрелы немного слабее.": "Against crowds and buildings. The fire jumps to the target’s neighbours, armour does not help, and siege engines burn three times harder. If there are no soldiers nearby, the tower sets enemy buildings on fire. The arrow itself hits a little weaker.",
+ "Поджигают врага и тех, кто рядом. Облитые маслом горят вдвое дольше.": "Set the enemy and those nearby on fire. Enemies doused in oil burn twice as long.",
+ "Баллиста": "Ballista",
+ "болты": "bolts",
+ "Против рыцарей, конницы, машин и крупных зверей. Стреляет дальше всех и пробивает любую броню, но вдвое реже обычных стрел. Против толпы слабее огня и пушки.": "Against knights, cavalry, siege engines and large beasts. Shoots farther than anything and pierces any armour, but half as often as normal arrows. Weaker than fire or a cannon against crowds.",
+ "Пробивает любую броню, стреляет на 2 клетки дальше. Конница, машины и звери получают в полтора раза больше.": "Pierces any armour, shoots 2 tiles farther. Cavalry, siege engines and beasts take 50% more.",
+ "Пушка": "Cannon",
+ "пушка": "cannon",
+ "Стреляет редко, но ядро бьёт сразу всех вокруг цели. Чем выше уровень башни и чем больше стрел в её залпе, тем тяжелее ядро. Не достаёт до тех, кто подошёл вплотную: прикройте её стеной с маслом.": "Shoots rarely, but a ball hits everyone around the target at once. The higher the tower’s level and the more arrows in its volley, the heavier the ball. Cannot reach those right beside it: cover it with a wall with oil.",
+ "Ядро раз в 5 секунд бьёт всех вокруг цели. Вплотную не стреляет.": "Every 5 seconds a ball hits everyone around the target. Cannot shoot point-blank.",
+ "Кипящее масло": "Boiling Oil",
+ "масло": "oil",
+ "Котёл опрокидывается на врагов у самой стены и обжигает всех сразу, потом 7 секунд греется снова. Облитые маслом горят от огненных стрел вдвое дольше.": "A cauldron tips over onto enemies right at the wall and scalds them all at once, then heats up again for 7 seconds. Enemies doused in oil burn twice as long from flaming arrows.",
+ "Обжигает всех врагов у самой стены раз в 7 секунд.": "Scalds all enemies right at the wall every 7 seconds."
+}

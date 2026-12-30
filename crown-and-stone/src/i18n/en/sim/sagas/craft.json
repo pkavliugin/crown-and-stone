@@ -1,0 +1,17 @@
+{
+ "север": "north",
+ "юг": "south",
+ "запад": "west",
+ "восток": "east",
+ "{0}о-{1}": "{0}-{1}",
+ "середина края": "the middle of the land",
+ "Дом с заколоченной дверью": "House with a Boarded-Up Door",
+ "Внутри кто-то стучит. Прогоните стражу.": "Someone is knocking inside. Drive off the guards.",
+ "Разбитый воз": "Broken Cart",
+ "Возницы связаны и сидят под колесом.": "The drivers are tied up and sitting under a wheel.",
+ "Костёр у дороги": "Campfire by the Road",
+ "У огня сидят чужие, а хозяева костра лежат рядом с кляпом.": "Strangers sit by the fire, and its owners lie nearby, gagged.",
+ "Сторожка лесника": "Forester’s Lodge",
+ "Лесник заперт в собственном погребе.": "The forester is locked in his own cellar.",
+ "Пленники свободны и идут с вами": "The captives are free and are coming with you"
+}

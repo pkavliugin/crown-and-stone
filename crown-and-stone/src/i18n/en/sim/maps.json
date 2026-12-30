@@ -1,0 +1,17 @@
+{
+ "Обычная": "Normal",
+ "Большая": "Large",
+ "Огромная": "Huge",
+ "Речная долина": "River Valley",
+ "Широкая река делит долину пополам. Кто держит броды, тот держит войну. На больших картах она впадает в морской залив.": "A wide river splits the valley in two. Whoever holds the fords holds the war. On large maps it flows into a sea bay.",
+ "Озёрный край": "Lakeland",
+ "Осенние леса вокруг большого озера. Золото лежит на острове, к нему ведут узкие перешейки. На больших картах по озеру ходят флоты.": "Autumn forests around a great lake. Gold lies on an island reached by narrow causeways. On large maps fleets sail the lake.",
+ "Северные перевалы": "Northern Passes",
+ "Заснеженные хребты и узкие проходы. Одна стена может остановить целую армию. На больших картах к каждому замку подходит фьорд.": "Snowy ridges and narrow passes. One wall can stop a whole army. On large maps a fjord reaches every castle.",
+ "Золотые пески": "Golden Sands",
+ "Дерева мало, золота много. Оазис в центре решит исход войны. На больших картах пустыню пересекает судоходная река.": "Little wood, plenty of gold. The oasis in the centre decides the war. On large maps a navigable river crosses the desert.",
+ "Срединное море": "The Middle Sea",
+ "Море в центре мира, земля вокруг. До соседа можно дойти берегом, но морем ближе, а золотые острова достанутся тому, у кого есть флот.": "A sea in the middle of the world with land around it. You can reach your neighbour along the shore, but the sea is shorter, and the golden islands go to whoever has a fleet.",
+ "Архипелаг": "Archipelago",
+ "У каждого королевства свой остров. Без кораблей войны не будет: стройте порт, верфь и транспорты.": "Each kingdom has its own island. No ships, no war: build a port, a shipyard and transports."
+}

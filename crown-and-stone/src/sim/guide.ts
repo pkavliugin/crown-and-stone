@@ -1,5 +1,6 @@
 // Справочник энциклопедии: здания, войско, науки, находки, звери, торговля и советы. Цены, сроки и уровни берутся прямо из правил игры,
 // поэтому после правки баланса статьи верны сами. Руками написаны только советы: новому зданию или бойцу нужна строка в HINT, иначе упадёт проверка в tests/codex.test.ts.
+import { EN } from '../i18n';
 import { ARMS, ARM_IDS, type ArmId, BOLT, FLAME, GUN, POT, armsFor } from './arms';
 import { BEASTS, type BeastId, GIFT, TAME, YARD, isBeast } from './beasts';
 import { DAY, MONTH_DAYS } from './calendar';
@@ -31,8 +32,8 @@ export interface Page { name: string; who: string; facts?: [string, string][]; t
 // ---------- слова ----------
 const OF: Record<Res, string> = { wood: 'дерева', food: 'еды', stone: 'камня', gold: 'золота' };
 export const costText = (c: Cost) => RES.filter((r) => c[r]).map((r) => `${c[r]} ${OF[r]}`).join(', ') || 'бесплатно';
-const list = (l: string[], and = 'и') => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} ${and} ${l[l.length - 1]}`), num = (n: number) => String(Math.round(n * 100) / 100).replace('.', ','), low = (s: string) => s[0].toLowerCase() + s.slice(1), cap = (s: string) => s[0].toUpperCase() + s.slice(1), pct = (k: number) => `${Math.round(k * 100)}%`;
-const few = (n: number, one: string, two: string, many: string) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? one : n % 10 > 1 && n % 10 < 5 && (n % 100 < 11 || n % 100 > 14) ? two : many}`;
+const list = (l: string[], and = 'и') => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} ${and} ${l[l.length - 1]}`), num = (n: number) => String(Math.round(n * 100) / 100).replace('.', EN ? '.' : ','), low = (s: string) => (EN ? s : s[0].toLowerCase() + s.slice(1)), cap = (s: string) => s[0].toUpperCase() + s.slice(1), pct = (k: number) => `${Math.round(k * 100)}%`;
+const few = (n: number, one: string, two: string, many: string) => `${n} ${(EN ? n === 1 : n % 10 === 1 && n % 100 !== 11) ? one : n % 10 > 1 && n % 10 < 5 && (n % 100 < 11 || n % 100 > 14) ? two : many}`;
 const secs = (n: number) => few(Math.round(n), 'секунда', 'секунды', 'секунд'), cells = (n: number) => (n % 1 ? `${num(n)} клетки` : few(n, 'клетка', 'клетки', 'клеток'));
 const costNote = (c: Cost, t?: number) => `${costText(c)}${t ? `; ${secs(t)}` : ''}`;
 const B_IDS = (Object.keys(BUILDINGS) as BuildingId[]).filter((id) => id !== 'camp'), b = (id: BuildingId) => 'b:' + id, u = (id: UnitId) => 'u:' + id;
