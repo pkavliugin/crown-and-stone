@@ -2,6 +2,7 @@ import { isPeaceful, AGES, AGE_MOOD, AGE_NAME,
   BUILDINGS, BuildingDef, BuildingId, CARRY, CARRY_BARROW, CRAFT, Cost, DIFF, Difficulty, FISH, FLEET, GATHER, GRANARY, MEND, MILITIA, SEA_MIN, VAST, TRADE, isCivil, isCrop, isPlot, isOre, isShore, NODES, NodeId, POP_MAX, RES, Res, SCI, START_RES, TECHS, TechId, UNITS, UnitDef, UnitId,
 } from './defs';
 import { LevelUp, PRICE, ROMAN, UPGRADE, levelAge, nextLevel, toughness } from './levels';
+import { ARMS, ArmId, BOLT, FLAME, GUN, POT, armsFor } from './arms';
 import { INCOME, MASTER, OIL, PATH, PATHS, Path, PathId, pathDef, recruitDef } from './paths';
 import { MapData, MapSize, generateMap, regions, waterBodies } from './maps';
 import { PathFinder, Rect } from './path';
@@ -48,7 +49,7 @@ export interface Unit {
   order: Order | null; queue: Order[]; path: number[] | null; pi: number; pathOk: boolean; pathKey: string; waiting: boolean; stuck: number; lastX: number; lastZ: number; cap: number;
   target: number; cd: number; swing: number; act: Activity; actT: number; hold: boolean; homeX: number; homeZ: number; scan: number;
   carry: number; carryRes: Res | null; lastNode: number; lastRes: Res | null; dead: boolean; hurtAt: number; camp: number;
-  /** До какого времени горит и кто поджёг. */ burn: number; burnBy: number; /** Рядом воевода или Ярослава со своим навыком. */ bold: boolean; /** Рядом Влада: до какого времени она бережёт от смертельного удара, и спасала ли уже. */ kept: number; saved: boolean; /** Рядом Андрей: до какого времени броня крепче. */ guarded: number; /** До какого времени сбит с толку и не дерётся. */ stun: number; /** До какого времени пьян. */ drunk: number; /** Когда умение снова готово. */ ready: number;
+  /** До какого времени горит и кто поджёг. */ burn: number; burnBy: number; /** До какого времени облит маслом. */ wet: number; /** Рядом воевода или Ярослава со своим навыком. */ bold: boolean; /** Рядом Влада: до какого времени она бережёт от смертельного удара, и спасала ли уже. */ kept: number; saved: boolean; /** Рядом Андрей: до какого времени броня крепче. */ guarded: number; /** До какого времени сбит с толку и не дерётся. */ stun: number; /** До какого времени пьян. */ drunk: number; /** Когда умение снова готово. */ ready: number;
   /** Дикий зверь: насколько приручён (0..1), до какого времени усмирён, до какого времени его приручают, когда снова пройдётся у логова. */ tamed: number; calm: number; wanted: number; roam: number; /** Клетка, куда бежит разведчик. */ goal: number; /** Насколько далеко разведчик обходит опасность: 1 широко, меньше только когда иначе не пройти. */ care: number; /** Стадо, на которое охотится крестьянин. */ prey: number; /** Несёт мясо, а не урожай. */ meat: boolean; /** Удар с разбега наготове. */ rush: boolean;
   /** Кто на борту. Пока бойцы плывут, на карте их нет. */ cargo: Unit[];
   /** Сколько клеток вокруг освещает сам, 0 не светит. */ light: number; /** До какого времени действует благословение церкви. */ blessed: number; /** Крестьянин в ополчении: ведёт себя как воин, пока его не вернут к работе. */ armed: boolean; /** Дело, к которому он вернётся. */ job: Order | null; /** Где его ударили: дальше нескольких клеток отсюда он не гонится. */ gx: number; gz: number;
@@ -60,15 +61,15 @@ export interface Building {
   /** Храм: его задевают камни катапульт, даже если целились рядом. */
   sacred?: boolean;
   /** Уровень от 1 до 3 и идущее улучшение. Пока оно идёт, здание работает как обычно. */
-  lvl: number; up: { t: number; total: number; cost: Cost; /** Ставят не уровень, а особое улучшение из найденного знания. */ lore?: LoreId } | null;
-  /** Особое улучшение, перезарядка пушки и куда она смотрит. */ lore: LoreId | null; /** Когда снова готова огненная стрела. */ flare: number; gun: number; aim: number;
+  lvl: number; up: { t: number; total: number; cost: Cost; /** Ставят не уровень, а особое улучшение из найденного знания. */ lore?: LoreId; /** Или ставят оружие. */ arm?: ArmId } | null;
+  /** Особое улучшение, перезарядка пушки или котла и куда смотрит ствол. */ lore: LoreId | null; /** Оружие на башне или стене. */ arm: ArmId | null; /** Когда снова готова огненная стрела. */ flare: number; gun: number; aim: number;
   /** Во сколько раз лучше урожай поля рядом с амбаром, 1 без амбара. */ rich: number; /** Сколько соседей помогает хозяйству. */ aided: number; /** Насколько вырос сад, от 0 до 1. */ ripe: number; /** Водоём, на котором стоит порт. */ body: number; /** Звери, которые живут на дворе. */ pen: BeastId[]; /** Выбранные пути развития. */ paths: PathId[]; /** Пути, в которых здание стало мастером. */ mastery: PathId[]; /** До какого времени действует настройка Андрея. */ tuned: number; /** Дом: что есть рядом. */ cozy: Comfort | null; /** Облик, который выбрал игрок: форма и цвет стен. Только вид. */ face: { form?: number; wall?: number } | null;
 }
 export interface ResNode { kind: 'node'; id: number; type: NodeId; cx: number; cz: number; size: number; x: number; z: number; amount: number; max: number; v: number; dead: boolean; hitAt: number; seen: boolean; /** Сколько секунд место находки уже удерживают. */ held: number; /** Чья это туша и как она лежит. */ game?: GameId; dir?: number; stag?: boolean }
 export type Entity = Unit | Building | ResNode;
-export interface Projectile { id: number; type: Shot; x0: number; y0: number; z0: number; x1: number; z1: number; t: number; dur: number; target: number; dmg: number; owner: number; src: number; splash: number; bonusB: number; siege: boolean; fire?: boolean }
+export interface Projectile { id: number; type: Shot; x0: number; y0: number; z0: number; x1: number; z1: number; t: number; dur: number; target: number; dmg: number; owner: number; src: number; splash: number; bonusB: number; siege: boolean; /** Сколько секунд горит тот, в кого попало. */ fire?: number; /** На сколько клеток огонь перекидывается на соседей. */ spread?: number; /** Броня не спасает. */ pierce?: boolean }
 /** Чем стреляют: стрела, камень катапульты, пушечное ядро, камень из пращи. */
-export type Shot = 'arrow' | 'spear' | 'boulder' | 'ball' | 'stone' | 'light';
+export type Shot = 'arrow' | 'bolt' | 'spear' | 'boulder' | 'ball' | 'stone' | 'light';
 /** Дымовая завеса Антона. */
 export interface Cloud { x: number; z: number; r: number; from: number; until: number; owner: number }
 export interface Player {
@@ -93,6 +94,7 @@ export type GameEvent =
   | { t: 'spotted'; n: ResNode } | { t: 'find'; id: FindId; owner: number; x: number; z: number } | { t: 'lore'; b: Building } | { t: 'skill'; u: Unit }
   | { t: 'trial'; k: 'omen' | 'bad' | 'good' | 'raid' | 'won'; text: string; x?: number; z?: number } | { t: 'beasts'; u: Unit } | { t: 'growl'; u: Unit } | { t: 'herd'; u: Unit } | { t: 'scent'; x: number; z: number; what: 'chest' | 'camp' } | { t: 'rush'; x: number; z: number } | { t: 'tamed'; u: Unit; owner: number } | { t: 'penned'; b: Building; id: BeastId } | { t: 'note'; owner: number; text: string } | { t: 'blaze'; x: number; z: number } | { t: 'boarded'; u: Unit; ship: Unit } | { t: 'drowned'; ship: Unit; n: number }
   | { t: 'levelup'; owner: number; id: ChampId; lvl: number } | { t: 'learned'; owner: number; id: SkillId } | { t: 'month'; u: Unit } | { t: 'saved'; u: Unit } | { t: 'bite'; from: Unit; to: Unit } | { t: 'tuned'; b: Building }
+  /** Поставили оружие; котёл опрокинулся на этих врагов. */ | { t: 'armed'; b: Building; id: ArmId } | { t: 'pour'; b: Building; at: { x: number; z: number }[] }
   /** Огненная стрела полетела освещать место. */ | { t: 'flare'; b: Building; f: Flare }
   /** Наступили новые сутки; month: вместе с ними новый месяц. */ | { t: 'day'; date: GameDate; month: boolean }
   /** Новости вольных городов в мирной игре. */ | { t: 'town'; id: number; k: 'met' | 'ask' | 'late' | 'thanks' | 'ready' | 'pact' | 'union' | 'fair' | 'dry'; text: string } /** Дела своего города: мастерские, ярмарка, путешествия. */ | { t: 'craft'; k: 'feast' | 'end' | 'back' | 'full'; text: string; b?: Building }
@@ -149,7 +151,7 @@ export class World {
   addUnit(type: UnitId, owner: number, x: number, z: number, def = UNITS[type]): Unit {
     const u: Unit = {
       kind: 'unit', id: this.nextId++, type, def, owner, x, z, px: x, pz: z, dir: this.rng.range(0, 6.28), hp: def.hp, maxHp: def.hp, order: null, queue: [], path: null, pi: 0, pathOk: true, pathKey: '', waiting: false, stuck: 0, lastX: x, lastZ: z, cap: 0,
-      target: 0, cd: 0, swing: -1, act: 'idle', actT: 0, hold: false, homeX: x, homeZ: z, scan: this.rng.next() * 0.5, carry: 0, carryRes: null, lastNode: 0, lastRes: null, dead: false, hurtAt: -9, camp: 0, burn: 0, burnBy: -1, bold: false, kept: 0, saved: false, guarded: 0, stun: 0, drunk: 0, ready: 0, tamed: 0, calm: 0, wanted: 0, roam: 0, goal: -1, care: 1, prey: 0, meat: false, rush: false, armed: false, light: 0, blessed: 0, cargo: [], job: null, gx: x, gz: z,
+      target: 0, cd: 0, swing: -1, act: 'idle', actT: 0, hold: false, homeX: x, homeZ: z, scan: this.rng.next() * 0.5, carry: 0, carryRes: null, lastNode: 0, lastRes: null, dead: false, hurtAt: -9, camp: 0, burn: 0, burnBy: -1, wet: 0, bold: false, kept: 0, saved: false, guarded: 0, stun: 0, drunk: 0, ready: 0, tamed: 0, calm: 0, wanted: 0, roam: 0, goal: -1, care: 1, prey: 0, meat: false, rush: false, armed: false, light: 0, blessed: 0, cargo: [], job: null, gx: x, gz: z,
     };
     if (type === 'worker') u.hp = u.maxHp = def.hp + MILITIA.hp[this.militia(owner)]; else if (this.soldier(def) && this.players[owner]?.techs.has('elite')) u.hp = u.maxHp = Math.round(Math.round(def.hp * (1 + SCI.elite)) * (this.players[owner]!.techs.has('veterans') ? 1 + SCI.veterans : 1)); else if (def.naval && this.players[owner]?.techs.has('hulls')) u.hp = u.maxHp = Math.round(def.hp * (1 + FLEET.hulls));
     for (const [k, [t, n]] of Object.entries(CRAFT.hp) as [TechId, [UnitId, number]][]) if (t === type && this.studied(owner, k)) u.hp = u.maxHp = Math.round(u.maxHp * (1 + n));
@@ -158,7 +160,7 @@ export class World {
   }
   addBuilding(type: BuildingId, owner: number, cx: number, cz: number, done = false): Building {
     const def = BUILDINGS[type]; const p = this.players[owner]; const maxHp = Math.round(def.hp * (p?.techs.has('masonry') ? 1.25 : 1) * (p?.techs.has('eternal') ? SCI.eternal : 1));
-    const b: Building = { kind: 'building', id: this.nextId++, type, def, owner, cx, cz, size: def.size, x: cx + def.size / 2, z: cz + def.size / 2, hp: done ? maxHp : Math.max(1, maxHp * 0.08), maxHp, progress: done ? 1 : 0, done, queue: [], rally: null, cd: 0, dead: false, seen: owner === 0, hurtAt: -9, tax: 0, open: 0, v: this.rng.next(), born: this.time, lvl: 1, up: null, lore: null, gun: 0, aim: 0.8, rich: 1, flare: 0, body: isShore(type) ? this.shoreBody(cx, cz, def.size) : 0, pen: [], aided: 0, ripe: done ? 1 : 0, paths: [], mastery: [], tuned: 0, cozy: null, face: null };
+    const b: Building = { kind: 'building', id: this.nextId++, type, def, owner, cx, cz, size: def.size, x: cx + def.size / 2, z: cz + def.size / 2, hp: done ? maxHp : Math.max(1, maxHp * 0.08), maxHp, progress: done ? 1 : 0, done, queue: [], rally: null, cd: 0, dead: false, seen: owner === 0, hurtAt: -9, tax: 0, open: 0, v: this.rng.next(), born: this.time, lvl: 1, up: null, lore: null, arm: null, gun: 0, aim: 0.8, rich: 1, flare: 0, body: isShore(type) ? this.shoreBody(cx, cz, def.size) : 0, pen: [], aided: 0, ripe: done ? 1 : 0, paths: [], mastery: [], tuned: 0, cozy: null, face: null };
     if (done) p?.built.add(type); this.buildings.push(b); this.byId.set(b.id, b); this.mark(cx, cz, def.size, b.id, this.passFor(b)); buryRoad(this, b); this.evict(b); return b;
   }
   private passFor(b: Building) { return isPlot(b.type) ? 1 : b.type === 'gate' && b.done ? 2 + b.owner : 0; }
@@ -531,20 +533,24 @@ export class World {
     if (t.kind === 'unit') { let d = atk + (u.def.bonus?.[t.def.cls] ?? 0) + (u.type === 'spearman' && (t.def.cls === 'cavalry' || t.def.cls === 'beast') && this.studied(u.owner, 'pikes') ? CRAFT.pikes : 0) - this.armorOf(t, false); if (rush) { d += GIFT.rush.atk; t.swing = -1; t.cd = Math.max(t.cd, GIFT.rush.stun); const L = Math.hypot(t.x - u.x, t.z - u.z) || 1; this.shift(t, ((t.x - u.x) / L) * 0.6, ((t.z - u.z) / L) * 0.6); this.events.push({ t: 'rush', x: t.x, z: t.z }); } if (u.order?.t === 'tame' && u.order.id === t.id) d = Math.min(d, t.hp - 1); /* ослабить, а не убить */ this.hurt(t, d, u.owner, u.id); this.events.push({ t: 'hit', x: t.x, z: t.z, metal: t.def.armor > 0 }); }
     else { this.damageB(t, atk * 0.4 + (u.def.bonus?.building ?? 0) - (BUILD_ARMOR[t.type] ?? 2), u.owner); this.events.push({ t: 'hit', x: u.x, z: u.z, metal: false }); const s = t.def.spikes; /* шипы ранят, но тревогу у хозяина воина не поднимают */ if (s && t.done && !t.dead) { if (u.hp > s) u.hp -= s; else this.hurt(u, s, t.owner, 0); } }
   }
-  private shoot(type: Shot, x: number, y: number, z: number, t: Unit | Building, dmg: number, owner: number, src: number, splash = 0, bonusB = 0, siege = false) {
-    const d = Math.hypot(t.x - x, t.z - z); const sp = type === 'arrow' ? 15 : type === 'light' || type === 'spear' ? 13 : type === 'stone' ? 12 : type === 'ball' ? 19 : 8.5; let tx = t.x, tz = t.z; if (t.kind === 'building') { tx = Math.max(t.cx + 0.3, Math.min(t.cx + t.size - 0.3, x)); tz = Math.max(t.cz + 0.3, Math.min(t.cz + t.size - 0.3, z)); }
-    this.projectiles.push({ id: this.nextId++, type, x0: x, y0: this.height(x, z) + y, z0: z, x1: tx, z1: tz, t: 0, dur: Math.max(0.15, d / sp), target: t.id, dmg, owner, src, splash, bonusB, siege }); this.events.push({ t: 'shoot', x, z, type });
+  private shoot(type: Shot, x: number, y: number, z: number, t: Unit | Building, dmg: number, owner: number, src: number, splash = 0, bonusB = 0, siege = false): Projectile {
+    const d = Math.hypot(t.x - x, t.z - z); const sp = type === 'arrow' ? 15 : type === 'light' || type === 'spear' ? 13 : type === 'stone' ? 12 : type === 'ball' ? 19 : type === 'bolt' ? 22 : 8.5; let tx = t.x, tz = t.z; if (t.kind === 'building') { tx = Math.max(t.cx + 0.3, Math.min(t.cx + t.size - 0.3, x)); tz = Math.max(t.cz + 0.3, Math.min(t.cz + t.size - 0.3, z)); }
+    const p: Projectile = { id: this.nextId++, type, x0: x, y0: this.height(x, z) + y, z0: z, x1: tx, z1: tz, t: 0, dur: Math.max(0.15, d / sp), target: t.id, dmg, owner, src, splash, bonusB, siege }; this.projectiles.push(p); this.events.push({ t: 'shoot', x, z, type }); return p;
   }
   private updateProjectiles() {
     for (const p of this.projectiles) {
-      p.t += DT; const t = this.byId.get(p.target); if ((p.type === 'arrow' || p.type === 'spear' || p.type === 'stone' || p.type === 'light') && t?.kind === 'unit') { p.x1 = t.x; p.z1 = t.z; } if (p.t < p.dur) continue;
+      p.t += DT; const t = this.byId.get(p.target); if ((p.type === 'arrow' || p.type === 'bolt' || p.type === 'spear' || p.type === 'stone' || p.type === 'light') && t?.kind === 'unit') { p.x1 = t.x; p.z1 = t.z; } if (p.t < p.dur) continue;
       if (p.splash) {
-        this.events.push({ t: 'impact', x: p.x1, z: p.z1 }); this.near(p.x1, p.z1, p.splash, (u) => { if (this.hostile(u.owner, p.owner) && Math.hypot(u.x - p.x1, u.z - p.z1) < p.splash + u.def.radius) this.hurt(u, p.dmg - this.armorOf(u, true) * 0.5, p.owner, p.src); });
+        this.events.push({ t: 'impact', x: p.x1, z: p.z1 }); this.near(p.x1, p.z1, p.splash, (u) => { if (this.hostile(u.owner, p.owner) && Math.hypot(u.x - p.x1, u.z - p.z1) < p.splash + u.def.radius) { this.hurt(u, p.dmg - this.armorOf(u, true) * 0.5, p.owner, p.src); if (p.fire) this.ignite(u, p.fire, p.owner); } });
         for (const b of [...this.buildings]) if ((this.hostile(b.owner, p.owner) && this.rectDist(p.x1, p.z1, b) < 0.4) || (b.sacred && this.rectDist(p.x1, p.z1, b) < p.splash)) this.damageB(b, p.dmg + p.bonusB, p.owner);
-      } else if (t?.kind === 'unit' && p.type === 'arrow' && this.clouds.length && this.smoked(t.x, t.z, t.owner, true) && this.rng.next() < HERO.smoke.cover) { /* стрела ушла в дым */ } else if (t?.kind === 'unit') { this.hurt(t, p.dmg - this.armorOf(t, true), p.owner, p.src); if (p.fire && !t.dead) { t.burn = this.time + FIRE.sec; t.burnBy = p.owner; } if (t.owner !== HERD) this.events.push({ t: 'hit', x: t.x, z: t.z, metal: false }); } else if (t?.kind === 'building') this.damageB(t, p.dmg * 0.25 - 1, p.owner);
+      } else if (t?.kind === 'unit' && p.type === 'arrow' && this.clouds.length && this.smoked(t.x, t.z, t.owner, true) && this.rng.next() < HERO.smoke.cover) { /* стрела ушла в дым */ } else if (t?.kind === 'unit') { this.hurt(t, p.dmg - (p.pierce ? 0 : this.armorOf(t, true)), p.owner, p.src); if (p.fire) { this.ignite(t, p.fire, p.owner); if (p.spread) this.near(t.x, t.z, p.spread, (u) => { if (u !== t && this.hostile(u.owner, p.owner) && !this.shy(u) && Math.hypot(u.x - t.x, u.z - t.z) <= p.spread!) this.ignite(u, FLAME.sec, p.owner); }); } if (t.owner !== HERD) this.events.push({ t: 'hit', x: t.x, z: t.z, metal: false }); } else if (t?.kind === 'building') this.damageB(t, p.dmg * 0.25 - 1 + (p.fire ? FLAME.building : 0), p.owner);
     }
     this.projectiles = this.projectiles.filter((p) => p.t < p.dur);
   }
+  /** Зверь, которого сейчас приручают или уже усмирили: здания его не трогают. */
+  private shy(u: Unit) { return u.owner === WILD && Math.max(u.calm, u.wanted) > this.time; }
+  /** Поджечь бойца. Облитый маслом горит вдвое дольше. */
+  private ignite(u: Unit, sec: number, by: number) { if (u.dead) return; u.burn = Math.max(u.burn, this.time + sec * (u.wet > this.time ? 2 : 1)); u.burnBy = by; }
   private alert(x: number, z: number, owner: number) { if (owner === 0 && this.time - this.alertAt > 14) { this.alertAt = this.time; this.events.push({ t: 'attacked', x, z, owner }); } this.players[owner]?.ai?.onAttacked(x, z); }
   private hurt(u: Unit, dmg: number, by: number, src: number) {
     if (u.dead) return; u.hp -= Math.max(1, dmg); u.hurtAt = this.time; if (u.owner === HERD) { const s = this.unit(src); this.scare(u.camp, s ?? u); if (u.hp <= 0) this.fell(u); return; } this.alert(u.x, u.z, u.owner);
@@ -707,8 +713,8 @@ export class World {
 
   // ---------- здания ----------
   private updateBuilding(b: Building) {
-    if (!b.done) return; const p = this.players[b.owner]; if (b.up && (b.up.t += DT * this.brisk(b) * (p?.techs.has('architect') ? 1.3 : 1) * (1 + (p?.craft ?? 0)) * (p?.techs.has('menders') ? SCI.menders : 1)) >= b.up.total) { if (b.up.lore) this.equip(b, b.up.lore); else this.raise(b); }
-    if (b.lore === 'cannon') this.fireCannon(b);
+    if (!b.done) return; const p = this.players[b.owner]; if (b.up && (b.up.t += DT * this.brisk(b) * (p?.techs.has('architect') ? 1.3 : 1) * (1 + (p?.craft ?? 0)) * (p?.techs.has('menders') ? SCI.menders : 1)) >= b.up.total) { if (b.up.lore) this.equip(b, b.up.lore); else if (b.up.arm) this.mount(b, b.up.arm); else this.raise(b); }
+    if (b.lore === 'cannon') this.fireCannon(b); if (b.arm === 'oil') this.scald(b);
     if (b.def.ripen && b.ripe < 1) { b.ripe = Math.min(1, b.ripe + (DT / b.def.ripen) * this.brisk(b)); return; }
     if (b.type === 'gate') { let near = false; this.near(b.x, b.z, 2.6, (u) => { if (u.owner === b.owner && Math.hypot(u.x - b.x, u.z - b.z) < 2.4) near = true; }); b.open += ((near ? 1 : 0) - b.open) * 0.15; }
     if (b.type === 'lumbermill' && p?.techs.has('planting') && (this.tickNo + b.id * 20) % (CRAFT.planting.every * 20) === 0) this.plant(b);
@@ -721,7 +727,7 @@ export class World {
     if (b.type === 'kennel' && p) this.runKennel(b, p);
     if (b.type === 'bonfire' && this.tickNo % 20 === 0) this.near(b.x, b.z, WARM.near, (u) => { if (u.hp < u.maxHp && this.friends(u.owner, b.owner) && !u.def.naval && this.time - u.hurtAt > WARM.rest && Math.hypot(u.x - b.x, u.z - b.z) <= WARM.near) u.hp = Math.min(u.maxHp, u.hp + (b.def.heal ?? WARM.hp)); });
     if (b.type === 'church' && this.tickNo % 10 === 0) this.near(b.x, b.z, b.def.aura ?? 9, (u) => { if (u.owner === b.owner && u.hp < u.maxHp && this.time - u.hurtAt > 3) u.hp = Math.min(u.maxHp, u.hp + (b.def.heal ?? 2)); if (u.owner === b.owner && b.paths.includes('blessing') && Math.hypot(u.x - b.x, u.z - b.z) <= (b.def.aura ?? 9)) u.blessed = this.time + 1; });
-    if (b.def.atk) { b.cd -= DT; if (b.cd <= 0) { const far = p?.techs.has('bastions'), r = b.def.range! + b.size / 2 + (far ? SCI.bastions.range : 0); const t: { u: Unit; d: number }[] = []; this.near(b.x, b.z, r, (u) => { if (!this.hostile(b.owner, u.owner) || this.unseen(u, b.x, b.z) || (u.owner === WILD && Math.max(u.calm, u.wanted) > this.time)) return; const d = Math.hypot(u.x - b.x, u.z - b.z); if (d <= r) t.push({ u, d }); }); if (t.length) { t.sort((x, y) => x.d - y.d); const bonus = (p?.techs.has('arrows1') ? 2 : 0) + (p?.techs.has('arrows2') ? 3 : 0) + (p?.techs.has('arrows3') ? SCI.arrows3 : 0) + (far ? SCI.bastions.atk : 0); for (let i = 0; i < b.def.arrows!; i++) { const q = t[i % t.length].u; this.shoot('arrow', b.x + this.rng.range(-0.6, 0.6), b.type === 'castle' ? 5 : 3.6, b.z + this.rng.range(-0.6, 0.6), q, b.def.atk + bonus, b.owner, 0); if (b.lore === 'fire') this.projectiles[this.projectiles.length - 1].fire = true; } b.cd = b.def.cooldown! / this.tuning(b, 'work'); } else b.cd = 0.25; } }
+    if (b.def.atk && (b.cd -= DT) <= 0) this.volley(b);
     const q = b.queue[0]; if (!q || !p) return;
     if (q.kind === 'unit' && q.t === 0) { const pop = UNITS[q.id as UnitId].pop; if (p.pop + pop > p.popCap) return; p.pop += pop; }
     q.t += DT * this.pace(b, q.id); if (q.t < q.total) return; b.queue.shift();
@@ -886,14 +892,51 @@ export class World {
   whyNotLore(b: Building): string | null { const l = this.loreOf(b); if (!l) return 'Нужно особое знание'; if (b.up) return 'Здание уже улучшают'; return this.canAfford(b.owner, l.cost) ? null : 'Не хватает ресурсов'; }
   addLore(b: Building): boolean { const l = this.loreOf(b); if (b.dead || !l || this.whyNotLore(b)) return false; this.pay(b.owner, l.cost); b.up = { t: 0, total: l.time, cost: l.cost, lore: l.id }; return true; }
   private equip(b: Building, id: LoreId) { b.up = null; b.lore = id; this.events.push({ t: 'lore', b }); }
+  /** В кого целит пушка: где врагов гуще, машина считается за троих. */
+  private crowd(list: Unit[], splash: number): Unit | null { let best: Unit | null = null, bs = 0; for (const u of list) { let k = u.def.cls === 'siege' ? 3 : 1; for (const o of list) if (o !== u && Math.hypot(o.x - u.x, o.z - u.z) < splash) k++; if (k > bs) { bs = k; best = u; } } return best; }
+
+  // ---------- вооружение башен и стен ----------
+  /** Какое оружие можно поставить на это укрепление. Открывается вместе с улучшениями зданий; в миссиях, где нужная эпоха закрыта, его нет. */
+  armsOf(b: Building): ArmId[] { return b.done && !this.quiet && !this.locked(b.owner, UPGRADE) ? armsFor(b.type).filter((id) => this.attainable(b.owner, ARMS[id].age)) : []; }
+  armCost(owner: number, id: ArmId): Cost { return this.dear(owner, ARMS[id].cost); }
+  whyNotArm(b: Building, id: ArmId): string | null {
+    if (!this.armsOf(b).includes(id)) return 'Сюда это не поставить'; if (b.arm === id) return 'Уже стоит'; if (b.up) return 'Здание уже улучшают';
+    return this.players[b.owner].age < ARMS[id].age ? `Нужна эпоха «${AGE_NAME[ARMS[id].age]}»` : this.canAfford(b.owner, this.armCost(b.owner, id)) ? null : 'Не хватает ресурсов';
+  }
+  /** Начать ставить оружие. Пока его ставят, башня стреляет по-прежнему. */
+  fit(b: Building, id: ArmId): boolean { if (b.dead || this.whyNotArm(b, id)) return false; const cost = this.armCost(b.owner, id); this.pay(b.owner, cost); b.up = { t: 0, total: ARMS[id].time, cost, arm: id }; return true; }
+  private mount(b: Building, id: ArmId) { b.up = null; b.arm = id; b.cd = 0; b.gun = 0; this.events.push({ t: 'armed', b, id }); }
+  /** Залп здания: стрелы, а у вооружённой башни огонь, баллиста или пушка. */
+  private volley(b: Building) {
+    const p = this.players[b.owner], d = b.def, far = p?.techs.has('bastions'), half = b.size / 2, r = d.range! + half + (far ? SCI.bastions.range : 0) + (b.arm === 'ballista' ? BOLT.range : b.arm === 'gun' ? GUN.range : 0), blind = b.arm === 'gun' ? GUN.blind + half : 0; const t: { u: Unit; d: number }[] = [];
+    this.near(b.x, b.z, r, (u) => { if (!this.hostile(b.owner, u.owner) || this.unseen(u, b.x, b.z) || this.shy(u)) return; const q = Math.hypot(u.x - b.x, u.z - b.z); if (q <= r && q >= blind) t.push({ u, d: q }); }); t.sort((x, y) => x.d - y.d); b.cd = 0.25;
+    const goal = t[0]?.u ?? (b.arm === 'flame' ? this.tinder(b, r) : null); if (!goal) return;
+    const atk = d.atk! + (p?.techs.has('arrows1') ? 2 : 0) + (p?.techs.has('arrows2') ? 3 : 0) + (p?.techs.has('arrows3') ? SCI.arrows3 : 0) + (far ? SCI.bastions.atk : 0), wait = d.cooldown! / this.tuning(b, 'work'), y = b.type === 'castle' ? 5 : 3.6, greek = b.lore === 'fire' ? FIRE.sec : 0;
+    if (b.arm === 'gun') {
+      const u = this.crowd(t.map((q) => q.u), GUN.splash)!; b.aim = Math.atan2(u.x - b.x, u.z - b.z); this.shoot('ball', b.x, 3.2, b.z, u, GUN.base + atk * d.arrows! * GUN.per, b.owner, 0, GUN.splash).fire = greek; b.cd = (wait * GUN.wait) / d.cooldown!; return;
+    }
+    if (b.arm === 'ballista') {
+      // сначала те, против кого она сильна
+      const l = t.map((q) => q.u), strong = (u: Unit) => BOLT.on.includes(u.def.cls); l.sort((x, z) => +strong(z) - +strong(x)); b.aim = Math.atan2(l[0].x - b.x, l[0].z - b.z);
+      for (let i = 0; i < d.arrows!; i++) { const u = l[i % l.length], q = this.shoot('bolt', b.x + this.rng.range(-0.25, 0.25), 3.1, b.z + this.rng.range(-0.25, 0.25), u, atk * BOLT.atk * (strong(u) ? BOLT.bonus : 1), b.owner, 0); q.pierce = true; q.fire = greek; } b.cd = wait * BOLT.wait; return;
+    }
+    const hot = b.arm === 'flame'; for (let i = 0; i < d.arrows!; i++) { const q = this.shoot('arrow', b.x + this.rng.range(-0.6, 0.6), y, b.z + this.rng.range(-0.6, 0.6), t.length ? t[i % t.length].u : goal, atk * (hot ? FLAME.atk : 1), b.owner, 0); q.fire = (hot ? FIRE.sec : 0) + greek; if (hot) q.spread = FLAME.spread; } b.cd = wait;
+  }
+  /** Ближайшее вражеское здание, до которого достанут огненные стрелы. Лагеря, логова и храмы башня не трогает. */
+  private tinder(b: Building, r: number): Building | null { let best: Building | null = null, bd = r; for (const o of this.buildings) { if (!this.players[o.owner] || o.sacred || o.type === 'camp' || !this.hostile(b.owner, o.owner)) continue; const d = this.rectDist(b.x, b.z, o); if (d < bd) { bd = d; best = o; } } return best; }
+  /** Котёл на стене: ждёт врага у самой стены, выливается на всех, до кого достаёт, и греется снова. */
+  private scald(b: Building) {
+    if ((b.gun -= DT) > 0) return; b.gun = 0.4; const l: Unit[] = []; this.near(b.x, b.z, b.size / 2 + POT.range + 1, (u) => { if (this.hostile(b.owner, u.owner) && !u.def.naval && !this.shy(u) && !this.unseen(u, b.x, b.z) && this.rectDist(u.x, u.z, b) <= POT.range) l.push(u); });
+    if (!l.length) return; b.gun = POT.wait; this.events.push({ t: 'pour', b, at: l.map((u) => ({ x: u.x, z: u.z })) }); for (const u of l) { u.wet = this.time + POT.wet; this.hurt(u, POT.dmg - this.armorOf(u, false) * 0.5, b.owner, 0); }
+  }
   private fireCannon(b: Building) {
-    b.gun -= DT; if (b.gun > 0) return; b.gun = 0.3; const r = CANNON.range + b.size / 2; let best: Unit | null = null, bs = 0; const list: Unit[] = []; this.near(b.x, b.z, r, (u) => { if (this.hostile(b.owner, u.owner) && (!u.def.naval || u.def.atk) && Math.hypot(u.x - b.x, u.z - b.z) <= r) list.push(u); });
-    for (const u of list) { let k = u.def.cls === 'siege' ? 3 : 1; for (const o of list) if (o !== u && Math.hypot(o.x - u.x, o.z - u.z) < CANNON.splash) k++; if (k > bs) { bs = k; best = u; } } if (!best) return;
+    b.gun -= DT; if (b.gun > 0) return; b.gun = 0.3; const r = CANNON.range + b.size / 2; const list: Unit[] = []; this.near(b.x, b.z, r, (u) => { if (this.hostile(b.owner, u.owner) && (!u.def.naval || u.def.atk) && Math.hypot(u.x - b.x, u.z - b.z) <= r) list.push(u); });
+    const best = this.crowd(list, CANNON.splash); if (!best) return;
     b.aim = Math.atan2(best.x - b.x, best.z - b.z); b.gun = CANNON.cooldown; this.shoot('ball', b.x, 3.2, b.z, best, CANNON.dmg, b.owner, 0, CANNON.splash);
   }
   /** Дважды в секунду: горящие стрелы, помощь героев, починка от краеугольного камня. */
   private updateLore() {
-    for (const u of [...this.units]) { if (u.dead) continue; u.bold = false; if (u.burn > this.time) this.hurt(u, FIRE.dmg, u.burnBy, 0); }
+    for (const u of [...this.units]) { if (u.dead) continue; u.bold = false; if (u.burn > this.time) this.hurt(u, FIRE.dmg * (u.def.cls === 'siege' ? FLAME.siege : 1), u.burnBy, 0); }
     for (const u of this.units) if (u.hp < u.maxHp && !u.dead && this.time - u.hurtAt > SCI.medics.rest && this.soldier(u.def) && this.players[u.owner]?.techs.has('medics')) u.hp = Math.min(u.maxHp, u.hp + SCI.medics.hp);
     for (const p of this.players) {
       if (p.hero) { const h = this.units.find((u) => u.owner === p.id && u.type === p.hero); if (h && h.type !== 'arina') this.near(h.x, h.z, SKILL.aura, (u) => { if (u.owner !== p.id || Math.hypot(u.x - h.x, u.z - h.z) > SKILL.aura) return; if (h.type === 'ratibor') u.bold = !isCivil(u.def); else if (u.hp < u.maxHp && this.time - u.hurtAt > 2) u.hp = Math.min(u.maxHp, u.hp + 2); }); }

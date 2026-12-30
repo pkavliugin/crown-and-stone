@@ -1,6 +1,6 @@
 import { store } from './store';
 /** Звук целиком синтезируется: ни одного аудиофайла. */
-export type Sfx = 'chop' | 'mine' | 'build' | 'farm' | 'arrow' | 'boulder' | 'clash' | 'thud' | 'impact' | 'death' | 'collapse' | 'built' | 'trained' | 'tech' | 'alarm' | 'click' | 'order' | 'attack' | 'coin' | 'error' | 'win' | 'lose' | 'horn' | 'growl';
+export type Sfx = 'chop' | 'mine' | 'build' | 'farm' | 'arrow' | 'boulder' | 'clash' | 'thud' | 'impact' | 'death' | 'collapse' | 'built' | 'trained' | 'tech' | 'alarm' | 'click' | 'order' | 'attack' | 'coin' | 'error' | 'win' | 'lose' | 'horn' | 'growl' | 'pour';
 export class Sound {
   private c: AudioContext | null = null; private out!: GainNode; private mus!: GainNode; private rev!: ConvolverNode; private noise!: AudioBuffer; private last = new Map<string, number>(); private next = 0; private bar = 0; private timer = 0; vol = +(store.get('cs-vol') ?? 0.7); music = store.get('cs-mus') !== '0'; private calm = 1;
   /** Браузер разрешает звук только после действия игрока. */
@@ -27,6 +27,7 @@ export class Sound {
       case 'alarm': for (let i = 0; i < 2; i++) { this.brass(t + i * 0.34, 220, 0.26, 0.2); this.brass(t + i * 0.34, 330, 0.26, 0.16); } break; case 'horn': this.brass(t, 147, 1.1, 0.24); this.brass(t + 0.02, 220, 1.1, 0.17); this.brass(t + 0.9, 294, 1.3, 0.2); break;
       case 'growl': this.o(t, 92 * r, 0.3 * v, 0.7, 'sawtooth', pan, 58, 0.08); this.o(t, 131 * r, 0.12 * v, 0.6, 'square', pan, 74, 0.1); this.n(t, 340 * r, 1.2, 0.3 * v, 0.7, 'lowpass', pan, 160); break;
       case 'click': this.n(t, 1800, 4, 0.16, 0.03); this.o(t, 520, 0.05, 0.04, 'triangle'); break; case 'order': this.o(t, 262 * r, 0.1, 0.09, 'triangle'); this.o(t + 0.05, 330 * r, 0.08, 0.1, 'triangle'); break; case 'attack': this.o(t, 196, 0.15, 0.12, 'sawtooth', 0, 147); this.n(t, 3500, 2, 0.12, 0.08); break;
+      case 'pour': this.n(t, 3200, 0.7, 0.3 * v, 0.9, 'highpass', pan, 5200); this.n(t, 500 * r, 1, 0.3 * v, 0.35, 'lowpass', pan, 160); break;
       case 'coin': this.o(t, 1568, 0.05 * v, 0.14, 'sine', pan); this.o(t + 0.05, 2093, 0.05 * v, 0.2, 'sine', pan); break; case 'error': this.o(t, 155, 0.16, 0.14, 'square', 0, 120); break;
       case 'win': [[294, 0], [370, 0.18], [440, 0.36], [587, 0.54], [740, 0.9], [587, 0.9], [440, 0.9]].forEach(([f, d]) => this.brass(t + d, f, d > 0.8 ? 2 : 0.3, 0.16)); break; case 'lose': [[294, 0], [262, 0.4], [233, 0.8], [220, 1.2], [147, 1.2]].forEach(([f, d]) => this.brass(t + d, f, d > 1 ? 2.2 : 0.5, 0.15)); break;
     }
