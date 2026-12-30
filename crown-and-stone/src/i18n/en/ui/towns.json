@@ -11,11 +11,9 @@
  " Сейчас платят в полтора раза больше!": " They now pay one and a half times more!",
  "Продавать {0}": "Sell {0}",
  "еду": "food",
- "{0} За 100 единиц: {1} золота и ещё {2} за дорогу. Второе нажатие снимает товар.": "{0} For 100 units: {1} gold and {2} more for the journey. Press again to remove the goods.",
  "Послать караван": "Send a Caravan",
  "Свободный караван будет ходить сюда сам: туда с товаром, обратно с золотом и покупками. Можно и выбрать караван, а потом нажать на город правой кнопкой.": "A free caravan will keep going here by itself: there with goods, back with gold and purchases. You can also select a caravan and then right-click the town.",
  "Закупать {0}": "Buy {0}",
- "{0} 100 единиц стоят {1} золота: караван заплатит из выручки или из казны и привезёт товар домой.": "{0} 100 units cost {1} gold: the caravan pays from its earnings or the treasury and brings the goods home.",
  "Здесь это делают сами и продают дёшево.": "They make this themselves and sell it cheaply.",
  "Привозной товар, здесь он недёшев.": "Imported goods, not cheap here.",
  "домой": "home",
@@ -61,5 +59,11 @@
  "ждёт союза": "ready for an alliance",
  "ждёт договора": "ready for a pact",
  "Ещё не найдены": "Not found yet",
- "Где-то в тумане есть города": "There are towns somewhere in the fog"
+ "Где-то в тумане есть города": "There are towns somewhere in the fog",
+ "{0} За 100 единиц: {1} золота и ещё {2} за дорогу. Второе нажатие снимает товар.{3}": "{0} For 100 units: {1} gold and {2} more for the journey. Press again to remove the goods.{3}",
+ " Сколько всего продать, выберите над кнопками.": " Choose the total to sell above the buttons.",
+ " Осталось отправить: {0}.": " Left to send: {0}.",
+ "{0} 100 единиц стоят {1} золота: караван заплатит из выручки или из казны и привезёт товар домой.{2}": "{0} 100 units cost {1} gold: the caravan pays from its earnings or the treasury and brings the goods home.{2}",
+ " Сколько всего закупить, выберите над кнопками.": " Choose the total to buy above the buttons.",
+ " Осталось закупить: {0}.": " Left to buy: {0}."
 }

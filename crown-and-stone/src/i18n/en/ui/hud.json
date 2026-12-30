@@ -83,12 +83,7 @@
  "Откупиться от разбойников": "Pay Off the Bandits",
  "Разбойников {0}. Получив золото, они повернут назад.": "There are {0} bandits. Once they get the gold, they will turn back.",
  "купить": "buy",
- "Купить 100 {0}": "Buy 100 {0}",
- "Купцы берут {0} золота.": "The merchants ask {0} gold.",
  "продать": "sell",
- "Продать 100 {0}": "Sell 100 {0}",
- "Вы получите {0} золота.": "You will get {0} gold.",
- "Нужно 100 {0}": "Needs 100 {0}",
  "мастер": "master",
  "путь": "path",
  "Мастерство": "Mastery",
@@ -245,5 +240,13 @@
  "Отменить расчистку": "Cancel Clearing",
  "Снять отметку со всех деревьев. Сейчас отмечено: {0}.": "Unmark all trees. Marked now: {0}.",
  "Расчищает место": "Clearing land",
- "Идёт расчищать место": "On the way to clear land"
+ "Идёт расчищать место": "On the way to clear land",
+ "Купить {0} на всё золото": "Buy {0} with all gold",
+ "Купить {0} {1}": "Buy {0} {1}",
+ "Хватит на {0} {1}. Сколько покупать, выберите над кнопками.": "Enough for {0} {1}. Choose how much to buy above the buttons.",
+ "Купцы берут {0} золота. Сколько покупать, выберите над кнопками.": "The merchants ask {0} gold. Choose how much to buy above the buttons.",
+ "Продавать нечего": "Nothing to sell",
+ "Продать весь запас {0}": "Sell all {0}",
+ "Продать {0} {1}": "Sell {0} {1}",
+ "Вы получите {0} золота. Сколько продавать, выберите над кнопками.": "You will get {0} gold. Choose how much to sell above the buttons."
 }
