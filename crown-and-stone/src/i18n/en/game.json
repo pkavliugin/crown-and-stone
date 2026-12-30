@@ -216,5 +216,10 @@
  "Загрузить сохранение": "Load Save",
  "<button class=\"btn\" id=\"s\">Сохранить</button>": "<button class=\"btn\" id=\"s\">Save</button>",
  "Сохранено": "Saved",
- "Не получилось сохранить": "Could not save"
+ "Не получилось сохранить": "Could not save",
+ "Место расчищено, можно строить": "The ground is clear, you can build",
+ "Коснитесь одного угла участка, потом другого": "Tap one corner of the area, then the opposite one",
+ "Обведите мышью лес, который мешает": "Drag the mouse over the trees that are in the way",
+ "Здесь нет деревьев": "There are no trees here",
+ "Мешает лес. Выберите крестьян и нажмите «Расчистить место»": "Trees are in the way. Select peasants and press “Clear Land”"
 }

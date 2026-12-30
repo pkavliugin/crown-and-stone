@@ -74,5 +74,6 @@
  "Приручить можно только дикого зверя": "Only a wild beast can be tamed",
  "Нет места для зверя: стройте дома": "There is no room for the beast: build houses",
  "На дворе нет мест: улучшите его или постройте второй": "There is no room in the yard: upgrade it or build a second one",
- "Сундук: +{0} {1}": "Chest: +{0} {1}"
+ "Сундук: +{0} {1}": "Chest: +{0} {1}",
+ "К отмеченным деревьям не подойти. Отметьте лес и вокруг них": "The marked trees cannot be reached. Mark the forest around them too"
 }
