@@ -13,6 +13,8 @@ import { ChampId, isChamp, newChamp } from '../sim/heroes';
 import { heroPicker } from './hero';
 import { MAX_TOWNS, MIN_TOWNS } from '../sim/peace';
 import { openBio, showCodex } from './codex';
+import { SaveInfo, savedGames } from '../saves';
+import { saveTitle, showSaves } from './saves';
 import type { Assets } from '../render/assets';
 import type { Quality } from '../render/view';
 
@@ -33,7 +35,7 @@ function film(after: Promise<unknown>): { box: HTMLElement; hold: HTMLButtonElem
   return { box, hold, play: (on) => { if (!v.src || held) return; if (on) run(); else v.pause(); }, end: () => { gone = true; v.pause(); v.removeAttribute('src'); v.load(); } };
 }
 
-export function showMenu(ui: HTMLElement, start: (c: Choice) => void, sound: () => void, campaign: () => void, ready: Promise<Assets>) {
+export function showMenu(ui: HTMLElement, start: (c: Choice) => void, sound: () => void, campaign: () => void, ready: Promise<Assets>, resume: (s: SaveInfo) => void) {
   const saved = JSON.parse(store.get('cs-opt2') ?? '{}') as Partial<Choice>; const st: Choice = { map: MAPS.some((m) => m.id === saved.map) ? saved.map! : 'valley', opponents: saved.opponents ?? 1, difficulty: saved.difficulty && DIFF[saved.difficulty] ? saved.difficulty : 'easy', quality: saved.quality ?? suggestQuality(), seed: 1 + Math.floor(Math.random() * 99999), size: saved.size && SIZES[saved.size] ? saved.size : 'big', hero: saved.hero === '' || isChamp(saved.hero ?? '') ? saved.hero : 'vlada', calm: !!saved.calm, towns: Math.max(MIN_TOWNS, Math.min(MAX_TOWNS, saved.towns ?? 3)) };
   const save = () => store.set('cs-opt2', JSON.stringify(st));
   /** Ряд переключателей; возвращает сам ряд и функцию, которая отмечает выбранное. */
@@ -52,6 +54,11 @@ export function showMenu(ui: HTMLElement, start: (c: Choice) => void, sound: () 
   const gfx = seg([['low', 'Простая'], ['medium', 'Средняя'], ['high', 'Высокая']], () => st.quality, (v) => (st.quality = v as Quality)), gl = el('div', 'gfx', '<span>Графика</span>'); gl.append(gfx.box);
   const tongue = seg(LANGS, () => LANG, (v) => { if (v !== LANG) setLang(v as Lang); }), ln = el('div', 'lang', '<span>Язык</span>'); ln.append(tongue.box); tongue.mark(); gl.append(ln);
   const book = el('button', 'btn book', `${I.book}<span>Энциклопедия<small>Здания, войско, находки и советы</small></span>`); book.onclick = () => { sound(); m.style.display = 'none'; clip.play(false); showCodex(ui, () => { m.style.display = ''; clip.play(true); book.focus({ preventScroll: true }); }, sound, { assets: ready, quality: st.quality }); };
+  // начатая партия стоит первой: на следующий день достаточно одного нажатия
+  const past = el('div', 'past'), offer = (l: SaveInfo[]) => {
+    past.replaceChildren(); past.remove(); m.classList.toggle('has-past', !!l.length); tale.classList.toggle('go', !l.length); if (!l.length) return; const t = saveTitle(l[0]), on = el('button', 'btn go', `${I.play}<span>Продолжить<small>${t.name}, ${t.when}</small></span>`); on.onclick = () => { sound(); leave(); resume(l[0]); }; past.append(on);
+    if (l.length > 1) { const more = el('button', 'btn more', `${I.save}<b>${l.length}</b>`); more.title = 'Все сохранения'; more.setAttribute('aria-label', 'Все сохранения'); more.onclick = () => { sound(); showSaves(ui, sound, (s) => { leave(); resume(s); }, offer); }; past.append(more); } pick.prepend(past);
+  }; void savedGames().then((l) => { if (m.isConnected) offer(l); });
   pick.append(tale, free, book); inn.append(pick, gl);
 
   // ---------- настройка свободной игры ----------

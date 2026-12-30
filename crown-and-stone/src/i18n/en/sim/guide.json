@@ -913,5 +913,17 @@
  "Торговля": "Trade",
  "Обмен": "Exchange",
  "Башня": "Watchtower",
- "Делает": "Makes"
+ "Делает": "Makes",
+ "Сохранения": "Saves",
+ "Как продолжить начатую партию": "How to continue a game you started",
+ "Партия сохраняется сама: раз в две минуты, при выходе в меню и когда вы закрываете вкладку. На следующий день нажмите «Продолжить» на главном экране, и город будет таким, каким вы его оставили.": "The game saves itself: every two minutes, when you leave to the menu and when you close the tab. The next day, press “Continue” on the main screen, and your town will be just as you left it.",
+ "Как это устроено": "How it works",
+ "Своё сохранение": "Your own save",
+ "Откройте меню игры и нажмите «Сохранить». Такое сохранение не перезаписывается само, и после поражения к нему можно вернуться.": "Open the game menu and press “Save”. The game never overwrites this save by itself, and you can return to it after a defeat.",
+ "Несколько партий": "Several games",
+ "Кнопка рядом с «Продолжить» показывает все сохранения. Там же их удаляют.": "The button next to “Continue” shows all your saves. You can delete them there too.",
+ "Где лежат": "Where they are kept",
+ "В вашем браузере на этом устройстве. На другом компьютере или телефоне их не будет, и они пропадут, если очистить данные сайта.": "In your browser on this device. They will not appear on another computer or phone, and they are lost if you clear the site data.",
+ "Сохраняйтесь перед большим боем: если всё пойдёт не так, начнёте с этого места.": "Save before a big battle: if it all goes wrong, you can start again from there.",
+ "В приватном окне сохранения живут, пока окно открыто.": "In a private window, saves last only while the window is open."
 }

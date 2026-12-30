@@ -48,6 +48,7 @@ export class Talk {
   private box = el('button', 'talk paper'); private list: Line[] = []; private left = 0; private cur: Line | null = null;
   constructor(ui: HTMLElement, private look: (x: number, z: number) => void) { this.box.style.display = 'none'; this.box.onclick = () => { const at = this.cur?.at; this.next(); if (at) this.look(at.x, at.z); this.box.blur(); }; ui.append(this.box); }
   add(l: Line) { this.list.push(l); if (!this.cur) this.next(); else this.left = Math.min(this.left, 4); }
+  /** Что ещё не дочитано: сохраняется вместе с партией. */ get rest(): Line[] { return this.cur ? [this.cur, ...this.list] : []; }
   tick(dt: number) { if (this.cur && (this.left -= dt) <= 0) this.next(); }
   private next() {
     const l = (this.cur = this.list.shift() ?? null); this.box.style.display = l ? '' : 'none'; if (!l) return; this.left = 3.5 + l.text.length * 0.065;
