@@ -261,7 +261,7 @@ export const AGES: TechId[] = ['age2', 'age3', 'age4', 'age5'];
 /** Старшие эпохи сами радуют людей: прибавка к настроению по номеру эпохи. */
 export const AGE_MOOD = [0, 0, 0, 0, 5, 12];
 
-export type NodeId = 'tree' | 'berries' | 'stone' | 'gold' | 'chest' | 'fish' | 'merchant' | 'carcass' | 'altar' | 'library' | 'prison';
+export type NodeId = 'tree' | 'berries' | 'stone' | 'gold' | 'chest' | 'fish' | 'merchant' | 'carcass' | 'altar' | 'library' | 'prison' | 'keg' | 'cave' | 'inn' | 'keep';
 /** Обычный запас. На картах он у каждого места свой, см. stock.ts. */
 export const NODES: Record<NodeId, { name: string; res: Res; amount: number; size: number; sea?: boolean }> = {
   tree: { name: 'Дерево', res: 'wood', amount: 130, size: 1 },
@@ -275,9 +275,13 @@ export const NODES: Record<NodeId, { name: string; res: Res; amount: number; siz
   altar: { name: 'Забытый алтарь', res: 'gold', amount: 1, size: 1 },
   library: { name: 'Древняя библиотека', res: 'gold', amount: 1, size: 3 },
   prison: { name: 'Лесная темница', res: 'gold', amount: 1, size: 3 },
+  keg: { name: 'Бочонок пива', res: 'food', amount: 1, size: 1 },
+  cave: { name: 'Пещера', res: 'gold', amount: 1, size: 3 },
+  inn: { name: 'Придорожная таверна', res: 'gold', amount: 1, size: 3 },
+  keep: { name: 'Вольный замок', res: 'gold', amount: 1, size: 3 },
 };
 /** Отсюда крестьяне носят ресурсы: сундуки и места находок не в счёт. */
-export const isOre = (t: NodeId) => t !== 'chest' && t !== 'altar' && t !== 'library' && t !== 'prison';
+export const isOre = (t: NodeId) => !(['chest', 'altar', 'library', 'prison', 'keg', 'cave', 'inn', 'keep'] as NodeId[]).includes(t);
 /** Скорость добычи, единиц в секунду. */
 export const GATHER: Record<Res, number> = { wood: 0.85, food: 0.8, stone: 0.7, gold: 0.7 };
 export const CARRY = 10;
