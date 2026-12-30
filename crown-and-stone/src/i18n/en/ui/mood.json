@@ -1,0 +1,15 @@
+{
+ "Настроение: {0} из 100, {1}. Здесь же налоги (N)": "Mood: {0} of 100, {1}. Taxes are here too (N)",
+ "<h3><span>Настроение: {0}. {1}</span><button aria-label=\"Закрыть\" title=\"Закрыть\">✕</button></h3><p>{2}{3}</p><div class=\"scale\"><i style=\"left:{4}%\"></i></div>": "<h3><span>Mood: {0}. {1}</span><button aria-label=\"Close\" title=\"Close\">✕</button></h3><p>{2}{3}</p><div class=\"scale\"><i style=\"left:{4}%\"></i></div>",
+ "Крестьяне работают на {0}% {1}.": "Peasants work {0}% {1}.",
+ "быстрее": "faster",
+ "медленнее": "slower",
+ "Крестьяне работают как обычно.": "Peasants work as usual.",
+ " {0} до {1}.": " {0} to {1}.",
+ "Растёт": "Rising",
+ "Падает": "Falling",
+ "<p class=\"note\">Ещё поднимут: {0}.</p>": "<p class=\"note\">Can raise it further: {0}.</p>",
+ "<h4>Налог</h4><div class=\"seg\">{0}</div><p class=\"note\">{1}</p>": "<h4>Tax</h4><div class=\"seg\">{0}</div><p class=\"note\">{1}</p>",
+ "Казна получает {0} золота раз в {1} секунд. Настроение {2}.": "The treasury gets {0} gold every {1} seconds. Mood {2}.",
+ "Сейчас люди не платят. Малый налог дал бы {0} золота раз в {1} секунд, настроение {2}.": "People pay nothing now. A small tax would give {0} gold every {1} seconds, mood {2}."
+}

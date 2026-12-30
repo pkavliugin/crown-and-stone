@@ -1,3 +1,4 @@
+import { EN } from '../i18n';
 import { Base, CHAMPS, CHAMP_IDS, Card, ChampId, ChampState, LEVEL_XP, MAX_HERO, Need, SkillId, levelOf, levelPart, needsOf, pointsOf } from '../sim/heroes';
 import { ROMAN } from '../sim/levels';
 import { BIO } from '../sim/sagas/bio';
@@ -14,7 +15,7 @@ export const SKILL_SVG: Record<SkillId, string> = {
   iron: I.leap, heavy: I.quake, ember: I.boot, venom: I.vial, mire: I.drop, plague: I.pop, throw: I.mallet, boomer: I.around, sledge: I.breach, fan: I.fan, deck: I.cards, trump: I.star,
 };
 export const xpText = (s: ChampState) => { const l = levelOf(s); return l >= MAX_HERO ? 'высший уровень' : `опыт ${s.xp - LEVEL_XP[l - 1]} из ${LEVEL_XP[l] - LEVEL_XP[l - 1]}`; };
-export const pointsText = (n: number) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'очко' : n % 10 > 1 && n % 10 < 5 && (n % 100 < 11 || n % 100 > 14) ? 'очка' : 'очков'} навыков`;
+export const pointsText = (n: number) => `${n} ${(EN ? n === 1 : n % 10 === 1 && n % 100 !== 11) ? 'очко' : n % 10 > 1 && n % 10 < 5 && (n % 100 < 11 || n % 100 > 14) ? 'очка' : 'очков'} навыков`;
 
 /** Как из карты навыков учат героя. Если не передать, карта только показывает. */
 export interface Study { /** Все условия навыка, выполненные и нет. */ needs(id: SkillId): Need[]; act(id: SkillId): void; /** Откуда брать очки, если не только из опыта. */ earn?: string; /** Навык, который герой учит прямо сейчас. */ busy?: SkillId; /** Подпись на кнопке: чем платят. */ price?(id: SkillId): string; /** Подсказка сверху вместо обычной. */ tip?: string }
