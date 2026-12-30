@@ -53,7 +53,7 @@ export class TownsPanel {
   }
   update() {
     const p = this.g.w.peace!, met = p.towns.filter((t) => t.met), on = this.g.selected()[0], cur = on?.kind === 'building' ? p.town(on) : undefined;
-    const top = this.above.style.display === 'none' ? '' : `${this.above.offsetTop + this.above.offsetHeight + 8}px`; if (this.box.style.top !== top) this.box.style.top = top;
+    const top = this.above.style.display === 'none' ? '' : `${this.above.offsetTop + this.above.offsetHeight + 14}px`; if (this.box.style.getPropertyValue('--at') !== top) this.box.style.setProperty('--at', top);
     const h = `<h3><span>Вольные города</span><small>союзы: ${p.allies} из ${p.towns.length}</small></h3>${this.g.w.trials ? trialsHtml(this.g.w.trials) : ''}${met.map((t) => `<button data-t="${t.id}" class="${t === cur ? 'on' : ''}" title="${t.folk.name}: ${tie(t).toLowerCase()}"><b>${t.folk.name}</b>${t.ask && !t.ask.sent ? `<em>просит ${t.ask.ware ? WARES[t.ask.ware].what : { wood: 'дерево', food: 'еду', stone: 'камень', gold: 'золото' }[t.ask.res]}</em>` : t.union ? `<em class="ok">союз</em>` : !p.whyNotStep(t) ? `<em>${t.pact ? 'ждёт союза' : 'ждёт договора'}</em>` : `<span>${Math.floor(t.rel)}</span>`}<i><u style="width:${t.rel}%"></u></i></button>`).join('')}${met.length < p.towns.length ? `<p>${met.length ? 'Ещё не найдены' : 'Где-то в тумане есть города'}: ${p.towns.length - met.length}</p>` : ''}${waresHtml(this.g)}`;
     if (h !== this.sig) { this.sig = h; this.box.innerHTML = h; }
   }
