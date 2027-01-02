@@ -42,5 +42,5 @@ async function play(c: Choice | null, save?: SaveInfo) {
 const quality = () => { try { return (JSON.parse(store.get('cs-opt2') ?? '{}') as Partial<Choice>).quality ?? suggestQuality(); } catch { return suggestQuality(); } };
 const click = () => { sound.unlock(); sound.play('click'); };
 function campaign(from?: string, next = false) { showCampaign(ui, (c) => void play(c), menu, click, load, from, next); }
-function menu() { const ready = load(); ready.catch(() => {}); showMenu(ui, (c) => void play(c), click, () => campaign(), ready, (s) => void play(null, s)); }
+function menu() { const ready = load(); ready.catch(() => {}); showMenu(ui, (c) => void play(c), click, () => campaign(), ready, (s) => void play(null, s), sound); }
 const q = new URLSearchParams(location.search); if (import.meta.env.DEV && q.has('dev')) void import('./dev').then((m) => m.dev(canvas, BASE, q)); else menu();

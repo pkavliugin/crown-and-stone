@@ -35,7 +35,7 @@ function film(after: Promise<unknown>): { box: HTMLElement; hold: HTMLButtonElem
   return { box, hold, play: (on) => { if (!v.src || held) return; if (on) run(); else v.pause(); }, end: () => { gone = true; v.pause(); v.removeAttribute('src'); v.load(); } };
 }
 
-export function showMenu(ui: HTMLElement, start: (c: Choice) => void, sound: () => void, campaign: () => void, ready: Promise<Assets>, resume: (s: SaveInfo) => void) {
+export function showMenu(ui: HTMLElement, start: (c: Choice) => void, sound: () => void, campaign: () => void, ready: Promise<Assets>, resume: (s: SaveInfo) => void, song: { music: boolean; setMusic(on: boolean): void }) {
   const saved = JSON.parse(store.get('cs-opt2') ?? '{}') as Partial<Choice>; const st: Choice = { map: MAPS.some((m) => m.id === saved.map) ? saved.map! : 'valley', opponents: saved.opponents ?? 1, difficulty: saved.difficulty && DIFF[saved.difficulty] ? saved.difficulty : 'easy', quality: saved.quality ?? suggestQuality(), seed: 1 + Math.floor(Math.random() * 99999), size: saved.size && SIZES[saved.size] ? saved.size : 'big', hero: saved.hero === '' || isChamp(saved.hero ?? '') ? saved.hero : 'vlada', calm: !!saved.calm, towns: Math.max(MIN_TOWNS, Math.min(MAX_TOWNS, saved.towns ?? 3)) };
   const save = () => store.set('cs-opt2', JSON.stringify(st));
   /** Ряд переключателей; возвращает сам ряд и функцию, которая отмечает выбранное. */
@@ -53,6 +53,7 @@ export function showMenu(ui: HTMLElement, start: (c: Choice) => void, sound: () 
   const free = el('button', 'btn free', `${I.army}<span>Свободная игра<small>Война с соперниками или мирная торговля</small></span>`); free.onclick = () => { sound(); setup.style.display = ''; clip.play(false); draw(); crew.run(true); };
   const gfx = seg([['low', 'Простая'], ['medium', 'Средняя'], ['high', 'Высокая']], () => st.quality, (v) => (st.quality = v as Quality)), gl = el('div', 'gfx', '<span>Графика</span>'); gl.append(gfx.box);
   const tongue = seg(LANGS, () => LANG, (v) => { if (v !== LANG) setLang(v as Lang); }), ln = el('div', 'lang', '<span>Язык</span>'); ln.append(tongue.box); tongue.mark(); gl.append(ln);
+  const tune = seg([['1', 'Есть'], ['0', 'Нет']], () => (song.music ? '1' : '0'), (v) => { song.setMusic(v === '1'); tune.mark(); }), mu = el('div', 'lang', '<span>Музыка</span>'); mu.append(tune.box); tune.mark(); gl.append(mu);
   const book = el('button', 'btn book', `${I.book}<span>Энциклопедия<small>Здания, войско, находки и советы</small></span>`); book.onclick = () => { sound(); m.style.display = 'none'; clip.play(false); showCodex(ui, () => { m.style.display = ''; clip.play(true); book.focus({ preventScroll: true }); }, sound, { assets: ready, quality: st.quality }); };
   // начатая партия стоит первой: на следующий день достаточно одного нажатия
   const past = el('div', 'past'), offer = (l: SaveInfo[]) => {
