@@ -1,4 +1,5 @@
 // Бочонок, пещера, таверна и вольный замок на карте, знаки над ними, хмельные пузыри и пыль боя у входа в пещеру.
+import { YANDEX } from '../platform';
 import * as THREE from 'three';
 import type { ResNode, Unit, World } from '../sim/world';
 import { PLACES, PlaceId, isPlace } from '../sim/places';
@@ -8,7 +9,7 @@ import type { Fx } from './fx';
 import { AU, C, DARK, IRON, Kit, LOG, STRAW, TIMBER, WHITE } from './kit';
 import { Batch, makeMaterial } from './materials';
 
-const BLACK: C = [0.015, 0.014, 0.018], GREY: C = [0.52, 0.52, 0.52], BEER: C = [0.93, 0.62, 0.16];
+const BLACK: C = [0.015, 0.014, 0.018], GREY: C = [0.52, 0.52, 0.52], BEER: C = YANDEX ? [0.45, 0.2, 0.06] : [0.93, 0.62, 0.16] /* на Яндексе в кружках квас */;
 /** Валун: сплюснутый неровный шар. */
 const boulder = (r: number, x: number, y: number, z: number, seed: number, sy = 0.8) => { const g = new THREE.IcosahedronGeometry(r, 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const X = p.getX(i), Y = p.getY(i), Z = p.getZ(i), k = 0.84 + 0.32 * hash2(Math.round((X / r) * 9), Math.round((Y / r) * 9) * 31 + Math.round((Z / r) * 9), seed); p.setXYZ(i, X * k, Y * k * sy, Z * k); } g.computeVertexNormals(); return paint(g.rotateY(seed).translate(x, y, z), GREY); };
 /** Скала с тёмным лазом: камень отдельно, он красится в цвет здешних скал. */

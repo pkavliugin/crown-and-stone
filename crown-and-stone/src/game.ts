@@ -24,6 +24,7 @@ import { Hud } from './ui/hud';
 import { CARAVAN } from './sim/peace';
 import { PLACE_INFO, isPlace } from './sim/places';
 import { talkHtml, visitors } from './ui/places';
+import { YANDEX, halted, playing } from './platform';
 import { AUTHOR, Choice, el } from './ui/menu';
 import { Talk, forkHtml, starRow } from './ui/campaign';
 import { ahead, saveWin } from './progress';
@@ -124,6 +125,7 @@ export class Game {
     showCodex(this.ui, () => { this.reading = false; this.paused = was; this.ui.classList.remove('reading'); }, () => this.sound.play('click'), { assets: Promise.resolve(this.assets), quality: this.quality, land: landOf(this.w.map.info), open: id, out: 'К игре' });
   }
   frame(dt: number) {
+    if (YANDEX) { if (halted()) return; playing(!this.paused && !this.reading && !this.dlg && !this.w.over && !this.choosing()); }
     if (this.reading) return;
     if (!this.paused && !this.choosing()) { this.acc += dt * this.speed; let k = 0; while (this.acc >= DT && k++ < 8) { this.w.tick(); this.acc -= DT; } if (this.acc > DT * 2) this.acc = 0; } for (const e of this.w.events) this.event(e); this.w.events.length = 0; for (const id of this.sel) if (!this.w.get(id)) this.sel.delete(id); this.scroll(dt); this.updateHover(); if (this.mode?.t === 'blow' && this.view.blow) { if (this.mode.u.dead) this.setMode(null); else { const p = this.hover && this.hover.kind !== 'node' && this.w.hostile(0, this.hover.owner) ? this.hover : this.view.ground(this.mx, this.my); Object.assign(this.view.blow, { on: this.inside && !!p, x: p?.x, z: p?.z }); } } if (this.mode?.t === 'place') this.updateGhost(); else if (this.mode?.t === 'road') this.updateRoad(); else if (this.mode?.t === 'clear') this.updateClear(); this.checkQuest(); this.watchDusk(); this.watchWorn(); if (!this.paused && (this.since += dt) > 120) void this.save(false);
     this.view.render(this.paused ? 0.0001 : dt, this.paused ? 1 : Math.min(1, this.acc / DT), this.sel, this.hover); this.lastHud += dt; if (this.lastHud > 0.05) { this.hud.update(this.lastHud); if (this.w.mission) this.hud.setGoals(this.w.mission, this.touchUi); if (!this.paused) this.talk?.tick(this.lastHud); this.lastHud = 0; } if (this.w.mission?.choice && !this.dlg) this.fork(); else if (this.w.offer && !this.dlg) this.scrolls(); else if (this.w.cards && !this.dlg) this.cards(); else if (this.w.places?.talk && !this.dlg) this.errand(); this.sound.battle(this.w.time - this.combat < 9);

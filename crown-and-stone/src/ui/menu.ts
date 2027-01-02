@@ -1,3 +1,4 @@
+import { YANDEX } from '../platform';
 import { suggestQuality } from '../gpu';
 import { store } from '../store';
 import { LANG, LANGS, Lang, setLang } from '../i18n';
@@ -22,8 +23,8 @@ export interface Choice extends GameOptions { quality: Quality; /** Герой �
 export const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', html = '') => { const e = document.createElement(tag); if (cls) e.className = cls; if (html) e.innerHTML = html; return e; };
 export const css = (c: number[], k = 1) => `rgb(${c.map((v) => Math.round(Math.min(1, v * k) * 255)).join()})`;
 
-/** Автор игры и связь с ним: в главном меню и в окне паузы. */
-export const AUTHOR = `<div class="author"><span>Автор игры <b>Petr Kavliugin</b></span><a href="https://t.me/Petr_Kavliugin" target="_blank" rel="noopener" title="Написать автору в Telegram">${I.telegram}@Petr_Kavliugin</a></div>`;
+/** Автор игры и связь с ним: в главном меню и в окне паузы. Яндекс Игры запрещают внешние ссылки, там остаётся только имя. */
+export const AUTHOR = YANDEX ? '<div class="author"><span>Автор игры <b>Petr Kavliugin</b></span></div>' : `<div class="author"><span>Автор игры <b>Petr Kavliugin</b></span><a href="https://t.me/Petr_Kavliugin" target="_blank" rel="noopener" title="Написать автору в Telegram">${I.telegram}@Petr_Kavliugin</a></div>`;
 
 /** Ролик за главным меню. Сначала виден первый кадр картинкой, ролик начинает грузиться после моделей игры и только если ничто не просит его не грузить. */
 function film(after: Promise<unknown>): { box: HTMLElement; hold: HTMLButtonElement; play: (on: boolean) => void; end: () => void } {
