@@ -1,3 +1,4 @@
+import { richStart } from './boon';
 import { YANDEX } from '../platform';
 import { suggestQuality } from '../gpu';
 import { store } from '../store';
@@ -36,7 +37,7 @@ function film(after: Promise<unknown>): { box: HTMLElement; hold: HTMLButtonElem
   return { box, hold, play: (on) => { if (!v.src || held) return; if (on) run(); else v.pause(); }, end: () => { gone = true; v.pause(); v.removeAttribute('src'); v.load(); } };
 }
 
-export function showMenu(ui: HTMLElement, start: (c: Choice) => void, sound: () => void, campaign: () => void, ready: Promise<Assets>, resume: (s: SaveInfo) => void, song: { music: boolean; setMusic(on: boolean): void }) {
+export function showMenu(ui: HTMLElement, start: (c: Choice, rich?: boolean) => void, sound: () => void, campaign: () => void, ready: Promise<Assets>, resume: (s: SaveInfo) => void, song: { music: boolean; setMusic(on: boolean): void }) {
   const saved = JSON.parse(store.get('cs-opt2') ?? '{}') as Partial<Choice>; const st: Choice = { map: MAPS.some((m) => m.id === saved.map) ? saved.map! : 'valley', opponents: saved.opponents ?? 1, difficulty: saved.difficulty && DIFF[saved.difficulty] ? saved.difficulty : 'easy', quality: saved.quality ?? suggestQuality(), seed: 1 + Math.floor(Math.random() * 99999), size: saved.size && SIZES[saved.size] ? saved.size : 'big', hero: saved.hero === '' || isChamp(saved.hero ?? '') ? saved.hero : 'vlada', calm: !!saved.calm, towns: Math.max(MIN_TOWNS, Math.min(MAX_TOWNS, saved.towns ?? 3)) };
   const save = () => store.set('cs-opt2', JSON.stringify(st));
   /** Ряд переключателей; возвращает сам ряд и функцию, которая отмечает выбранное. */
@@ -71,9 +72,9 @@ export function showMenu(ui: HTMLElement, start: (c: Choice) => void, sound: () 
   const foes = seg([['1', '1'], ['2', '2'], ['3', '3']], () => String(st.opponents), (v) => (st.opponents = +v)), diff = seg(Object.entries(DIFF).map(([k, d]) => [k, d.name]), () => st.difficulty, (v) => (st.difficulty = v as Difficulty));
   const size = seg(Object.entries(SIZES), () => st.size!, (v) => (st.size = v as MapSize));
   const mode = seg([['war', 'Война'], ['calm', 'Мир'], ['tough', 'Испытания']], () => (st.calm ? (st.tough ? 'tough' : 'calm') : 'war'), (v) => { st.calm = v !== 'war'; st.tough = v === 'tough'; }), towns = seg([2, 3, 4, 5].map((n) => [String(n), String(n)]), () => String(st.towns), (v) => (st.towns = +v));
-  const aims = el('div', 'aims'), play = el('div', 'play'), named = (t: string, e: HTMLElement) => { const b = el('div', '', `<h3>${t}</h3>`); b.append(e); return b; }, start1 = el('div', 'start'), go = el('button', 'btn go', 'В бой'), hint = el('div', 'hint'); go.onclick = () => { save(); leave(); start({ ...st, peace: st.calm ? st.towns : undefined, trials: !!st.calm && !!st.tough, difficulty: st.calm ? 'novice' : st.difficulty, champ: st.hero ? newChamp(st.hero) : undefined }); };
+  const aims = el('div', 'aims'), play = el('div', 'play'), named = (t: string, e: HTMLElement) => { const b = el('div', '', `<h3>${t}</h3>`); b.append(e); return b; }, start1 = el('div', 'start'), go = el('button', 'btn go', 'В бой'), hint = el('div', 'hint'); const begin = (rich: boolean) => { save(); leave(); start({ ...st, peace: st.calm ? st.towns : undefined, trials: !!st.calm && !!st.tough, difficulty: st.calm ? 'novice' : st.difficulty, champ: st.hero ? newChamp(st.hero) : undefined }, rich); }; go.onclick = () => begin(false);
   const crew = heroPicker(() => st.hero!, (id) => { sound(); st.hero = id; save(); draw(); }, ready, (id) => { sound(); openBio(ui, id, sound); });
-  start1.append(go); const rivals = named('Соперники', foes.box), folk = named('Вольные города', towns.box), hard = named('Сложность', diff.box); aims.append(named('Размер карты', size.box), rivals, folk); play.append(named('Режим', mode.box), hard, hint, start1); brief.append(word, aims, play); setup.append(views, el('div', 'shade'), head, names, crew.box, plan, brief);
+  start1.append(go); const ad = YANDEX ? richStart(() => begin(true)) : null; if (ad) start1.append(ad); const rivals = named('Соперники', foes.box), folk = named('Вольные города', towns.box), hard = named('Сложность', diff.box); aims.append(named('Размер карты', size.box), rivals, folk); play.append(named('Режим', mode.box), hard, hint, start1); brief.append(word, aims, play); setup.append(views, el('div', 'shade'), head, names, crew.box, plan, brief);
 
   let last = '';
   /** Вид края сменяется плавно: новый снимок ложится поверх прежнего. */

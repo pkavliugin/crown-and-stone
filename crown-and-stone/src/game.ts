@@ -24,8 +24,9 @@ import { Hud } from './ui/hud';
 import { CARAVAN } from './sim/peace';
 import { PLACE_INFO, isPlace } from './sim/places';
 import { talkHtml, visitors } from './ui/places';
-import { YANDEX, halted, playing } from './platform';
+import { YANDEX, canReward, halted, playing } from './platform';
 import { AUTHOR, Choice, el } from './ui/menu';
+import { BOON, giftBadge, giftDialog, richAgain } from './ui/boon';
 import { Talk, forkHtml, starRow } from './ui/campaign';
 import { ahead, saveWin } from './progress';
 import { MISSIONS } from './sim/campaign';
@@ -35,7 +36,7 @@ import type { Line } from './sim/campaign';
 import { Desk, SaveInfo, dropGames, saveGame, saveId, savedGames } from './saves';
 
 /** Куда уйти из партии: повторить, в меню, на карту кампании или в следующую миссию. */
-export type Exit = 'again' | 'menu' | 'campaign' | 'next' | 'load';
+export type Exit = 'again' | 'menu' | 'campaign' | 'next' | 'load' | 'aided';
 /** Загруженная партия: мир уже поднят из записи. */
 export interface Past { party: string; world: World; desk: Desk }
 type Mode = { t: 'place'; id: BuildingId } | { t: 'road'; off: boolean } | { t: 'clear' } | { t: 'amove' } | { t: 'tame' } | { t: 'tune' } | { t: 'flare' } | { t: 'blow'; u: Unit } | null;
@@ -89,8 +90,8 @@ export class Game {
   // ---------- сохранения ----------
   readonly party: string; private saved = 0; private since = 0; private warned = false; private leaving = false;
   /** Вернуть на экран то, что было при сохранении. */
-  private unpack(d: Desk) { for (const k of d.met) this.met.add(k); [this.wornTold = false, this.dusk = false] = d.told; for (const [k, l] of d.groups) this.groups.set(k, l); for (const l of d.talk as Line[]) this.talk?.add(l); this.speed = d.speed; this.hud.setSpeed(this.speed); this.view.look(...d.cam, true); }
-  private desk(): Desk { return { quest: this.quest, looted: this.looted, met: [...this.met], told: [this.wornTold, this.dusk], cam: this.view.eye, groups: [...this.groups], talk: this.talk?.rest ?? [], speed: this.speed }; }
+  private unpack(d: Desk) { this.giftAt = d.gift ?? this.giftAt; for (const k of d.met) this.met.add(k); [this.wornTold = false, this.dusk = false] = d.told; for (const [k, l] of d.groups) this.groups.set(k, l); for (const l of d.talk as Line[]) this.talk?.add(l); this.speed = d.speed; this.hud.setSpeed(this.speed); this.view.look(...d.cam, true); }
+  private desk(): Desk { return { quest: this.quest, looted: this.looted, met: [...this.met], told: [this.wornTold, this.dusk], cam: this.view.eye, groups: [...this.groups], talk: this.talk?.rest ?? [], speed: this.speed, gift: this.giftAt }; }
   /** Записать партию. Сама она пишется раз в две минуты, при выходе и когда вкладку прячут; своё сохранение игрока при этом не трогается. */
   async save(hand: boolean): Promise<boolean> {
     const w = this.w; if (w.over) return false; if (!hand && (w.tickNo === this.saved || w.time < 20)) return true; this.saved = w.tickNo; this.since = 0;
@@ -128,7 +129,7 @@ export class Game {
     if (YANDEX) { if (halted()) return; playing(!this.paused && !this.reading && !this.dlg && !this.w.over && !this.choosing()); }
     if (this.reading) return;
     if (!this.paused && !this.choosing()) { this.acc += dt * this.speed; let k = 0; while (this.acc >= DT && k++ < 8) { this.w.tick(); this.acc -= DT; } if (this.acc > DT * 2) this.acc = 0; } for (const e of this.w.events) this.event(e); this.w.events.length = 0; for (const id of this.sel) if (!this.w.get(id)) this.sel.delete(id); this.scroll(dt); this.updateHover(); if (this.mode?.t === 'blow' && this.view.blow) { if (this.mode.u.dead) this.setMode(null); else { const p = this.hover && this.hover.kind !== 'node' && this.w.hostile(0, this.hover.owner) ? this.hover : this.view.ground(this.mx, this.my); Object.assign(this.view.blow, { on: this.inside && !!p, x: p?.x, z: p?.z }); } } if (this.mode?.t === 'place') this.updateGhost(); else if (this.mode?.t === 'road') this.updateRoad(); else if (this.mode?.t === 'clear') this.updateClear(); this.checkQuest(); this.watchDusk(); this.watchWorn(); if (!this.paused && (this.since += dt) > 120) void this.save(false);
-    this.view.render(this.paused ? 0.0001 : dt, this.paused ? 1 : Math.min(1, this.acc / DT), this.sel, this.hover); this.lastHud += dt; if (this.lastHud > 0.05) { this.hud.update(this.lastHud); if (this.w.mission) this.hud.setGoals(this.w.mission, this.touchUi); if (!this.paused) this.talk?.tick(this.lastHud); this.lastHud = 0; } if (this.w.mission?.choice && !this.dlg) this.fork(); else if (this.w.offer && !this.dlg) this.scrolls(); else if (this.w.cards && !this.dlg) this.cards(); else if (this.w.places?.talk && !this.dlg) this.errand(); this.sound.battle(this.w.time - this.combat < 9);
+    this.view.render(this.paused ? 0.0001 : dt, this.paused ? 1 : Math.min(1, this.acc / DT), this.sel, this.hover); this.lastHud += dt; if (this.lastHud > 0.05) { this.hud.update(this.lastHud); if (YANDEX) this.watchGift(); if (this.w.mission) this.hud.setGoals(this.w.mission, this.touchUi); if (!this.paused) this.talk?.tick(this.lastHud); this.lastHud = 0; } if (this.w.mission?.choice && !this.dlg) this.fork(); else if (this.w.offer && !this.dlg) this.scrolls(); else if (this.w.cards && !this.dlg) this.cards(); else if (this.w.places?.talk && !this.dlg) this.errand(); this.sound.battle(this.w.time - this.combat < 9);
     this.slow = dt > 0.045 ? this.slow + dt : Math.max(0, this.slow - dt * 2); if (this.slow > 12) { this.slow = -1e9; this.hud.toast('Если игра идёт рывками, выберите графику попроще в главном меню', '', 7000); }
   }
   /** Мир ждёт, пока игрок решает. */
@@ -387,7 +388,17 @@ export class Game {
     const w = this.w, p = w.players[0], l = w.peace!.towns; const d = this.window(`<h2>Золотой век</h2><p style="text-align:center;margin-bottom:14px">Все вольные города стали вашими союзниками${w.trials ? `. Набегов отбито: ${w.trials.beaten}` : ', и никто ни разу не обнажил меча'}. Время: ${(w.time / 60) | 0} мин.</p><table><tr><th>Город</th><th>Рейсов</th><th>Выручка</th></tr>${l.map((t) => `<tr><td>${t.folk.name}</td><td>${t.trips}</td><td>${t.earned}</td></tr>`).join('')}</table><p style="text-align:center;margin-top:12px">Просьб выполнено: ${w.peace!.helped}. Построено зданий: ${p.stats.built}.</p><div class="btns"><button class="btn go" id="c">Играть дальше</button><button class="btn" id="a">Новая карта</button><button class="btn" id="q">Главное меню</button></div>`);
     const on = (id: string, fn: () => void) => ((d.querySelector(id) as HTMLElement).onclick = fn); on('#c', () => { w.over = null; this.quest = -1; this.showQuest(); this.closeMenu(); }); on('#a', () => this.exit('again')); on('#q', () => this.exit('menu')); return d;
   }
-  private end(win: boolean) { void this.finish(win, this.ending(win)); }
+  private end(win: boolean) { const d = this.ending(win); if (YANDEX && !win) { const b = richAgain(() => this.exit('aided')); if (b) d.querySelector('.btns [data-to="again"], .btns #a')?.after(b); } void this.finish(win, d); }
+  /** Дар купцов за рекламу (только Яндекс Игры): значок появляется, когда купцы приехали, и ждёт игрока сколько угодно. */
+  private giftAt = BOON.first; private badge: HTMLElement | null = null;
+  private watchGift() {
+    if (!this.badge) { if (!canReward()) return; this.ui.append((this.badge = giftBadge(() => this.openGift()))); }
+    const on = this.w.time >= this.giftAt && !this.w.over; if ((this.badge.style.display === '') !== on) { this.badge.style.display = on ? '' : 'none'; if (on) this.hud.toast('Купцы привезли дар: он ждёт справа вверху'); }
+  }
+  private openGift() {
+    if (this.dlg || this.w.over) return; if (!this.paused) this.togglePause(); const d = this.window('');
+    giftDialog(d, this.w, (r) => this.hud.img('r:' + r), (r, n) => { this.w.players[0].res[r] += n; this.giftAt = this.w.time + BOON.every; this.sound.play('built'); this.closeMenu(); void this.save(false); }, () => this.closeMenu());
+  }
   private ending(win: boolean): HTMLElement {
     if (this.w.mission) return this.endMission(win); if (this.w.peace && win) return this.endPeace();
     const w = this.w, N = ['Вы', 'Красные', 'Жёлтые', 'Зелёные']; w.reveal = true; const rows = w.players.map((p) => `<tr><td>${N[p.id]}</td><td>${p.stats.gathered}</td><td>${p.stats.built}</td><td>${p.stats.trained}</td><td>${p.stats.killed}</td><td>${p.stats.razed}</td></tr>`).join('');

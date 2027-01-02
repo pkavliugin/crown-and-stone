@@ -8,7 +8,7 @@ export const YANDEX: boolean = typeof __YANDEX__ !== 'undefined' && __YANDEX__;
 export interface Ysdk {
   environment: { i18n: { lang: string } };
   features: { LoadingAPI?: { ready(): void }; GameplayAPI?: { start(): void; stop(): void } };
-  adv: { showFullscreenAdv(o: { callbacks: { onOpen?: () => void; onClose?: (shown: boolean) => void; onError?: (e: unknown) => void } }): void };
+  adv: { showFullscreenAdv(o: { callbacks: { onOpen?: () => void; onClose?: (shown: boolean) => void; onError?: (e: unknown) => void } }): void; showRewardedVideo?(o: { callbacks: { onOpen?: () => void; onRewarded?: () => void; onClose?: () => void; onError?: (e: unknown) => void } }): void };
   on(e: 'game_api_pause' | 'game_api_resume', f: () => void): void;
   getPlayer(): Promise<YPlayer>;
 }
@@ -37,5 +37,16 @@ export function adBreak(wait = 4000): Promise<void> {
   return new Promise((ok) => {
     const snd = sound; let over = false; const end = () => { if (over) return; over = true; clearTimeout(t); snd?.hush('ad', false); ok(); }, t = setTimeout(end, wait);
     try { s.adv.showFullscreenAdv({ callbacks: { onOpen: () => { clearTimeout(t); if (!over) snd?.hush('ad', true); }, onClose: end, onError: (e) => { console.warn(e); end(); } } }); } catch (e) { console.warn(e); end(); }
+  });
+}
+
+/** Есть ли у площадки реклама за награду. Без неё кнопок с наградами в игре нет. */
+export const canReward = () => YANDEX && typeof sdk?.adv.showRewardedVideo === 'function';
+/** Реклама за награду, только по нажатию игрока. Ответ: досмотрел или нет. Если реклама не открылась за отведённое время, награды нет. */
+export function rewarded(wait = 10000): Promise<boolean> {
+  const s = sdk; if (!s?.adv.showRewardedVideo) return Promise.resolve(false);
+  return new Promise((ok) => {
+    const snd = sound; let over = false, got = false; const end = () => { if (over) return; over = true; clearTimeout(t); snd?.hush('ad', false); ok(got); }, t = setTimeout(end, wait);
+    try { s.adv.showRewardedVideo!({ callbacks: { onOpen: () => { clearTimeout(t); if (!over) snd?.hush('ad', true); }, onRewarded: () => { got = true; }, onClose: end, onError: (e) => { console.warn(e); end(); } } }); } catch (e) { console.warn(e); end(); }
   });
 }
