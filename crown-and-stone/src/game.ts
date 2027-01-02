@@ -106,7 +106,7 @@ export class Game {
     this.last = performance.now(); let slow = 0, seen = 0, calm = 0, wait = 20;
     const loop = (t: number) => {
       const ms = t - this.last; this.last = t;
-      try { this.frame(Math.min(0.1, ms / 1000)); } catch (e) { this.onCrash(e); return; }
+      try { this.frame(Math.max(0, Math.min(0.1, ms / 1000))); /* после долгой загрузки метка первого кадра бывает раньше начала отсчёта */ } catch (e) { this.onCrash(e); return; }
       // первые кадры уходят на подготовку шейдеров, скрытая вкладка тоже не в счёт
       if (++seen > 20 && ms < 2000) { slow = ms > 40 ? slow + 1 : Math.max(0, slow - 1); if (slow > 25) { slow = 0; seen = 0; calm = 0; if (this.view.ease()) wait *= 2; } /* короткая заминка не должна портить картинку до конца партии */ calm = ms < 20 ? calm + ms / 1000 : Math.max(0, calm - 0.5); if (calm > wait) { calm = 0; seen = 0; this.view.restore(); } }
       this.raf = requestAnimationFrame(loop);
