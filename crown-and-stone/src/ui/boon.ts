@@ -32,4 +32,4 @@ export function giftDialog(d: HTMLElement, w: World, img: (r: Res) => string, ta
   const btns = el('div', 'btns'), ad = adButton('Посмотреть рекламу', `Награда: +${n} выбранного ресурса`, () => take(pick, n)), no = el('button', 'btn', 'Не сейчас'); no.onclick = close; if (ad) { ad.classList.add('go'); btns.append(ad); } btns.append(no); d.append(row, btns);
 }
 /** Значок дара на экране партии. */
-export const giftBadge = (open: () => void) => { const b = el('button', 'gift panel', `${GIFT}<span>Дар за рекламу</span>`); b.style.display = 'none'; b.onclick = () => { b.blur(); open(); }; return b; };
+export const giftBadge = (open: () => void) => { const b = el('button', 'adgift panel', `${GIFT}<span>Дар за рекламу</span>`); b.style.display = 'none'; b.onclick = () => { b.blur(); open(); }; return b; };
