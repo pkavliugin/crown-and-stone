@@ -38,6 +38,8 @@ export function dictionary() {
   const own = new Map(), all = new Map(), read = (dir) => { for (const e of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) { const f = path.join(dir, e.name); if (e.isDirectory()) read(f); else if (f.endsWith('.json')) { const d = JSON.parse(fs.readFileSync(f, 'utf8')); own.set(path.relative(EN, f).split(path.sep).join('/').replace(/json$/, 'ts'), d); for (const k in d) if (!all.has(k)) all.set(k, d[k]); } } };
   if (fs.existsSync(EN)) read(EN); return { own, find: (file, key) => own.get(file)?.[key] ?? all.get(key) };
 }
+/** Все русские тексты игры. */
+export const allTexts = () => new Set(sources().flatMap((f) => textsOf(fs.readFileSync(f, 'utf8'))));
 /** Чего не хватает в словаре и что в нём испорчено. */
 export function problems() {
   const d = dictionary(), missing = [], broken = [], used = new Set();
@@ -49,26 +51,29 @@ export function problems() {
   return { missing, broken };
 }
 
-/** Заменяет в коде каждый русский текст на выбор из двух языков. */
-export function translate(code, file, find) {
+/** Тексты, которые в версии для Яндекс Игр звучат иначе: [по-русски, по-английски]. Ключ такой же, как в словаре. */
+export const yandexTexts = () => JSON.parse(fs.readFileSync(path.join(ROOT, 'yandex/texts.json'), 'utf8'));
+
+/** Заменяет в коде каждый русский текст на выбор из двух языков. В swap лежат тексты, у которых меняются обе стороны. */
+export function translate(code, file, find, swap = {}) {
   if (!RUS.test(code)) return null; let hit = false;
   const span = (from, to, nodes) => {
-    const cuts = []; for (const n of nodes) walk(n, (q) => { const k = keyOf(q); const en = k === null ? undefined : find(file, k); if (en === undefined) return false; cuts.push([q, en]); return true; });
+    const cuts = []; for (const n of nodes) walk(n, (q) => { const k = keyOf(q); const own = k !== null && Object.hasOwn(swap, k) ? swap[k] : null, en = own ? own[1] : k === null ? undefined : find(file, k); if (en === undefined) return false; cuts.push([q, en, own?.[0]]); return true; });
     cuts.sort((a, b) => a[0].start - b[0].start); let out = '', at = from;
-    for (const [q, en] of cuts) {
+    for (const [q, en, other] of cuts) {
       out += code.slice(at, q.start); at = q.end; hit = true;
-      if (q.type === 'Literal') { out += `(__en ? ${JSON.stringify(en)} : ${code.slice(q.start, q.end)})`; continue; }
+      if (q.type === 'Literal') { out += `(__en ? ${JSON.stringify(en)} : ${other === undefined ? code.slice(q.start, q.end) : JSON.stringify(other)})`; continue; }
       const args = q.expressions.map((e) => span(e.start, e.end, [e])); let ru = '', p = q.start; q.expressions.forEach((e, i) => { ru += code.slice(p, e.start) + args[i]; p = e.end; }); ru += code.slice(p, q.end);
-      out += `(__en ? __fill(${JSON.stringify(en)}, [${args.map((a) => `(${a})`).join(', ')}]) : ${ru})`;
+      const list = `[${args.map((a) => `(${a})`).join(', ')}]`; out += `(__en ? __fill(${JSON.stringify(en)}, ${list}) : ${other === undefined ? ru : `__fill(${JSON.stringify(other)}, ${list})`})`;
     }
     return out + code.slice(at, to);
   };
   const body = span(0, code.length, parse(code).body); return hit ? `import { EN as __en, fill as __fill } from ${JSON.stringify(path.join(SRC, 'i18n/index.ts').split(path.sep).join('/'))}; ${body}` : null;
 }
-export function i18n() {
-  let d = dictionary();
+export function i18n(yandex = false) {
+  let d = dictionary(); const swap = yandex ? yandexTexts() : {};
   return {
     name: 'crown-i18n', enforce: 'pre', buildStart() { d = dictionary(); },
-    transform(code, id) { const f = id.split('?')[0]; if (!f.endsWith('.ts')) return null; const r = path.relative(SRC, f).split(path.sep).join('/'); if (r.startsWith('..') || SKIP.test(r)) return null; const out = translate(code, r, d.find); return out === null ? null : { code: out, map: null }; },
+    transform(code, id) { const f = id.split('?')[0]; if (!f.endsWith('.ts')) return null; const r = path.relative(SRC, f).split(path.sep).join('/'); if (r.startsWith('..') || SKIP.test(r)) return null; const out = translate(code, r, d.find, swap); return out === null ? null : { code: out, map: null }; },
   };
 }

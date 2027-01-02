@@ -3,7 +3,7 @@ import type { Snapshot } from './sim/save';
 
 // Сохранённые партии лежат в базе браузера (IndexedDB): большой город весит несколько мегабайт, а в localStorage столько не помещается.
 /** Что было на экране: задания, камера, отряды. Мир лежит в world. */
-export interface Desk { quest: number; looted: boolean; met: string[]; told: boolean[]; cam: [number, number, number, number]; groups: [string, number[]][]; talk: unknown[]; speed: number }
+export interface Desk { quest: number; looted: boolean; met: string[]; told: boolean[]; cam: [number, number, number, number]; groups: [string, number[]][]; talk: unknown[]; speed: number; /** Когда купцы приедут с даром (версия для Яндекс Игр). */ gift?: number }
 export interface SaveData { world: Snapshot; desk: Desk }
 /** Подпись сохранения в списке. Здесь только коды: названия берутся на языке игры. */
 export interface SaveInfo { id: string; party: string; /** Игрок нажал «Сохранить» сам. */ hand: boolean; at: number; time: number; map: string; mission?: string; mode: 'war' | 'calm' | 'tough'; hero?: ChampId }

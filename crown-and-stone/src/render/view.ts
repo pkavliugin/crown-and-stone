@@ -1,3 +1,4 @@
+import { YANDEX } from '../platform';
 import * as THREE from 'three';
 import { lodeSize } from '../sim/stock';
 import { BUILDINGS, BuildingId, GRANARY, NODES, PLAYER_COLORS, PeaceId, UNITS, UnitId, isPeaceful, isPlot, isShore } from '../sim/defs';
@@ -293,7 +294,7 @@ export class View {
   }
   /** Дым Антона, золотые искры над настроенными зданиями и огоньки там, куда смотрят карты Ярославы. */
   private drawMagic(dt: number) {
-    const w = this.w, T = w.time; for (const c of w.clouds) { if (!w.isVisible(c.x, c.z) || !this.inView(c.x, c.z, c.r + 2)) continue; const n = Math.min(1, (c.until - T) / 2); for (let i = c.r * c.r * 5 * n * dt + Math.random(); i >= 1; i--) { const a = Math.random() * 6.28, r = c.r * Math.sqrt(Math.random()) * 0.92, x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r, g = 0.62 + Math.random() * 0.16; this.fx.emit({ x, y: this.terrain.h(x, z) + 0.2 + Math.random() * 0.7, z, vx: -Math.sin(a) * 0.3, vz: Math.cos(a) * 0.3, vy: 0.1, life: 2.2 + Math.random(), s0: 0.9, s1: 2.3, r: g, g: g * 0.98, b: g * 1.06, a: 0.34, drag: 0.1 }); } }
+    const w = this.w, T = w.time; if (YANDEX) for (const u of w.units) if (u.type === 'anton' && !u.dead && Math.random() < dt * 1.6 && this.shows(u) && this.inView(u.x, u.z, 2)) { const s = Math.sin(u.dir), c = Math.cos(u.dir); this.fx.bubble(u.x + s * 0.32 + c * 0.18, this.terrain.h(u.x, u.z) + 0.75, u.z + c * 0.32 - s * 0.18); } for (const c of w.clouds) { if (!w.isVisible(c.x, c.z) || !this.inView(c.x, c.z, c.r + 2)) continue; const n = Math.min(1, (c.until - T) / 2); for (let i = c.r * c.r * 5 * n * dt + Math.random(); i >= 1; i--) { const a = Math.random() * 6.28, r = c.r * Math.sqrt(Math.random()) * 0.92, x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r; if (YANDEX) { this.fx.bubble(x, this.terrain.h(x, z) + 0.2 + Math.random() * 0.9, z, 2.6); continue; } const g = 0.62 + Math.random() * 0.16; this.fx.emit({ x, y: this.terrain.h(x, z) + 0.2 + Math.random() * 0.7, z, vx: -Math.sin(a) * 0.3, vz: Math.cos(a) * 0.3, vy: 0.1, life: 2.2 + Math.random(), s0: 0.9, s1: 2.3, r: g, g: g * 0.98, b: g * 1.06, a: 0.34, drag: 0.1 }); } }
     for (const b of w.buildings) if (b.tuned > T && b.owner === 0 && Math.random() < dt * 3 && this.inView(b.x, b.z, 3)) this.fx.glint(b.x + (Math.random() - 0.5) * b.size * 0.8, this.terrain.h(b.x, b.z) + 0.8 + Math.random() * b.size * 0.5, b.z + (Math.random() - 0.5) * b.size * 0.8);
     for (const g of w.glimpses) if (Math.random() < dt * 14) { const a = Math.random() * 6.28, x = g.x + Math.cos(a) * g.r * 0.9, z = g.z + Math.sin(a) * g.r * 0.9; this.fx.glint(x, this.terrain.h(x, z) + 0.2, z); }
   }

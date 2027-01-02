@@ -2,3 +2,5 @@ node_modules/
 dist/
 *.log
 tools/film/cast-pack/
+dist-yandex/
+crown-and-stone-yandex.zip

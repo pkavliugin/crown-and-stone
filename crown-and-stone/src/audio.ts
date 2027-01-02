@@ -6,10 +6,14 @@ export class Sound {
   /** Кнопка на экране следит за музыкой: её выключают и клавишей, и в окне паузы. */
   onMusic: (() => void) | null = null;
   /** Ушли на другую вкладку или свернули окно: звук замирает и сам возвращается вместе с игроком. */
-  constructor() { document.addEventListener('visibilitychange', () => { if (this.c) void (document.hidden ? this.c.suspend() : this.c.resume()); }); }
+  constructor() { document.addEventListener('visibilitychange', () => this.wake()); }
+  /** Кто сейчас просит тишины: реклама, площадка или другое окно. Звук вернётся, когда отпустят все. */
+  private quiet = new Set<string>();
+  hush(who: string, on: boolean) { if (on) this.quiet.add(who); else this.quiet.delete(who); this.wake(); }
+  private wake() { if (this.c) void (document.hidden || this.quiet.size ? this.c.suspend() : this.c.resume()); }
   /** Браузер разрешает звук только после действия игрока. */
   unlock() {
-    if (this.c) { void this.c.resume(); return; } try { this.c = new AudioContext(); } catch { return; } const c = this.c; this.out = c.createGain(); this.out.gain.value = this.vol; const cp = c.createDynamicsCompressor(); this.out.connect(cp).connect(c.destination); this.mus = c.createGain(); this.mus.gain.value = this.music ? 0.5 : 0; this.mus.connect(this.out);
+    if (document.hasFocus()) this.quiet.delete('blur'); if (this.c) { this.wake(); return; } try { this.c = new AudioContext(); } catch { return; } const c = this.c; this.out = c.createGain(); this.out.gain.value = this.vol; const cp = c.createDynamicsCompressor(); this.out.connect(cp).connect(c.destination); this.mus = c.createGain(); this.mus.gain.value = this.music ? 0.5 : 0; this.mus.connect(this.out);
     this.noise = c.createBuffer(1, c.sampleRate, c.sampleRate); const d = this.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const ir = c.createBuffer(2, c.sampleRate * 2.2, c.sampleRate); for (let k = 0; k < 2; k++) { const a = ir.getChannelData(k); for (let i = 0; i < a.length; i++) a[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / a.length, 3); } this.rev = c.createConvolver(); this.rev.buffer = ir; const rg = c.createGain(); rg.gain.value = 0.35; this.rev.connect(rg).connect(this.mus); this.next = c.currentTime + 0.5; this.timer = window.setInterval(() => this.compose(), 400);
   }
   setVol(v: number) { this.vol = v; store.set('cs-vol', String(v)); if (this.c) this.out.gain.value = v; }

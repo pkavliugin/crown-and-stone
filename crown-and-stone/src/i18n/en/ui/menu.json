@@ -1,4 +1,5 @@
 {
+ "<div class=\"author\"><span>Автор игры <b>Petr Kavliugin</b></span></div>": "<div class=\"author\"><span>Game author <b>Petr Kavliugin</b></span></div>",
  "<div class=\"author\"><span>Автор игры <b>Petr Kavliugin</b></span><a href=\"https://t.me/Petr_Kavliugin\" target=\"_blank\" rel=\"noopener\" title=\"Написать автору в Telegram\">{0}@Petr_Kavliugin</a></div>": "<div class=\"author\"><span>Game author <b>Petr Kavliugin</b></span><a href=\"https://t.me/Petr_Kavliugin\" target=\"_blank\" rel=\"noopener\" title=\"Message the author on Telegram\">{0}@Petr_Kavliugin</a></div>",
  "Продолжить ролик": "Resume video",
  "Остановить ролик": "Pause video",

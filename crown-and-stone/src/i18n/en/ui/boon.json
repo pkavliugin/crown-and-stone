@@ -1,0 +1,16 @@
+{
+ "С полной казной": "With a full treasury",
+ "Начать заново с подмогой": "Start again with aid",
+ "Открываем рекламу…": "Opening the ad…",
+ "Рекламу не показали до конца, награды нет. Можно попробовать ещё раз.": "The ad was not shown to the end, so there is no reward. You can try again.",
+ "Дерево": "Wood",
+ "Еда": "Food",
+ "Камень": "Stone",
+ "Золото": "Gold",
+ "Посмотреть рекламу": "Watch an ad",
+ "Награда: +{0} выбранного ресурса": "Reward: +{0} of the chosen resource",
+ "Не сейчас": "Not now",
+ "<h2>Дар купцов</h2><p class=\"lead\">Купцы готовы помочь городу. Выберите, что привезти, и посмотрите рекламу: +{0} сразу в казну.</p>": "<h2>A Gift from the Merchants</h2><p class=\"lead\">The merchants are ready to help the town. Choose what they should bring and watch an ad: +{0} straight to the treasury.</p>",
+ "{0}<span>Дар за рекламу</span>": "{0}<span>Gift for an ad</span>",
+ "За рекламу: +{0} каждого ресурса": "For an ad: +{0} of every resource"
+}
